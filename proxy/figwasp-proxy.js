@@ -1,0 +1,256 @@
+'use strict';
+// Figwasp injecting proxy.
+//
+// Figma Desktop is a thin Electron shell that loads its real UI as remote web content from
+// figma.com. Figwasp sits between that shell and figma.com, MITMs only the figma.com host(s),
+// and injects payload/figwasp.css + payload/figwasp.js into the HTML document, under the nonce
+// the page's own Content-Security-Policy names. Everything else is blind-tunnelled untouched. Nothing in the Figma app
+// bundle is modified, so there is no re-sign, no re-login, and it survives Figma updates.
+//
+// The tab strip above those pages is a page of Figma's own that no proxy sees. To theme it as
+// well, the proxy launches Figma itself (FIGWASP_FIGMA) and reaches that page over Figma's
+// debugging pipe.
+//
+// Env:
+//   FIGWASP_PORT   listen port (default 8899; 0 for any free one)
+//   FIGWASP_CERT   TLS cert PEM for the MITM (default proxy/cert/figwasp-cert.pem)
+//   FIGWASP_KEY    TLS key PEM                (default proxy/cert/figwasp-key.pem)
+//   FIGWASP_SETTINGS   settings JSON written by the Mac app: {"theme","accent"} (default: none)
+//   FIGWASP_FIGMA  Figma's executable: launched through the proxy once it listens, with this
+//                  script's arguments, and the proxy exits when it does (default: not launched)
+//
+// The payload is read fresh on every request, so editing payload/* and reloading Figma applies
+// changes without restarting the proxy. So are the settings, which the page also polls.
+
+const http = require('http');
+const https = require('https');
+const net = require('net');
+const tls = require('tls');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const PAYLOAD_DIR = process.env.FIGWASP_PAYLOAD || path.join(ROOT, 'payload');
+const PORT = parseInt(process.env.FIGWASP_PORT || '8899', 10);
+const CERT = process.env.FIGWASP_CERT || path.join(__dirname, 'cert', 'figwasp-cert.pem');
+const KEY = process.env.FIGWASP_KEY || path.join(__dirname, 'cert', 'figwasp-key.pem');
+const SETTINGS = process.env.FIGWASP_SETTINGS;
+const FIGMA = process.env.FIGWASP_FIGMA;
+const THEMES = new Set(['default', 'darker', 'oled']);
+
+// Which hosts to intercept. Everything else is tunnelled blind.
+const TARGETS = new Set(['www.figma.com', 'figma.com']);
+
+const cert = fs.readFileSync(CERT);
+const key = fs.readFileSync(KEY);
+const log = (...a) => console.log('[figwasp]', ...a);
+
+// Figma goes when this process does, so nothing a single connection throws may end it.
+process.on('uncaughtException', (e) => log('error:', e && e.message));
+
+// A missing, unreadable or invalid file or field is the default: stock Figma.
+function readSettings() {
+  let s = null;
+  try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) {}
+  s = s || {};
+  return {
+    theme: THEMES.has(s.theme) ? s.theme : 'default',
+    accent: typeof s.accent === 'string' && /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent.toLowerCase() : null,
+  };
+}
+
+function readPayload(name) {
+  try { return fs.readFileSync(path.join(PAYLOAD_DIR, name), 'utf8'); } catch (e) { return ''; }
+}
+
+// The page's policy lets a script run only under the nonce it names, so ours carries that one.
+function buildInjection(csp) {
+  const nonce = /'nonce-([^']+)'/.exec(csp || '');
+  const cfg = 'window.__FIGWASP__=' + JSON.stringify({ port: proxy.address().port, settings: readSettings() }) + ';';
+  return (
+    '\n<style id="figwasp-style">\n' + readPayload('figwasp.css') + '\n</style>\n' +
+    '<script id="figwasp-js"' + (nonce ? ' nonce="' + nonce[1] + '"' : '') + '>\n' +
+    cfg + '\n' + readPayload('figwasp-apply.js') + '\n' + readPayload('figwasp.js') + '\n</script>\n'
+  );
+}
+
+// ---- local endpoints (hit directly by the injected script; localhost bypasses the proxy) ----
+// Only the intercepted pages may read them.
+function handleLocal(req, res) {
+  const origin = req.headers.origin || '';
+  const cors = TARGETS.has(origin.replace(/^https:\/\//, '')) ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
+  const { pathname } = new URL(req.url, 'http://127.0.0.1');
+
+  if (req.method === 'GET' && pathname === '/__figwasp/alive') {
+    log('payload alive in page');
+    res.writeHead(200, cors); res.end('ok');
+    return;
+  }
+  if (req.method === 'GET' && pathname === '/__figwasp/settings') {
+    res.writeHead(200, Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, cors));
+    res.end(JSON.stringify(readSettings()));
+    return;
+  }
+  res.writeHead(404, cors); res.end('figwasp');
+}
+
+const proxy = http.createServer(handleLocal);
+proxy.on('clientError', () => {});
+
+// ---- HTTPS interception via CONNECT ----
+proxy.on('connect', (req, clientSocket, head) => {
+  const [host, portStr] = req.url.split(':');
+  const port = parseInt(portStr || '443', 10);
+  clientSocket.on('error', () => {});
+  clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+
+  if (TARGETS.has(host)) {
+    const tlsSocket = new tls.TLSSocket(clientSocket, { isServer: true, cert, key });
+    tlsSocket.on('error', () => {});
+    const server = http.createServer(makeInterceptor(host));
+    server.on('upgrade', makeUpgrade(host)); // forward WebSockets (Figma's live-sync) untouched
+    server.on('clientError', () => {});
+    server.emit('connection', tlsSocket);
+  } else {
+    const upstream = net.connect(port, host, () => {
+      if (head && head.length) upstream.write(head);
+      clientSocket.pipe(upstream);
+      upstream.pipe(clientSocket);
+    });
+    upstream.on('error', () => clientSocket.destroy());
+  }
+});
+
+// WebSocket upgrades can't be buffered/injected — re-encrypt to upstream and pipe raw both ways.
+function makeUpgrade(host) {
+  return function (req, clientSocket, head) {
+    clientSocket.on('error', () => {});
+    const upstream = tls.connect({ host, port: 443, servername: host }, () => {
+      let msg = req.method + ' ' + req.url + ' HTTP/1.1\r\n';
+      for (let i = 0; i < req.rawHeaders.length; i += 2) msg += req.rawHeaders[i] + ': ' + req.rawHeaders[i + 1] + '\r\n';
+      msg += '\r\n';
+      upstream.write(msg);
+      if (head && head.length) upstream.write(head);
+      upstream.pipe(clientSocket);
+      clientSocket.pipe(upstream);
+      log('ws-upgrade', host, (req.url || '').slice(0, 48));
+    });
+    upstream.on('error', () => clientSocket.destroy());
+  };
+}
+
+function makeInterceptor(host) {
+  return function (creq, cres) {
+    const headers = Object.assign({}, creq.headers);
+    headers['accept-encoding'] = 'identity'; // skip compression so we can inject into HTML cheaply
+    const opts = { host, port: 443, method: creq.method, path: creq.url, headers, servername: host };
+    const ureq = https.request(opts, (ures) => {
+      const h = Object.assign({}, ures.headers);
+      const ct = (ures.headers['content-type'] || '');
+
+      if (ct.indexOf('text/html') >= 0) {
+        delete h['content-length'];
+        const chunks = [];
+        ures.on('data', d => chunks.push(d));
+        ures.on('end', () => {
+          let body = Buffer.concat(chunks).toString('utf8');
+          const inj = buildInjection([].concat(ures.headers['content-security-policy'] || []).join(','));
+          // replacer functions: a replacement string would expand the payload's own "$&"
+          if (body.indexOf('</head>') >= 0) body = body.replace('</head>', () => inj + '</head>');
+          else if (body.indexOf('<head>') >= 0) body = body.replace('<head>', () => '<head>' + inj);
+          else body = inj + body;
+          try { cres.writeHead(ures.statusCode, h); cres.end(body); } catch (e) {}
+        });
+      } else {
+        try { cres.writeHead(ures.statusCode, h); ures.pipe(cres); } catch (e) {}
+      }
+    });
+    ureq.on('error', () => { try { cres.writeHead(502); cres.end(); } catch (e) {} });
+    creq.pipe(ureq);
+  };
+}
+
+// ---- Figma and its tab strip ----
+// Figma is pointed at the proxy, wherever it came to listen. The strip is
+// file://…/app.asar/shell.html, one page per window. Figma is started with a DevTools pipe (it
+// reads fd 3 and writes fd 4, JSON messages ending in NUL), and over it those pages are given
+// the stylesheet and the settings. No other page is attached to: the figma.com ones have the
+// injected payload.
+function launchFigma() {
+  const args = ['--remote-debugging-pipe', '--proxy-server=127.0.0.1:' + proxy.address().port, ...process.argv.slice(2)];
+  const figma = spawn(FIGMA, args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  // Figma goes when this process does (its pipe closes), and the proxy has no use without it.
+  figma.on('error', (e) => { log('Figma did not start:', e.message); process.exit(1); });
+  figma.on('exit', () => process.exit());
+
+  const shells = new Map(); // target id -> session id, null until attached
+  let id = 0;
+  const send = (method, params, sessionId) => figma.stdio[3].write(JSON.stringify({ id: ++id, method, params, sessionId }) + '\0');
+
+  const theme = (sessionId) => {
+    if (!sessionId) return;
+    const expression = readPayload('figwasp-apply.js') + '\n(' + themeShell + ')(' + JSON.stringify(readPayload('figwasp.css')) + ',' + JSON.stringify(readSettings()) + ')';
+    send('Runtime.evaluate', { expression }, sessionId);
+  };
+
+  function receive(msg) {
+    const p = msg.params;
+    switch (msg.method) {
+      case 'Target.targetCreated':
+      case 'Target.targetInfoChanged': {
+        const t = p.targetInfo;
+        if (t.type !== 'page' || !t.url.endsWith('/app.asar/shell.html') || shells.has(t.targetId)) return;
+        shells.set(t.targetId, null);
+        send('Target.attachToTarget', { targetId: t.targetId, flatten: true });
+        return;
+      }
+      case 'Target.attachedToTarget':
+        shells.set(p.targetInfo.targetId, p.sessionId);
+        send('Page.enable', {}, p.sessionId); // for domContentEventFired: a shell page can reload
+        theme(p.sessionId);
+        return;
+      case 'Page.domContentEventFired':
+        theme(msg.sessionId);
+        return;
+      case 'Target.targetDestroyed':
+        shells.delete(p.targetId);
+        return;
+    }
+  }
+
+  let buffered = Buffer.alloc(0);
+  figma.stdio[4].on('data', (chunk) => {
+    buffered = Buffer.concat([buffered, chunk]);
+    for (let end; (end = buffered.indexOf(0)) >= 0; buffered = buffered.subarray(end + 1)) {
+      try { receive(JSON.parse(buffered.subarray(0, end).toString('utf8'))); } catch (e) {}
+    }
+  });
+
+  send('Target.setDiscoverTargets', { discover: true });
+  if (SETTINGS) fs.watchFile(SETTINGS, { interval: 1000 }, () => shells.forEach(theme));
+}
+
+// Runs in a shell page. With stock settings it takes out everything it ever put in.
+function themeShell(css, settings) {
+  window.__figwaspApply(settings);
+  var style = document.getElementById('figwasp-style');
+  if (settings.theme === 'default' && !settings.accent) {
+    var vars = document.getElementById('figwasp-vars');
+    if (style) style.remove();
+    if (vars) vars.remove();
+    delete window.__figwaspApply;
+    return;
+  }
+  if (!style) { style = document.createElement('style'); style.id = 'figwasp-style'; (document.head || document.documentElement).appendChild(style); }
+  style.textContent = css;
+}
+
+// Without its port the proxy is of no use, and Figma is not to be launched.
+const unbound = (e) => { log('cannot listen:', e.message); process.exit(1); };
+proxy.once('error', unbound);
+proxy.listen(PORT, '127.0.0.1', () => {
+  proxy.off('error', unbound);
+  log('listening on 127.0.0.1:' + proxy.address().port + ' — intercepting ' + [...TARGETS].join(', '));
+  if (FIGMA) launchFigma();
+});

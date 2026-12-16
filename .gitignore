@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# The Mac app is kept out of this repository
+app/
+
+# Node
+node_modules/
+
+# Figwasp proxy runtime (generated / local only)
+proxy/cert/
+proxy/figma-dev-profile/
+proxy/survey.json
+proxy/debug.jsonl
+proxy/.figwasp-proxy.pid
+proxy/.figwasp-proxy.log
+
+# Local reference material
+reference/
