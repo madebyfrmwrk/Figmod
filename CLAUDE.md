@@ -153,6 +153,9 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - A change to the settings brings Figma up behind the window (`revealFigma`), by handing it
   the front for a moment. Never while a text field has the focus: a key typed in that moment
   would go to Figma, and into the owner’s document.
+- A click anywhere outside the text field being edited ends the editing (`MainWindow`, in
+  `MainWindowController.swift`). AppKit by itself leaves the field focused, which also keeps
+  Figma from being brought up for the changes that follow.
 - The Toolbar page’s editor (`ToolbarEditor`) drags with one gesture on the whole editor, not
   one per item: an item changes parents as it crosses between the toolbar and the hidden
   tools, and a gesture of its own would end there. The arrangement is written once, on release.
