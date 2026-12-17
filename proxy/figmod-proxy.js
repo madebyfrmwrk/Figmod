@@ -39,11 +39,11 @@ const KEY = process.env.FIGMOD_KEY || path.join(__dirname, 'cert', 'figmod-key.p
 const SETTINGS = process.env.FIGMOD_SETTINGS;
 const FIGMA = process.env.FIGMOD_FIGMA;
 const THEMES = new Set(['default', 'darker', 'oled', 'custom']);
-// What the editor's toolbar can show: Figma's own items, and the tools it keeps in their menus.
-const TOOLBAR_ITEMS = [
-  'move', 'hand', 'scale', 'frame', 'section', 'slice', 'shape', 'line', 'arrow', 'ellipse', 'polygon', 'star', 'media',
-  'pen', 'pencil', 'text', 'text-path', 'code', 'spec', 'comment', 'sticky', 'annotation', 'measurement', 'actions', 'modes',
-];
+// The name of something the editor's toolbar can show. The payload knows which there are
+// (Figma's own items, payload/figmod-tools.js and its dividers and spaces) and passes over a
+// name it does not, so only its form is asked of it here.
+const TOOLBAR_ITEM = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const TOOLBAR_LENGTH = 64;
 // The items that are groups: a tool, with a menu of others beside it.
 const TOOLBAR_GROUPS = ['move', 'frame', 'shape', 'pen', 'text', 'code', 'comment'];
 // Figma's own arrangement.
@@ -72,7 +72,8 @@ function readSettings() {
   const themeColor = color(s.themeColor);
   const withoutMenus = Array.isArray(s.toolbarWithoutMenus) ? TOOLBAR_GROUPS.filter((id) => s.toolbarWithoutMenus.includes(id)) : [];
   // A group without its menu has a place in the arrangement, so there is one to have it in.
-  const toolbar = Array.isArray(s.toolbar) && s.toolbar.every((id, i) => TOOLBAR_ITEMS.includes(id) && s.toolbar.indexOf(id) === i)
+  const toolbar = Array.isArray(s.toolbar) && s.toolbar.length <= TOOLBAR_LENGTH &&
+    s.toolbar.every((id, i) => typeof id === 'string' && TOOLBAR_ITEM.test(id) && s.toolbar.indexOf(id) === i)
     ? s.toolbar : withoutMenus.length ? TOOLBAR_STOCK : null;
   const message = s.showToolbarMessage === true && typeof s.toolbarMessage === 'string'
     ? s.toolbarMessage.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, TOOLBAR_MESSAGE_LENGTH) : '';

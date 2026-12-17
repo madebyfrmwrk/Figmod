@@ -16,7 +16,7 @@ proxy/figmod-proxy.js    the injecting proxy (plain Node, no dependencies)
 payload/figmod.css       themes, accent mapping, tab-strip rules, the off-switch button
 payload/figmod-apply.js  settings -> attributes on <html> + the accent's colour ramp
 payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, toolbar buttons, off switch
-payload/figmod-tools.js  the tools of the toolbar's groups: where Figma keeps each, and its icon
+payload/figmod-tools.js  the toolbar's tools and actions: where Figma keeps each, and its icon
 scripts/dev.sh           start/stop the proxy and relaunch Figma through it
 assets/                  README banner and logo artwork
 app/                     the Mac app (Swift 6, SwiftUI, XcodeGen). Local only: it is in
@@ -77,6 +77,15 @@ There is no build step and no test suite for the proxy and payload. Check change
   some of those actions in JavaScript. A tool the group does not offer gets no button, and
   Figma’s own button is hidden only for a group whose button was made. The current tool, for
   the pressed state, is `InteractionCpp.getCurrentTool()`.
+- **Actions with buttons.** What Figma’s menus and shortcuts do (959 named actions; the table
+  is in its bundle) goes through one dispatcher. `Fullscreen.triggerAction` reaches only the
+  actions the C++ side handles, so `figmod.js` takes Figma’s module loader (an empty chunk
+  pushed on `rspackChunk_figma_web_bundler` is handed it) and finds the dispatcher and the
+  “can this be done now” test in the modules that mention `reportUnregisteredTrigger`, by the
+  shape of their bodies. Not found, actions get no buttons. A switch’s state is read from the
+  bindings (`AppStateTsApi.editorPreferences().renderRulers` and the like); neither it nor
+  what can be done shows in the page, so both are polled while an action has a button.
+  Shortcut text came from Figma’s own map (a jotai atom), and is static in the tools file.
 - **Toolbar message.** It makes the toolbar’s wrapper
   (`design-toolbelt-wrapper`) a card: Figma places the bar it shows over the toolbar for a
   selection by that wrapper, so it clears the card. The message is the user’s text and goes

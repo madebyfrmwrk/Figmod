@@ -79,20 +79,29 @@
     } catch (e) {}
   }
 
-  // ---- toolbar tools -----------------------------------------------------------------------
-  // A tool of one of the groups in Figma's toolbar can have a button of its own there
-  // (payload/figmod-tools.js lists them): a tool from a group's menu, or the group's first tool
-  // when the group is to be shown without its menu. Figma's own button for a group shows
-  // whichever of its tools was used last, so without the menu it would be a button that changes;
-  // ours is one tool and stays it.
+  // ---- toolbar items -----------------------------------------------------------------------
+  // What the toolbar shows beyond Figma's own buttons, which the stylesheet arranges: buttons
+  // of ours for tools and for actions, and the dividers and spaces between them. All of it is
+  // put in the rows where Figma lays out each mode's tools, at its place by `order`.
   //
-  // The button is ours; what it does is Figma's. A group's component holds the tools it offers
-  // here and the function its menu calls to activate one, and the button finds its tool there
-  // and calls that. A tool the group does not offer gets no button, and a group whose tool got
-  // none keeps Figma's own, so a button can never activate another tool or leave one out.
-  var TOOLS = window.__figmodTools || {};
-  try { delete window.__figmodTools; } catch (e) {}
-  var toolWatch = null, toolSync = 0;
+  // Tools (payload/figmod-tools.js lists them). A tool of one of the toolbar's groups can have
+  // a button of its own: a tool from a group's menu, or the group's first tool when the group
+  // is to be shown without its menu. Figma's own button for a group shows whichever of its
+  // tools was used last, so without the menu it would be a button that changes; ours is one
+  // tool and stays it. The button is ours; what it does is Figma's. A group's component holds
+  // the tools it offers here and the function its menu calls to activate one, and the button
+  // finds its tool there and calls that. A tool the group does not offer gets no button, and a
+  // group whose tool got none keeps Figma's own, so a button can never activate another tool or
+  // leave one out.
+  //
+  // Actions (the same file). What Figma's menus and shortcuts do goes through one function of
+  // its own, which takes the action's name; a button calls it. The function is found in Figma's
+  // modules by what it does, since its name there is not its own, and with it the one that
+  // says whether an action can be done now. Where it is not found, actions get no buttons.
+  var TOOLS = window.__figmodTools || {}, ACTIONS = window.__figmodActions || {};
+  try { delete window.__figmodTools; delete window.__figmodActions; } catch (e) {}
+  var GAP = /^(divider|spacer)-\d+$/;
+  var toolWatch = null, toolPoll = 0, toolSync = 0, figma = null;
 
   // The group's props, from React's record on its chevron's element.
   function toolGroup(id) {
@@ -114,6 +123,39 @@
     return null;
   }
 
+  // Figma's dispatcher of actions and its test of whether one can be done now: { run, can },
+  // or false once they have been looked for, with the editor up, and not found. Figma's
+  // bundler hands its module loader to a chunk that asks, which an empty one does. The two
+  // functions are in the modules that report an action nobody registered, and are told by
+  // their bodies: one passes its two arguments on, the other asks the registry.
+  function figmaActions() {
+    if (figma !== null) return figma;
+    figma = false;
+    try {
+      var load = null, run = null, can = null;
+      window.rspackChunk_figma_web_bundler.push([[Symbol('figmod')], {}, function (r) { load = r; }]);
+      Object.keys(load.m).forEach(function (id) {
+        if (String(load.m[id]).indexOf('reportUnregisteredTrigger') < 0) return;
+        var exports = load(id);
+        Object.keys(exports).forEach(function (name) {
+          var f = exports[name], body = typeof f === 'function' ? String(f) : '';
+          if (/^function \w+\((\w+),(\w+)\)\{\w+\(\1,\2\)\}$/.test(body)) run = f;
+          if (/^function \w+\((\w+)\)\{return \w+\.isEnabled\(\1\)\}$/.test(body)) can = f;
+        });
+      });
+      if (run) figma = { run: run, can: can };
+    } catch (e) {}
+    return figma;
+  }
+
+  // What an action's button shows as on: the value Figma keeps for it, or its opposite.
+  function actionState(action) {
+    try {
+      var path = action.state.split('.');
+      return bindings[path[0]][path[1]]()[path[2]].getCopy() !== !!action.inverse;
+    } catch (e) { return false; }
+  }
+
   // Where each mode's tools are laid out, one row a mode. Move is not in them: Figma keeps it
   // in a row of its own, before whichever of these is showing.
   function toolRows() {
@@ -127,19 +169,32 @@
     return rows;
   }
 
-  function toolButton(id, tool) {
+  function toolButton(id, icon, press) {
     var button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('data-figmod-tool', id);
     // Figma's own tooltips are for any element that asks for one this way.
     button.setAttribute('data-tooltip-type', 'text');
     button.setAttribute('data-tooltip-show-above', 'true');
-    button.innerHTML = tool.icon;
-    button.addEventListener('click', function () {
+    button.innerHTML = icon;
+    button.addEventListener('click', press);
+    return button;
+  }
+
+  function activate(tool) {
+    return function () {
       var found = toolItem(tool);
       if (found) found.group.onActivateTool(found.item.toolId);
-    });
-    return button;
+    };
+  }
+
+  // An action takes word of where it was asked for, as Figma's own buttons give it.
+  function perform(action) {
+    return function () {
+      var actions = figmaActions();
+      if (actions && this.getAttribute('aria-disabled') !== 'true') actions.run(action.action, { source: 'toolbar' });
+      if (!toolSync) toolSync = requestAnimationFrame(syncTools);
+    };
   }
 
   // Only what differs is written: every write is seen by the watch below, which runs this again.
@@ -148,49 +203,109 @@
     else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
   }
 
-  // Give each tool that is to have a button one, in its place among Figma's own items (the
-  // stylesheet orders those by the same numbers) in every mode's row, take away the buttons of
-  // the others, and mark the buttons whose tool is the current one. Dev Mode's row gets Move
-  // alone, the one tool of these it has. The groups that got a button for their first tool are
-  // named on <html>, where the stylesheet stops displaying Figma's own.
+  function describe(button, name, shortcut, order) {
+    setAttr(button, 'aria-label', name);
+    setAttr(button, 'data-tooltip', name);
+    setAttr(button, 'data-tooltip-shortcut', shortcut || null);
+    if (button.style.order !== order) button.style.order = order;
+  }
+
+  // Give everything the settings show that is ours to make its element, in its place among
+  // Figma's own items (the stylesheet orders those by the same numbers) in every mode's row,
+  // and take away what is no longer shown. Dev Mode's row gets Move alone, the one thing of
+  // these it has. Buttons are marked for the current tool, for what is on, and for what
+  // cannot be done now. The groups that got a button for their first tool are named on
+  // <html>, where the stylesheet stops displaying Figma's own.
+  //
+  // A group that keeps its menu shows the tool of it that was used last, and that may be one
+  // with a button of its own: the same tool twice, side by side. While it is, the group's own
+  // button is not displayed and a button for its first tool stands in for it, beside the
+  // chevron. Figma names its button after the tool it shows (the test id), which is how the
+  // tool is told.
   function syncTools() {
     toolSync = 0;
     var shown = settings.toolbar || [], menuless = settings.toolbarWithoutMenus || [];
-    var rows = toolRows(), kept = [], plain = [], current = null;
+    var rows = toolRows(), kept = [], plain = [], separate = {}, current = null, watch = false, poll = false;
     try { current = bindings && bindings.InteractionCpp.getCurrentTool(); } catch (e) {}
-    shown.forEach(function (id, at) {
-      var tool = TOOLS[id];
-      if (!tool || !rows.length || (tool.first && menuless.indexOf(id) < 0)) return;
-      var found = toolItem(tool);
-      if (!found) return;
-      var name = found.item.text || tool.name;
+    function place(id, at, make, mark, everywhere) {
       rows.forEach(function (row) {
-        if (row.devMode && id !== 'move') return;
-        var button = row.tools.querySelector('[data-figmod-tool="' + id + '"]') || row.tools.appendChild(toolButton(id, tool));
-        setAttr(button, 'aria-label', name);
-        setAttr(button, 'data-tooltip', name);
-        setAttr(button, 'data-tooltip-shortcut', found.item.shortcutText || null);
-        setAttr(button, 'aria-pressed', String(current === found.item.toolId));
-        if (button.style.order !== String(at + 1)) button.style.order = String(at + 1);
-        kept.push(button);
+        if (row.devMode && !everywhere) return;
+        var el = row.tools.querySelector(':scope > [data-figmod-tool="' + id + '"]') || row.tools.appendChild(make());
+        mark(el, String(at + 1));
+        kept.push(el);
       });
-      if (tool.first) plain.push(id);
+    }
+    shown.forEach(function (id, at) {
+      var tool = TOOLS[id], action = ACTIONS[id];
+      if (tool && (!tool.first || menuless.indexOf(id) >= 0)) {
+        watch = true;
+        var found = rows.length && toolItem(tool);
+        if (!found) return;
+        place(id, at, function () { return toolButton(id, tool.icon, activate(tool)); }, function (button, order) {
+          describe(button, found.item.text || tool.name, found.item.shortcutText, order);
+          setAttr(button, 'aria-pressed', String(current === found.item.toolId));
+        }, id === 'move');
+        if (tool.first) plain.push(id); else (separate[tool.group] = separate[tool.group] || []).push(found.item.text + '-tool');
+      } else if (action) {
+        watch = poll = true;
+        var actions = rows.length && figmaActions();
+        if (!actions) return;
+        var on = action.state ? String(actionState(action)) : null, cannot = actions.can && !actions.can(action.action) ? 'true' : null;
+        place(id, at, function () { return toolButton(id, action.icon, perform(action)); }, function (button, order) {
+          describe(button, action.name, action.shortcut, order);
+          setAttr(button, 'aria-pressed', on);
+          setAttr(button, 'aria-disabled', cannot);
+        });
+      } else if (GAP.test(id)) {
+        watch = true;
+        place(id, at, function () {
+          var gap = document.createElement('div');
+          gap.setAttribute('data-figmod-tool', id);
+          gap.setAttribute('data-figmod-gap', id.split('-')[0]);
+          gap.setAttribute('role', 'separator');
+          return gap;
+        }, function (gap, order) { if (gap.style.order !== order) gap.style.order = order; });
+      }
     });
-    var buttons = document.querySelectorAll('[data-figmod-tool]');
-    for (var i = 0; i < buttons.length; i++) if (kept.indexOf(buttons[i]) < 0) buttons[i].remove();
+    Object.keys(TOOLS).forEach(function (id) {
+      var tool = TOOLS[id];
+      if (!tool.first) return;
+      var chevrons = document.querySelectorAll('[data-testid="' + tool.group + '-chevron"]');
+      for (var i = 0; i < chevrons.length; i++) {
+        var group = chevrons[i].parentElement, own = group.querySelector(':scope > button[data-testid$="-tool"]');
+        var twice = !!own && (separate[tool.group] || []).indexOf(own.getAttribute('data-testid')) >= 0;
+        var found = twice && toolItem(tool), standIn = group.querySelector(':scope > [data-figmod-tool]');
+        if (found) {
+          standIn = standIn || group.appendChild(toolButton(id, tool.icon, activate(tool)));
+          describe(standIn, found.item.text || tool.name, found.item.shortcutText, '-1');
+          setAttr(standIn, 'aria-pressed', 'false');
+          kept.push(standIn);
+        }
+        setAttr(group, 'data-figmod-stand-in', found ? '' : null);
+      }
+    });
+    var ours = document.querySelectorAll('[data-figmod-tool]');
+    for (var i = 0; i < ours.length; i++) if (kept.indexOf(ours[i]) < 0) ours[i].remove();
     setAttr(document.documentElement, 'data-figmod-toolbar-plain', plain.length ? plain.join(' ') : null);
-    watchTools(shown.some(function (id) { return TOOLS[id] && (!TOOLS[id].first || menuless.indexOf(id) >= 0); }));
+    watchTools(watch, poll);
   }
 
   // Figma builds the toolbar again for another file or another mode, and changes the current
-  // tool, without saying so. While a tool is to have a button, the page is watched for both.
-  function watchTools(on) {
-    if (on === !!toolWatch) return;
-    if (!on) { toolWatch.disconnect(); toolWatch = null; return; }
-    toolWatch = new MutationObserver(function () {
-      if (!toolSync) toolSync = requestAnimationFrame(syncTools);
-    });
-    toolWatch.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  // tool, without saying so: while anything of ours is shown, the page is watched for both.
+  // What is on and what can be done change with no sign in the page at all (a shortcut, the
+  // selection), so while an action has a button they are looked at again a few times a second.
+  function watchTools(watch, poll) {
+    if (watch && !toolWatch) {
+      toolWatch = new MutationObserver(function () {
+        if (!toolSync) toolSync = requestAnimationFrame(syncTools);
+      });
+      toolWatch.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'data-testid'] });
+    } else if (!watch && toolWatch) {
+      toolWatch.disconnect();
+      toolWatch = null;
+    }
+    if (poll && !toolPoll) toolPoll = setInterval(syncTools, 400);
+    else if (!poll && toolPoll) { clearInterval(toolPoll); toolPoll = 0; }
   }
 
   // ---- settings ----------------------------------------------------------------------------
