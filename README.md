@@ -26,6 +26,7 @@ This repository holds the proxy and the payload it injects. The Mac app that run
 - **Themes.** Darker and OLED, for Figma’s dark mode, or a colour of your own: the panels take it, and text, icons and outlines turn dark on a light colour and stay white on a dark one. Default is stock Figma, untouched.
 - **Accent colour.** Replaces Figma’s blue in the design editor: buttons, selected rows and tools, and on the canvas the selection outline, handles, size badge and ruler highlight.
 - **Tab strip.** The strip above the editor follows the theme too.
+- **Toolbar.** The design editor’s toolbar shows the tools you choose, in the order you choose, and can sit in a card over a line of your own text.
 - **Live changes.** A change to the settings file reaches an open Figma in about a second, without a reload.
 - **Off switch.** A button beside Figma’s help button turns the mod off and on in that page.
 
@@ -48,6 +49,8 @@ FIGMOD_SETTINGS=~/figmod.json scripts/dev.sh start
 ```
 
 `theme` is `default`, `darker`, `oled` or `custom`; `themeColor` is the `#rrggbb` the custom theme uses; `accent` is `#rrggbb` or `null` for Figma’s own blue. A missing or invalid file means stock Figma.
+
+Three more keys arrange the toolbar. `toolbar` lists the items it shows, in order, from `move`, `frame`, `shape`, `pen`, `text`, `code`, `comment`, `actions` and `modes`, or is `null` for Figma’s own; Figma keeps `move` first and `modes` last. `showToolbarMessage` set to `true` puts the toolbar in a card over `toolbarMessage`, a line of up to 80 characters.
 
 `scripts/dev.sh` launches Figma itself, which leaves the tab strip out of reach. To theme it as well, let the proxy launch Figma (see `FIGMOD_FIGMA` below).
 

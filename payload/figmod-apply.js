@@ -271,18 +271,38 @@ window.__figmodApply = (function () {
     return { vars: vars, surface: 'dark', floor: l + greyLstar(900) - panel <= 0 };
   }
 
+  // ---- toolbar -----------------------------------------------------------------------------
+  // The editor's toolbar: the items it shows, the place in it of each one the stylesheet can
+  // put in order, and the line of text under it. The text goes into a CSS string.
+  var TOOLBAR_ITEMS = ['move', 'frame', 'shape', 'pen', 'text', 'code', 'comment', 'actions', 'modes'];
+
+  function figmodToolbar(shown, message) {
+    var vars = {}, hidden = [];
+    if (shown) {
+      TOOLBAR_ITEMS.forEach(function (id) {
+        var at = shown.indexOf(id);
+        if (at < 0) hidden.push(id); else vars['--figmod-tool-' + id] = at + 1;
+      });
+      if (!shown.length) hidden.push('all');
+    }
+    if (message) vars['--figmod-toolbar-message'] = '"' + message.replace(/[\\"]/g, '\\$&') + '"';
+    return { vars: vars, hidden: hidden.join(' ') };
+  }
+
   // ---- settings ----------------------------------------------------------------------------
   // The stylesheet does the work; this sets what it is gated on: attributes on <html>, and the
-  // theme's and the accent's variables in a <style> element of our own.
+  // theme's, the accent's and the toolbar's variables in a <style> element of our own.
   function apply(settings) {
     var html = document.documentElement;
     var theme = settings.theme === 'custom' ? figmodTheme(settings.themeColor) : null;
     var accent = settings.accent ? figmodAccent(settings.accent) : null;
+    var toolbar = settings.toolbar || settings.toolbarMessage
+      ? figmodToolbar(settings.toolbar, settings.toolbarMessage) : null;
 
     // The variables first: an attribute whose variables are not there yet shows Figma's own.
-    if (theme || accent) {
+    if (theme || accent || toolbar) {
       var rules = [];
-      [theme, accent].forEach(function (part) {
+      [theme, accent, toolbar].forEach(function (part) {
         if (part) Object.keys(part.vars).forEach(function (k) { rules.push(k + ':' + part.vars[k]); });
       });
       var vars = document.getElementById('figmod-vars');
@@ -299,6 +319,9 @@ window.__figmodApply = (function () {
     set('data-figmod-floor', theme && theme.floor ? '' : null);
     set('data-figmod-on-accent', accent && accent.onAccent === 'black' ? 'black' : null);
     set('data-figmod-accent', accent ? '' : null);
+    set('data-figmod-toolbar', settings.toolbar ? '' : null);
+    set('data-figmod-toolbar-hidden', toolbar && toolbar.hidden ? toolbar.hidden : null);
+    set('data-figmod-toolbar-message', settings.toolbarMessage ? '' : null);
   }
 
   return apply;

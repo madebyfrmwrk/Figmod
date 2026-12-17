@@ -7,6 +7,9 @@
  *   data-figmod-floor                     custom theme whose colour is next to black
  *   data-figmod-accent                    accent on; the 39 --figmod-* variables below hold it
  *   data-figmod-on-accent="black"         text on accent fills is black (pale accents); absent = white
+ *   data-figmod-toolbar                   the editor's toolbar is arranged; --figmod-tool-* hold the order
+ *   data-figmod-toolbar-hidden="pen code" the toolbar items that are not shown ("all" with them when none is)
+ *   data-figmod-toolbar-message           the toolbar sits in a card over --figmod-toolbar-message, a string
  *   data-figmod-off                       kill switch: every rule below stops matching
  *
  * The script computes the accent's ramp (figmodAccent) and writes it as hex values:
@@ -1143,6 +1146,64 @@ html[data-figmod-theme]:not([data-figmod-off], [data-figmod-surface="light"]) bo
  * gives it when the system's Reduce Transparency is on. */
 html[data-figmod-surface="light"]:not([data-figmod-off]) body[data-preferred-theme="dark"] :has(> .tabContainer) { background-color: var(--color-bg-disabled); }
 html[data-figmod-surface="light"]:not([data-figmod-off]) body[data-preferred-theme="dark"] .shell--foreground :has(> .tabContainer) { background-color: var(--color-bg-tertiary); }
+
+/* ==== 4. Editor toolbar ================================================================== */
+
+/* The toolbar at the foot of the design editor. Its tools are found by the test ids of their
+ * menus' chevrons, which name the group and not the tool it last held, and do not change with
+ * the language. Nothing is moved in the page: an item that is not shown is not displayed, and
+ * the others are put in order with `order`, which Figma leaves at 0. Figma measures the row
+ * and sizes the toolbar's surface to it, so the bar closes up around what is left.
+ *
+ * Two items are in containers of their own, and can be shown or not but not put among the
+ * rest: Move, which Figma pins to the start in every mode, and the mode switcher, at the end
+ * with its divider. Draw mode's row has the same groups after its brushes and follows; Dev
+ * Mode's tools are others and are left alone. */
+html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="FrameTools-chevron"]) { order: var(--figmod-tool-frame) !important; }
+html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="ShapeTools-chevron"]) { order: var(--figmod-tool-shape) !important; }
+html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="PenTools-chevron"]) { order: var(--figmod-tool-pen) !important; }
+html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="TypeTools-chevron"]) { order: var(--figmod-tool-text) !important; }
+html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="CodeTools-chevron"]) { order: var(--figmod-tool-code) !important; }
+html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="CommentTools-chevron"]) { order: var(--figmod-tool-comment) !important; }
+html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [data-testid="Actions-tool"] { order: var(--figmod-tool-actions) !important; }
+
+html[data-figmod-toolbar-hidden~="move"]:not([data-figmod-off]) [data-testid="toolbelt-pinned-selection-tools"] { display: none !important; }
+html[data-figmod-toolbar-hidden~="frame"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="FrameTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-hidden~="shape"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="ShapeTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-hidden~="pen"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="PenTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-hidden~="text"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="TypeTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-hidden~="code"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="CodeTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-hidden~="comment"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="CommentTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-hidden~="actions"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [data-testid="Actions-tool"] { display: none !important; }
+html[data-figmod-toolbar-hidden~="modes"]:not([data-figmod-off]) [data-testid="toolbelt-tracked-group"] { display: none !important; }
+
+/* With no item left there is no toolbar. Its wrapper stays: the bar Figma shows over the
+ * toolbar for a selection is in it. */
+html[data-figmod-toolbar-hidden~="all"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] > :has(> [role="toolbar"]) { display: none !important; }
+
+/* The message. The wrapper, which is the toolbar's size, becomes a card around it with the
+ * line under it, in Figma's own spacing, radius and type. The card is the wrapper itself and
+ * not something drawn behind it, so the toolbar moves up to make room and the bar Figma puts
+ * over it for a selection, which is placed by the wrapper, clears the card. */
+html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) [data-testid="design-toolbelt-wrapper"] {
+  padding: var(--spacer-2) var(--spacer-2) calc(var(--spacer-2) * 2 + var(--text-body-medium-strong-line-height)) !important;
+  border-radius: calc(var(--radius-large) + var(--spacer-2)) !important;
+  background-color: var(--color-bg-tertiary) !important;
+}
+html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) [data-testid="design-toolbelt-wrapper"]::after {
+  content: var(--figmod-toolbar-message);
+  position: absolute;
+  inset: auto var(--spacer-2) var(--spacer-2);
+  overflow: hidden;
+  color: var(--color-text);
+  font: var(--text-body-medium-strong);
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 /* ---- Figmod's mark on the main menu ----------------------------------------------------- */
 

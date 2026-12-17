@@ -33,7 +33,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   the payload before `</head>`. The payload files and the settings file are read fresh on every
   use, so editing them needs a page reload at most, never a proxy restart.
 - **Settings.** One JSON file,
-  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null}`,
+  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"showToolbarMessage":bool,"toolbarMessage":string}`,
   named by `FIGMOD_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
   it into the page as `window.__FIGMOD__.settings` and serves it at `/__figmod/settings`.
   The Mac app writes `~/Library/Application Support/Figmod/settings.json`.
@@ -59,6 +59,17 @@ There is no build step and no test suite for the proxy and payload. Check change
   the token dump. Design-editor scopes only. The accent rules treat such a scope as a light
   one. The translucent white or black ramp that draws text on the colour is given alphas that
   keep Figma's contrast on a mid-tone colour.
+- **Editor toolbar.** Section 4 of the stylesheet. `toolbar` is the items shown, in order
+  (`move`, `frame`, `shape`, `pen`, `text`, `code`, `comment`, `actions`, `modes`). Nothing is
+  moved in the page: a tool group is found by its chevron’s test id (`FrameTools-chevron` and
+  the like, which name the group whatever tool it holds and whatever the language), hidden with
+  `display: none` and ordered with `order`. Figma measures the row and resizes the toolbar’s
+  surface itself. Move and the mode switcher sit in containers of their own, so they can be
+  hidden but stay first and last. The message makes the toolbar’s wrapper
+  (`design-toolbelt-wrapper`) a card: Figma places the bar it shows over the toolbar for a
+  selection by that wrapper, so it clears the card. The message is the user’s text and goes
+  into the page twice, escaped each time: as JSON in a script (`<` as `\u003c`) and as a CSS
+  string.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a
@@ -112,6 +123,12 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
   before that). No custom palettes or control styles; the owner rejected a lookalike theme.
 - Pages are built with `PageLayout`, `PageSection` and the row views in
   `Sources/UI/PageLayout.swift`, not a `Form`: a grouped form caps its width at 704pt.
+- A change to the settings brings Figma up behind the window (`revealFigma`), by handing it
+  the front for a moment. Never while a text field has the focus: a key typed in that moment
+  would go to Figma, and into the owner’s document.
+- The Toolbar page’s editor (`ToolbarEditor`) drags with one gesture on the whole editor, not
+  one per item: an item changes parents as it crosses between the toolbar and the hidden
+  tools, and a gesture of its own would end there. The arrangement is written once, on release.
 - In dark mode the window is page #101010 and sidebar #1A1A1A (`darkModeBackground`). The
   selected sidebar row is grey, never the accent (`SidebarFocusRefusal`). Page icons are
   `SidebarIcon` tiles.

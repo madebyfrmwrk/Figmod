@@ -15,7 +15,8 @@
 //   FIGMOD_PORT   listen port (default 8899; 0 for any free one)
 //   FIGMOD_CERT   TLS cert PEM for the MITM (default proxy/cert/figmod-cert.pem)
 //   FIGMOD_KEY    TLS key PEM                (default proxy/cert/figmod-key.pem)
-//   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent"} (default: none)
+//   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent","toolbar",
+//                  "showToolbarMessage","toolbarMessage"} (default: none)
 //   FIGMOD_FIGMA  Figma's executable: launched through the proxy once it listens, with this
 //                  script's arguments, and the proxy exits when it does (default: not launched)
 //
@@ -38,6 +39,9 @@ const KEY = process.env.FIGMOD_KEY || path.join(__dirname, 'cert', 'figmod-key.p
 const SETTINGS = process.env.FIGMOD_SETTINGS;
 const FIGMA = process.env.FIGMOD_FIGMA;
 const THEMES = new Set(['default', 'darker', 'oled', 'custom']);
+// The items of the editor's toolbar, in Figma's order.
+const TOOLBAR_ITEMS = ['move', 'frame', 'shape', 'pen', 'text', 'code', 'comment', 'actions', 'modes'];
+const TOOLBAR_MESSAGE_LENGTH = 80;
 
 // Which hosts to intercept. Everything else is tunnelled blind.
 const TARGETS = new Set(['www.figma.com', 'figma.com']);
@@ -50,17 +54,24 @@ const log = (...a) => console.log('[figmod]', ...a);
 process.on('uncaughtException', (e) => log('error:', e && e.message));
 
 // A missing, unreadable or invalid file or field is the default: stock Figma. The custom theme
-// is its colour, and without one is the default too.
+// is its colour, and without one is the default too. The toolbar is the items it shows, in
+// order, and its message is one line of text, there only while it is asked for.
 function readSettings() {
   let s = null;
   try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) {}
   s = s || {};
   const color = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
   const themeColor = color(s.themeColor);
+  const toolbar = Array.isArray(s.toolbar) &&
+    s.toolbar.every((id, i) => TOOLBAR_ITEMS.includes(id) && s.toolbar.indexOf(id) === i) ? s.toolbar : null;
+  const message = s.showToolbarMessage === true && typeof s.toolbarMessage === 'string'
+    ? s.toolbarMessage.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, TOOLBAR_MESSAGE_LENGTH) : '';
   return {
     theme: THEMES.has(s.theme) && (s.theme !== 'custom' || themeColor) ? s.theme : 'default',
     themeColor,
     accent: color(s.accent),
+    toolbar,
+    toolbarMessage: message || null,
   };
 }
 
@@ -71,7 +82,9 @@ function readPayload(name) {
 // The page's policy lets a script run only under the nonce it names, so ours carries that one.
 function buildInjection(csp) {
   const nonce = /'nonce-([^']+)'/.exec(csp || '');
-  const cfg = 'window.__FIGMOD__=' + JSON.stringify({ port: proxy.address().port, settings: readSettings() }) + ';';
+  // The message is the user's own text, and "</script>" in it must not end the script it is in.
+  const cfg = 'window.__FIGMOD__=' +
+    JSON.stringify({ port: proxy.address().port, settings: readSettings() }).replace(/</g, '\\u003c') + ';';
   return (
     '\n<style id="figmod-style">\n' + readPayload('figmod.css') + '\n</style>\n' +
     '<script id="figmod-js"' + (nonce ? ' nonce="' + nonce[1] + '"' : '') + '>\n' +

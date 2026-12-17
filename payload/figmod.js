@@ -87,7 +87,7 @@
   apply(settings);
   setInterval(function () {
     fetch(base + '/__figmod/settings').then(function (r) { return r.json(); }).then(function (s) {
-      if (s.theme === settings.theme && s.themeColor === settings.themeColor && s.accent === settings.accent) return;
+      if (JSON.stringify(s) === JSON.stringify(settings)) return;
       settings = s;
       apply(settings);
       resync();
