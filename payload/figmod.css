@@ -1214,6 +1214,11 @@ html[data-figmod-toolbar-plain~="comment"]:not([data-figmod-off]) [data-testid="
 [data-figmod-tool]:hover { background-color: var(--color-bg-hover); }
 [data-figmod-tool]:focus-visible { outline: 1px solid var(--color-border-selected); outline-offset: -1px; }
 [data-figmod-tool][aria-pressed="true"] { background-color: var(--color-bg-toolbar-selected); --color-icon: var(--color-icon-onbrand); }
+/* An action that is done and over has no pressed state to show for the click, as a tool or a
+ * switch has. It takes Figma's pressed fill while the pointer is down, at once, and eases back
+ * to the hover fill on release. */
+[data-figmod-tool]:not([aria-pressed], [data-figmod-gap]):hover { transition: background-color var(--duration-md) ease-out; }
+[data-figmod-tool]:not([aria-pressed], [aria-disabled="true"], [data-figmod-gap]):active { background-color: var(--color-bg-pressed); transition-duration: 0s; }
 /* An action that cannot be done now, as Figma shows a tool that cannot be used. */
 [data-figmod-tool][aria-disabled="true"] { background: none; --color-icon: var(--color-icon-disabled); --color-icon-tertiary: var(--color-icon-disabled); }
 /* Between items: a divider, the line Figma draws before its mode switcher, the full height of
@@ -1231,30 +1236,56 @@ html:not([data-figmod-off]) [role="group"][data-figmod-stand-in] > button[data-t
  * toolbar for a selection is in it. */
 html[data-figmod-toolbar-hidden~="all"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] > :has(> [role="toolbar"]) { display: none !important; }
 
-/* The message. The wrapper, which is the toolbar's size, becomes a card around it with the
- * line under it, in Figma's own spacing, radius and type. The card is the wrapper itself and
- * not something drawn behind it, so the toolbar moves up to make room and the bar Figma puts
- * over it for a selection, which is placed by the wrapper, clears the card. */
+/* The message. The wrapper, which is the toolbar's size, becomes a card round it with the
+ * line under it: close round the toolbar, a little more round the line, in Figma's radius and
+ * colours and its strong body type a size down and a weight up. The card is the wrapper itself
+ * and not something drawn behind it, so the toolbar moves up to make room for the line. Its
+ * sizes are plain lengths, declared here on <html> where Figma's tokens do not reach, because
+ * what stands over the toolbar needs them too. */
+html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) {
+  --figmod-card-edge: 0.125rem;
+  --figmod-card-foot: 1.75rem;
+  --figmod-card-rise: calc(var(--figmod-card-edge) + var(--figmod-card-foot));
+}
 html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) [data-testid="design-toolbelt-wrapper"] {
-  /* Snug round the toolbar, with a little more above and below the line. */
-  padding: 0.125rem 0.125rem calc(0.75rem + var(--text-body-medium-strong-line-height)) !important;
-  border-radius: calc(var(--radius-large) + 0.125rem) !important;
+  padding: var(--figmod-card-edge) var(--figmod-card-edge) var(--figmod-card-foot) !important;
+  border-radius: calc(var(--radius-large) + var(--figmod-card-edge)) !important;
   background-color: var(--color-bg-tertiary) !important;
 }
 html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) [data-testid="design-toolbelt-wrapper"]::after {
   content: var(--figmod-toolbar-message);
   position: absolute;
-  inset: auto 0.125rem 0.375rem;
+  inset: auto var(--figmod-card-edge) calc((var(--figmod-card-foot) - 1rem) / 2);
   overflow: hidden;
   color: var(--color-text);
-  /* Figma's strong body style, a size down and a weight up. */
-  font: 650 0.5625rem/var(--text-body-medium-strong-line-height) var(--text-body-medium-strong-font-family);
+  font: 650 0.5625rem/1rem var(--text-body-medium-strong-font-family);
   letter-spacing: 0.04em;
   text-align: center;
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* What Figma stands over the toolbar it places by the toolbar's height, a number in its code
+ * (48, and 16 clear), counted up from the foot of the wrapper or of the window. The card has
+ * put its own top higher than that by its foot and its edge, so each of them is moved up as
+ * much, with `translate`, which adds to the transform Figma places and animates them by:
+ *   - the bar of options for the tool or the selection (a sticky note's colours, the text,
+ *     image and vector tools: one component), which Figma gives a `bottom` in the wrapper;
+ *   - Figma's short messages ("Rulers hidden"), and the line it shows in their place while
+ *     something long runs, which comes after them in the same layer.
+ * Nothing else needs it. The Actions panel and the assistant's bubble measure the wrapper, and
+ * so the card; a tool's menu and a tooltip are placed by their button.
+ *
+ * The messages are on every page, and stay when Figma hides its interface, so their rules ask
+ * for a toolbar that shows: the toolbar's place is two levels into the block the layers
+ * follow, and hidden it has only a class to say so (`xlshs6z`, StyleX's name for
+ * `visibility: hidden`, which is made from the declaration). */
+html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) [data-testid="design-toolbelt-wrapper"] [data-secondary-toolbelt][style*="bottom"],
+html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) :has(> * > [data-testid="positioned-design-toolbelt"]:not(.xlshs6z)) ~ [class*="web_stacking--nonStaticLayer"] > [class*="visual_bell"],
+html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) :has(> * > [data-testid="positioned-design-toolbelt"]:not(.xlshs6z)) ~ [class*="web_stacking--nonStaticLayer"] > [class*="visual_bell"] ~ [data-editor-theme] > [style*="--x-transform"] {
+  translate: 0 calc(var(--figmod-card-rise) * -1);
 }
 
 /* ---- Figmod's mark on the main menu ----------------------------------------------------- */

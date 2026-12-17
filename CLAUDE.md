@@ -86,11 +86,13 @@ There is no build step and no test suite for the proxy and payload. Check change
   bindings (`AppStateTsApi.editorPreferences().renderRulers` and the like); neither it nor
   what can be done shows in the page, so both are polled while an action has a button.
   Shortcut text came from Figma’s own map (a jotai atom), and is static in the tools file.
-- **Toolbar message.** It makes the toolbar’s wrapper
-  (`design-toolbelt-wrapper`) a card: Figma places the bar it shows over the toolbar for a
-  selection by that wrapper, so it clears the card. The message is the user’s text and goes
-  into the page twice, escaped each time: as JSON in a script (`<` as `\u003c`) and as a CSS
-  string.
+- **Toolbar message.** It makes the toolbar’s wrapper (`design-toolbelt-wrapper`) a card, with
+  the line under the toolbar, so the toolbar sits higher than Figma thinks. What Figma stands
+  over the toolbar by the toolbar’s height (a number in its code, not a measurement) would
+  land on the card: the bar of options for a tool or a selection, and its short messages. The
+  stylesheet moves those up by what the card adds. The Actions panel and the assistant’s bubble
+  measure the wrapper and need nothing. The message is the user’s text and goes into the page
+  twice, escaped each time: as JSON in a script (`<` as `\u003c`) and as a CSS string.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a
