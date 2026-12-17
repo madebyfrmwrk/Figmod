@@ -7,13 +7,10 @@ app/
 # Node
 node_modules/
 
-# Figwasp proxy runtime (generated / local only)
+# Figmod proxy runtime (generated / local only)
 proxy/cert/
 proxy/figma-dev-profile/
 proxy/survey.json
 proxy/debug.jsonl
-proxy/.figwasp-proxy.pid
-proxy/.figwasp-proxy.log
-
-# Local reference material
-reference/
+proxy/.figmod-proxy.pid
+proxy/.figmod-proxy.log

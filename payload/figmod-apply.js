@@ -1,14 +1,14 @@
-/* Figwasp settings applier — shared by the figma.com payload (payload/figwasp.js) and the
+/* Figmod settings applier — shared by the figma.com payload (payload/figmod.js) and the
  * desktop shell's page (the tab strip), which the proxy reaches over Figma's debugging pipe.
  *
- * Defines window.__figwaspApply(settings): sets what payload/figwasp.css is gated on.
+ * Defines window.__figmodApply(settings): sets what payload/figmod.css is gated on.
  */
-window.__figwaspApply = (function () {
+window.__figmodApply = (function () {
   'use strict';
 
   // ---- accent ------------------------------------------------------------------------------
   // The accent's ramps are worked out here and not in the stylesheet because Figma copies its
-  // colour tokens into the canvas renderer (see payload/figwasp.js), and every value that copy
+  // colour tokens into the canvas renderer (see payload/figmod.js), and every value that copy
   // can read has to be a hex colour. The numbers are Figma's own: for every stop,
   // its difference in OKLCH from stop 500 of the same ramp (the dark ramp on #0c8ce9, the light
   // one on #0d99ff, Figma 126.13.5), so Figma's blue gives Figma's ramps back byte for byte.
@@ -121,9 +121,9 @@ window.__figwaspApply = (function () {
   // here up. Every brand fill Figma ships with white text is under it, both its yellows over.
   var ON_ACCENT_THRESHOLD = 0.36;
 
-  // '#rrggbb' -> { vars: the 39 --figwasp-* variables the stylesheet reads, onAccent: 'white' | 'black' },
+  // '#rrggbb' -> { vars: the 39 --figmod-* variables the stylesheet reads, onAccent: 'white' | 'black' },
   // or null when the input is not a hex colour.
-  function figwaspAccent(input) {
+  function figmodAccent(input) {
     var rgb = parseHex(input);
     if (!rgb) return null;
     var a = [lin(rgb[0] / 255), lin(rgb[1] / 255), lin(rgb[2] / 255)];
@@ -139,60 +139,166 @@ window.__figwaspApply = (function () {
     function shifted(s) { return oklchToLinear(l + s[0], c * s[1], h + s[2] * w); }
 
     [100, 200, 300, 400].forEach(function (s) {
-      vars['--figwasp-d-blue-' + s] = tint(DARK_TINTS[s]);
-      vars['--figwasp-l-blue-' + s] = tint(LIGHT_TINTS[s]);
+      vars['--figmod-d-blue-' + s] = tint(DARK_TINTS[s]);
+      vars['--figmod-l-blue-' + s] = tint(LIGHT_TINTS[s]);
     });
-    vars['--figwasp-d-blue-500'] = accent;
-    vars['--figwasp-l-blue-500'] = accent;
+    vars['--figmod-d-blue-500'] = accent;
+    vars['--figmod-l-blue-500'] = accent;
     [600, 700, 800, 900, 1000].forEach(function (s) {
       var d = DARK_SHADES[s];
       var L = l + d[0];
       if (d[3] !== null) L = Math.min(L, d[3]);
-      vars['--figwasp-d-blue-' + s] = toHex(to8(oklchToLinear(L, c * d[1], h + d[2] * w)));
+      vars['--figmod-d-blue-' + s] = toHex(to8(oklchToLinear(L, c * d[1], h + d[2] * w)));
 
       // light: the same move, brought into sRGB, then dimmed in linear light (one factor for
       // all three channels) until its luminance is no higher than that of Figma's stop
       var g = LIGHT_SHADES[s];
       var raw = shifted(g).map(clamp01);
       var k = Math.min(1, g[3] / Math.max(luminance(raw), 0.0001));
-      vars['--figwasp-l-blue-' + s] = toHex(to8([raw[0] * k, raw[1] * k, raw[2] * k]));
+      vars['--figmod-l-blue-' + s] = toHex(to8([raw[0] * k, raw[1] * k, raw[2] * k]));
     });
     // light mode only: hover and pressed fills of accent-filled controls (the undimmed 600 and 700)
-    vars['--figwasp-l-hover'] = toHex(to8(shifted(LIGHT_SHADES[600])));
-    vars['--figwasp-l-pressed'] = toHex(to8(shifted(LIGHT_SHADES[700])));
+    vars['--figmod-l-hover'] = toHex(to8(shifted(LIGHT_SHADES[600])));
+    vars['--figmod-l-pressed'] = toHex(to8(shifted(LIGHT_SHADES[700])));
 
     Object.keys(PALE).forEach(function (s) {
       var p = PALE[s];
-      vars['--figwasp-pale-blue-' + s] = toHex(to8(oklchToLinear(p[0], Math.min(c * p[1], p[2]), h + p[3] * w)));
+      vars['--figmod-pale-blue-' + s] = toHex(to8(oklchToLinear(p[0], Math.min(c * p[1], p[2]), h + p[3] * w)));
     });
 
     // translucent blues Figma writes as literals: the accent at 40% and 20%, stop 400 at 60% and 30%
-    vars['--figwasp-accent-a40'] = accent + '66';
-    vars['--figwasp-accent-a20'] = accent + '33';
-    vars['--figwasp-d-blue-400-a60'] = vars['--figwasp-d-blue-400'] + '99';
-    vars['--figwasp-d-blue-400-a30'] = vars['--figwasp-d-blue-400'] + '4d';
-    vars['--figwasp-l-blue-400-a60'] = vars['--figwasp-l-blue-400'] + '99';
-    vars['--figwasp-l-blue-400-a30'] = vars['--figwasp-l-blue-400'] + '4d';
+    vars['--figmod-accent-a40'] = accent + '66';
+    vars['--figmod-accent-a20'] = accent + '33';
+    vars['--figmod-d-blue-400-a60'] = vars['--figmod-d-blue-400'] + '99';
+    vars['--figmod-d-blue-400-a30'] = vars['--figmod-d-blue-400'] + '4d';
+    vars['--figmod-l-blue-400-a60'] = vars['--figmod-l-blue-400'] + '99';
+    vars['--figmod-l-blue-400-a30'] = vars['--figmod-l-blue-400'] + '4d';
 
     return { vars: vars, onAccent: luminance(a) < ON_ACCENT_THRESHOLD ? 'white' : 'black' };
   }
 
+  // ---- custom theme ------------------------------------------------------------------------
+  // The neutrals a custom colour stands for, worked out here for the reason the accent's ramps
+  // are: they reach the canvas renderer, so they have to be hex. The colour takes the place of
+  // the panel, and the other stops keep the distance in CIE L* that Figma's own have from it,
+  // with the colour's hue and chroma. That is the move the Darker and OLED themes make.
+
+  // Figma's grey ramp (126.13.5)
+  var GREY = {
+    100: '#f5f5f5', 200: '#e6e6e6', 300: '#d9d9d9', 400: '#b3b3b3', 500: '#757575',
+    600: '#444444', 700: '#383838', 800: '#2c2c2c', 900: '#1e1e1e', 1000: '#111111'
+  };
+  // CIE L* of a WCAG luminance
+  function lstar(y) { return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : y * 24389 / 27; }
+  function greyLstar(stop) { return lstar(lin(parseHex(GREY[stop])[0] / 255)); }
+
+  // Figma's text, icons and outlines are white or black at some alpha: the alpha, out of 255,
+  // of each stop of its two translucent ramps.
+  var WHITE_ALPHA = { 100: 0x0d, 200: 0x1a, 300: 0x33, 400: 0x66, 500: 0xb2, 600: 0xcc, 700: 0xd9, 800: 0xe5, 900: 0xf2 };
+  var BLACK_ALPHA = { 100: 0x0d, 200: 0x1a, 300: 0x33, 400: 0x4d, 500: 0x80, 600: 0xcc, 700: 0xd9, 800: 0xe5, 900: 0xf2 };
+
+  // WCAG contrast of two 8-bit sRGB colours
+  function contrast(a, b) {
+    function y(c) { return luminance([lin(c[0] / 255), lin(c[1] / 255), lin(c[2] / 255)]); }
+    var ya = y(a), yb = y(b);
+    return (Math.max(ya, yb) + 0.05) / (Math.min(ya, yb) + 0.05);
+  }
+  // white (255) or black (0) at an alpha over a colour, as the browser blends them
+  function over(ink, alpha, rgb) {
+    return rgb.map(function (ch) { return ink * alpha + ch * (1 - alpha); });
+  }
+
+  // Black text on the colour has the higher contrast from this WCAG luminance up, white below.
+  var LIGHT_SURFACE = Math.sqrt(1.05 * 0.05) - 0.05;
+  // An unfocused window's tab strip is this much darker than the panel in stock Figma.
+  var STRIP_OFFSET = -4.2;
+
+  // '#rrggbb' -> { vars: the --figmod-* variables the stylesheet reads, surface: 'dark' | 'light',
+  // floor: whether the colour is next to black }, or null when the input is not a hex colour.
+  function figmodTheme(input) {
+    var rgb = parseHex(input);
+    if (!rgb) return null;
+    var c = [lin(rgb[0] / 255), lin(rgb[1] / 255), lin(rgb[2] / 255)];
+    var lch = linearToOklch(c[0], c[1], c[2]);
+    var y = luminance(c), l = lstar(y);
+    var color = toHex(rgb);
+    var vars = {};
+
+    // the colour's hue and chroma at a CIE lightness: OKLCH's own lightness is searched for it
+    function at(target) {
+      var lo = 0, hi = 1;
+      for (var i = 0; i < 24; i++) {
+        var mid = (lo + hi) / 2;
+        if (lstar(luminance(oklchToLinear(mid, lch[1], lch[2]).map(clamp01))) < target) lo = mid; else hi = mid;
+      }
+      return toHex(to8(oklchToLinear(hi, lch[1], lch[2])));
+    }
+
+    // The translucent ramp that draws on the colour, each stop at the alpha that stands out
+    // from the colour as much as Figma's stands out from its own surface, and never at less
+    // than Figma's. A colour in the middle leaves less room than white or the stock panel do.
+    function overlays(prefix, ink, alphas, reference) {
+      Object.keys(alphas).forEach(function (s) {
+        var lo = alphas[s] / 255, hi = 1;
+        var want = contrast(over(ink, lo, reference), reference);
+        if (contrast(over(ink, lo, rgb), rgb) >= want) hi = lo;
+        else for (var i = 0; i < 16; i++) {
+          var mid = (lo + hi) / 2;
+          if (contrast(over(ink, mid, rgb), rgb) < want) lo = mid; else hi = mid;
+        }
+        vars[prefix + s] = (ink ? '#ffffff' : '#000000') + hex2(Math.round(hi * 255));
+      });
+    }
+
+    if (y >= LIGHT_SURFACE) {
+      // the colour stands where white does in light mode
+      overlays('--figmod-l-black-', 0, BLACK_ALPHA, [255, 255, 255]);
+      [100, 200, 300, 400, 500].forEach(function (s) {
+        vars['--figmod-l-grey-' + s] = at(Math.max(0, l + greyLstar(s) - 100));
+      });
+      vars['--figmod-l-surface'] = color;
+      vars['--figmod-l-surface-a60'] = color + '99';
+      return { vars: vars, surface: 'light', floor: false };
+    }
+
+    overlays('--figmod-white-', 255, WHITE_ALPHA, parseHex(GREY[800]));
+    var panel = greyLstar(800);
+    [600, 700, 900, 1000].forEach(function (s) {
+      vars['--figmod-grey-' + s] = at(Math.max(0, l + greyLstar(s) - panel));
+    });
+    vars['--figmod-grey-800'] = color;
+    vars['--figmod-strip'] = at(Math.max(0, l + STRIP_OFFSET));
+    return { vars: vars, surface: 'dark', floor: l + greyLstar(900) - panel <= 0 };
+  }
+
   // ---- settings ----------------------------------------------------------------------------
   // The stylesheet does the work; this sets what it is gated on: attributes on <html>, and the
-  // accent's variables in a <style> element of our own.
+  // theme's and the accent's variables in a <style> element of our own.
   function apply(settings) {
     var html = document.documentElement;
-    if (settings.theme === 'darker' || settings.theme === 'oled') html.setAttribute('data-figwasp-theme', settings.theme);
-    else html.removeAttribute('data-figwasp-theme');
+    var theme = settings.theme === 'custom' ? figmodTheme(settings.themeColor) : null;
+    var accent = settings.accent ? figmodAccent(settings.accent) : null;
 
-    var accent = settings.accent ? figwaspAccent(settings.accent) : null;
-    if (!accent) { html.removeAttribute('data-figwasp-accent'); html.removeAttribute('data-figwasp-on-accent'); return; }
-    var vars = document.getElementById('figwasp-vars');
-    if (!vars) { vars = document.createElement('style'); vars.id = 'figwasp-vars'; (document.head || html).appendChild(vars); }
-    vars.textContent = ':root{' + Object.keys(accent.vars).map(function (k) { return k + ':' + accent.vars[k]; }).join(';') + '}';
-    if (accent.onAccent === 'black') html.setAttribute('data-figwasp-on-accent', 'black');
-    else html.removeAttribute('data-figwasp-on-accent');
-    html.setAttribute('data-figwasp-accent', '');
+    // The variables first: an attribute whose variables are not there yet shows Figma's own.
+    if (theme || accent) {
+      var rules = [];
+      [theme, accent].forEach(function (part) {
+        if (part) Object.keys(part.vars).forEach(function (k) { rules.push(k + ':' + part.vars[k]); });
+      });
+      var vars = document.getElementById('figmod-vars');
+      if (!vars) { vars = document.createElement('style'); vars.id = 'figmod-vars'; (document.head || html).appendChild(vars); }
+      vars.textContent = ':root{' + rules.join(';') + '}';
+    }
+
+    function set(name, value) {
+      if (value === null) html.removeAttribute(name); else html.setAttribute(name, value);
+    }
+    var named = settings.theme === 'darker' || settings.theme === 'oled';
+    set('data-figmod-theme', theme ? 'custom' : named ? settings.theme : null);
+    set('data-figmod-surface', theme && theme.surface === 'light' ? 'light' : null);
+    set('data-figmod-floor', theme && theme.floor ? '' : null);
+    set('data-figmod-on-accent', accent && accent.onAccent === 'black' ? 'black' : null);
+    set('data-figmod-accent', accent ? '' : null);
   }
 
   return apply;

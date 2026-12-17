@@ -1,22 +1,22 @@
 'use strict';
-// Figwasp injecting proxy.
+// Figmod injecting proxy.
 //
 // Figma Desktop is a thin Electron shell that loads its real UI as remote web content from
-// figma.com. Figwasp sits between that shell and figma.com, MITMs only the figma.com host(s),
-// and injects payload/figwasp.css + payload/figwasp.js into the HTML document, under the nonce
+// figma.com. Figmod sits between that shell and figma.com, MITMs only the figma.com host(s),
+// and injects payload/figmod.css + payload/figmod.js into the HTML document, under the nonce
 // the page's own Content-Security-Policy names. Everything else is blind-tunnelled untouched. Nothing in the Figma app
 // bundle is modified, so there is no re-sign, no re-login, and it survives Figma updates.
 //
 // The tab strip above those pages is a page of Figma's own that no proxy sees. To theme it as
-// well, the proxy launches Figma itself (FIGWASP_FIGMA) and reaches that page over Figma's
+// well, the proxy launches Figma itself (FIGMOD_FIGMA) and reaches that page over Figma's
 // debugging pipe.
 //
 // Env:
-//   FIGWASP_PORT   listen port (default 8899; 0 for any free one)
-//   FIGWASP_CERT   TLS cert PEM for the MITM (default proxy/cert/figwasp-cert.pem)
-//   FIGWASP_KEY    TLS key PEM                (default proxy/cert/figwasp-key.pem)
-//   FIGWASP_SETTINGS   settings JSON written by the Mac app: {"theme","accent"} (default: none)
-//   FIGWASP_FIGMA  Figma's executable: launched through the proxy once it listens, with this
+//   FIGMOD_PORT   listen port (default 8899; 0 for any free one)
+//   FIGMOD_CERT   TLS cert PEM for the MITM (default proxy/cert/figmod-cert.pem)
+//   FIGMOD_KEY    TLS key PEM                (default proxy/cert/figmod-key.pem)
+//   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent"} (default: none)
+//   FIGMOD_FIGMA  Figma's executable: launched through the proxy once it listens, with this
 //                  script's arguments, and the proxy exits when it does (default: not launched)
 //
 // The payload is read fresh on every request, so editing payload/* and reloading Figma applies
@@ -31,32 +31,36 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const PAYLOAD_DIR = process.env.FIGWASP_PAYLOAD || path.join(ROOT, 'payload');
-const PORT = parseInt(process.env.FIGWASP_PORT || '8899', 10);
-const CERT = process.env.FIGWASP_CERT || path.join(__dirname, 'cert', 'figwasp-cert.pem');
-const KEY = process.env.FIGWASP_KEY || path.join(__dirname, 'cert', 'figwasp-key.pem');
-const SETTINGS = process.env.FIGWASP_SETTINGS;
-const FIGMA = process.env.FIGWASP_FIGMA;
-const THEMES = new Set(['default', 'darker', 'oled']);
+const PAYLOAD_DIR = process.env.FIGMOD_PAYLOAD || path.join(ROOT, 'payload');
+const PORT = parseInt(process.env.FIGMOD_PORT || '8899', 10);
+const CERT = process.env.FIGMOD_CERT || path.join(__dirname, 'cert', 'figmod-cert.pem');
+const KEY = process.env.FIGMOD_KEY || path.join(__dirname, 'cert', 'figmod-key.pem');
+const SETTINGS = process.env.FIGMOD_SETTINGS;
+const FIGMA = process.env.FIGMOD_FIGMA;
+const THEMES = new Set(['default', 'darker', 'oled', 'custom']);
 
 // Which hosts to intercept. Everything else is tunnelled blind.
 const TARGETS = new Set(['www.figma.com', 'figma.com']);
 
 const cert = fs.readFileSync(CERT);
 const key = fs.readFileSync(KEY);
-const log = (...a) => console.log('[figwasp]', ...a);
+const log = (...a) => console.log('[figmod]', ...a);
 
 // Figma goes when this process does, so nothing a single connection throws may end it.
 process.on('uncaughtException', (e) => log('error:', e && e.message));
 
-// A missing, unreadable or invalid file or field is the default: stock Figma.
+// A missing, unreadable or invalid file or field is the default: stock Figma. The custom theme
+// is its colour, and without one is the default too.
 function readSettings() {
   let s = null;
   try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) {}
   s = s || {};
+  const color = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
+  const themeColor = color(s.themeColor);
   return {
-    theme: THEMES.has(s.theme) ? s.theme : 'default',
-    accent: typeof s.accent === 'string' && /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent.toLowerCase() : null,
+    theme: THEMES.has(s.theme) && (s.theme !== 'custom' || themeColor) ? s.theme : 'default',
+    themeColor,
+    accent: color(s.accent),
   };
 }
 
@@ -67,11 +71,11 @@ function readPayload(name) {
 // The page's policy lets a script run only under the nonce it names, so ours carries that one.
 function buildInjection(csp) {
   const nonce = /'nonce-([^']+)'/.exec(csp || '');
-  const cfg = 'window.__FIGWASP__=' + JSON.stringify({ port: proxy.address().port, settings: readSettings() }) + ';';
+  const cfg = 'window.__FIGMOD__=' + JSON.stringify({ port: proxy.address().port, settings: readSettings() }) + ';';
   return (
-    '\n<style id="figwasp-style">\n' + readPayload('figwasp.css') + '\n</style>\n' +
-    '<script id="figwasp-js"' + (nonce ? ' nonce="' + nonce[1] + '"' : '') + '>\n' +
-    cfg + '\n' + readPayload('figwasp-apply.js') + '\n' + readPayload('figwasp.js') + '\n</script>\n'
+    '\n<style id="figmod-style">\n' + readPayload('figmod.css') + '\n</style>\n' +
+    '<script id="figmod-js"' + (nonce ? ' nonce="' + nonce[1] + '"' : '') + '>\n' +
+    cfg + '\n' + readPayload('figmod-apply.js') + '\n' + readPayload('figmod.js') + '\n</script>\n'
   );
 }
 
@@ -82,17 +86,17 @@ function handleLocal(req, res) {
   const cors = TARGETS.has(origin.replace(/^https:\/\//, '')) ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
   const { pathname } = new URL(req.url, 'http://127.0.0.1');
 
-  if (req.method === 'GET' && pathname === '/__figwasp/alive') {
+  if (req.method === 'GET' && pathname === '/__figmod/alive') {
     log('payload alive in page');
     res.writeHead(200, cors); res.end('ok');
     return;
   }
-  if (req.method === 'GET' && pathname === '/__figwasp/settings') {
+  if (req.method === 'GET' && pathname === '/__figmod/settings') {
     res.writeHead(200, Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, cors));
     res.end(JSON.stringify(readSettings()));
     return;
   }
-  res.writeHead(404, cors); res.end('figwasp');
+  res.writeHead(404, cors); res.end('figmod');
 }
 
 const proxy = http.createServer(handleLocal);
@@ -190,7 +194,7 @@ function launchFigma() {
 
   const theme = (sessionId) => {
     if (!sessionId) return;
-    const expression = readPayload('figwasp-apply.js') + '\n(' + themeShell + ')(' + JSON.stringify(readPayload('figwasp.css')) + ',' + JSON.stringify(readSettings()) + ')';
+    const expression = readPayload('figmod-apply.js') + '\n(' + themeShell + ')(' + JSON.stringify(readPayload('figmod.css')) + ',' + JSON.stringify(readSettings()) + ')';
     send('Runtime.evaluate', { expression }, sessionId);
   };
 
@@ -233,16 +237,16 @@ function launchFigma() {
 
 // Runs in a shell page. With stock settings it takes out everything it ever put in.
 function themeShell(css, settings) {
-  window.__figwaspApply(settings);
-  var style = document.getElementById('figwasp-style');
+  window.__figmodApply(settings);
+  var style = document.getElementById('figmod-style');
   if (settings.theme === 'default' && !settings.accent) {
-    var vars = document.getElementById('figwasp-vars');
+    var vars = document.getElementById('figmod-vars');
     if (style) style.remove();
     if (vars) vars.remove();
-    delete window.__figwaspApply;
+    delete window.__figmodApply;
     return;
   }
-  if (!style) { style = document.createElement('style'); style.id = 'figwasp-style'; (document.head || document.documentElement).appendChild(style); }
+  if (!style) { style = document.createElement('style'); style.id = 'figmod-style'; (document.head || document.documentElement).appendChild(style); }
   style.textContent = css;
 }
 

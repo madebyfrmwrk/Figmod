@@ -1,0 +1,1186 @@
+/* Figmod payload stylesheet, injected into the figma.com page by the proxy, and put into the
+ * desktop shell's page (the tab strip) over Figma's debugging pipe.
+ *
+ * Contract with payload/figmod-apply.js (attributes on <html>, variables on :root):
+ *   data-figmod-theme="darker" | "oled" | "custom"   neutral theme; no attribute = stock Figma
+ *   data-figmod-surface="light"           custom theme whose colour is a light one
+ *   data-figmod-floor                     custom theme whose colour is next to black
+ *   data-figmod-accent                    accent on; the 39 --figmod-* variables below hold it
+ *   data-figmod-on-accent="black"         text on accent fills is black (pale accents); absent = white
+ *   data-figmod-off                       kill switch: every rule below stops matching
+ *
+ * The script computes the accent's ramp (figmodAccent) and writes it as hex values:
+ *   --figmod-d-blue-100 … -1000     blue ramp for dark scopes (500 is the accent)
+ *   --figmod-l-blue-100 … -1000     blue ramp for light scopes
+ *   --figmod-pale-blue-100 … -1000  pale ramp, both modes (11 stops, with 850)
+ *   --figmod-l-hover, --figmod-l-pressed                       light-mode hover and pressed fills
+ *   --figmod-accent-a40, --figmod-accent-a20                   the accent at 40% and 20% (#rrggbbaa)
+ *   --figmod-d-blue-400-a60, -a30, --figmod-l-blue-400-a60, -a30   stop 400 at 60% and 30%
+ * For the custom theme it computes the neutrals from the user's colour (figmodTheme):
+ *   --figmod-grey-600 … -1000       dark surfaces, 800 being the colour (a dark colour)
+ *   --figmod-white-100 … -900       white at the alphas that read on it (a dark colour)
+ *   --figmod-strip                  the tab strip of an unfocused window (a dark colour)
+ *   --figmod-l-grey-100 … -500      light surfaces below the colour (a light colour)
+ *   --figmod-l-black-100 … -900     black at the alphas that read on it (a light colour)
+ *   --figmod-l-surface, --figmod-l-surface-a60   the colour itself, and at 60%
+ * A variable that is missing falls back to Figma's own value, so the attribute alone changes
+ * nothing. Do not register these variables with @property: a registered <color> computes to
+ * rgb(…), and see the next paragraph.
+ *
+ * Every value this file puts on a --color-* or --ramp-* property is a hex colour, or a var()
+ * that resolves to one. That is a requirement, not a style: Figma's script copies 796 colour
+ * tokens from getComputedStyle(document.body) into the canvas renderer when a file opens, and
+ * in stock Figma all 796 are hex. No colour function may end up in a token.
+ *
+ * How it works. Figma declares its ramps (--ramp-*) and semantic tokens (--color-*) on the
+ * element that carries data-preferred-theme (the <body>, and nested scopes such as the
+ * toolbar), and again on any nested element with data-editor-theme="design". The tokens point
+ * at the ramps, so this file replaces ramp stops on exactly those elements and lets Figma's
+ * own token mapping do the rest, including its enhanced-contrast remap. Token-level rules
+ * exist only where a ramp cannot express the change; each says why. Every declaration is
+ * !important: Figma declares none of these properties !important, so selector specificity
+ * does not matter, only that the selector matches the same element.
+ *
+ * The theme numbers were derived from the token dump of Figma 126.13.5. If Figma retunes its
+ * ramps, redo them.
+ */
+
+/* ==== 1. Neutral themes (dark scopes only; light mode is left alone) ===================== */
+
+/* Darker. Every dark neutral from grey-600 down moves by the same amount of CIE L*
+ * (-8.24, the step that takes the panel #2c2c2c to #1b1b1b), so the distance between
+ * panel, input, hover, pressed and border is what it is in stock Figma. grey-500 and lighter
+ * (disabled fills, file icons, inverse surfaces) are not surfaces and stay. */
+html[data-figmod-theme="darker"]:not([data-figmod-off]) [data-preferred-theme="dark"],
+html[data-figmod-theme="darker"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --ramp-grey-600: #323232 !important;
+  --ramp-grey-700: #262626 !important;
+  --ramp-grey-800: #1b1b1b !important;
+  --ramp-grey-900: #0b0b0b !important;
+  --ramp-grey-1000: #000000 !important;
+  /* the -dark aliases Figma keeps on <body> for always-dark components */
+  --ramp-grey-600-dark: #323232 !important;
+  --ramp-grey-700-dark: #262626 !important;
+  --ramp-grey-800-dark: #1b1b1b !important;
+  --ramp-grey-900-dark: #0b0b0b !important;
+  --ramp-grey-1000-dark: #000000 !important;
+}
+
+/* OLED. The same shift taken all the way (-18.00 L*): the panel is #000000 and the two
+ * steps above it keep their stock size (input and hover +5.5 L*, border and pressed +10.8 L*).
+ * Nothing can sit below black, so grey-900 and grey-1000 land on #000000 as well. */
+html[data-figmod-theme="oled"]:not([data-figmod-off]) [data-preferred-theme="dark"],
+html[data-figmod-theme="oled"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --ramp-grey-600: #1d1d1d !important;
+  --ramp-grey-700: #121212 !important;
+  --ramp-grey-800: #000000 !important;
+  --ramp-grey-900: #000000 !important;
+  --ramp-grey-1000: #000000 !important;
+  /* the -dark aliases Figma keeps on <body> for always-dark components */
+  --ramp-grey-600-dark: #1d1d1d !important;
+  --ramp-grey-700-dark: #121212 !important;
+  --ramp-grey-800-dark: #000000 !important;
+  --ramp-grey-900-dark: #000000 !important;
+  --ramp-grey-1000-dark: #000000 !important;
+  /* the 5% white hover veil is a +5.0 L* step on #2c2c2c but only +3.6 on black; 6.7% restores it */
+  --ramp-white-100: #ffffff11 !important;
+}
+
+/* Custom, a dark colour. The move Darker and OLED make, to wherever the user's colour puts
+ * the panel: each stop keeps its stock distance in CIE L* from the panel, clamped at black,
+ * and takes the colour's hue and chroma. The script works the five stops out; the fallbacks
+ * are Figma's. */
+html[data-figmod-theme="custom"]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"],
+html[data-figmod-theme="custom"]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --ramp-grey-600: var(--figmod-grey-600, #444) !important;
+  --ramp-grey-700: var(--figmod-grey-700, #383838) !important;
+  --ramp-grey-800: var(--figmod-grey-800, #2c2c2c) !important;
+  --ramp-grey-900: var(--figmod-grey-900, #1e1e1e) !important;
+  --ramp-grey-1000: var(--figmod-grey-1000, #111) !important;
+  /* the -dark aliases Figma keeps on <body> for always-dark components */
+  --ramp-grey-600-dark: var(--figmod-grey-600, #444) !important;
+  --ramp-grey-700-dark: var(--figmod-grey-700, #383838) !important;
+  --ramp-grey-800-dark: var(--figmod-grey-800, #2c2c2c) !important;
+  --ramp-grey-900-dark: var(--figmod-grey-900, #1e1e1e) !important;
+  --ramp-grey-1000-dark: var(--figmod-grey-1000, #111) !important;
+  /* Text, icons and outlines: white at Figma's alphas, or at more where the colour is lighter
+   * than Figma's panel and they would fade into it. */
+  --ramp-white-100: var(--figmod-white-100, #ffffff0d) !important;
+  --ramp-white-200: var(--figmod-white-200, #ffffff1a) !important;
+  --ramp-white-300: var(--figmod-white-300, #fff3) !important;
+  --ramp-white-400: var(--figmod-white-400, #fff6) !important;
+  --ramp-white-500: var(--figmod-white-500, #ffffffb2) !important;
+  --ramp-white-600: var(--figmod-white-600, #fffc) !important;
+  --ramp-white-700: var(--figmod-white-700, #ffffffd9) !important;
+  --ramp-white-800: var(--figmod-white-800, #ffffffe5) !important;
+  --ramp-white-900: var(--figmod-white-900, #fffffff2) !important;
+}
+/* Next to black (data-figmod-floor) the stops below the panel have nowhere to go, as in OLED:
+ * the same wider hover veil, and the OLED states below. */
+html[data-figmod-theme="custom"][data-figmod-floor]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"],
+html[data-figmod-theme="custom"][data-figmod-floor]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --ramp-white-100: #ffffff11 !important;
+}
+
+/* OLED, states. In stock Figma menus, tooltips and the title bar sit on grey-900 and light up
+ * to grey-800 on hover; the toolbar sits on grey-800 and darkens to grey-1000. All four are
+ * #000000 here, which would erase the hover. They go up one step instead, like the panels do,
+ * and the borders of those surfaces move from grey-700 to grey-600 so that an outline on
+ * black is as strong as a panel border. */
+html:is([data-figmod-theme="oled"], [data-figmod-floor]):not([data-figmod-off]) [data-preferred-theme="dark"],
+html:is([data-figmod-theme="oled"], [data-figmod-floor]):not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --color-bg-toolbar-hover: var(--ramp-grey-700) !important;
+  --color-bg-toolbar-pressed: var(--ramp-grey-700) !important;
+  --color-bg-menu-pressed: var(--ramp-grey-700) !important;
+  --color-bg-tooltip-hover: var(--ramp-grey-700) !important;
+  --color-bg-tooltip-pressed: var(--ramp-grey-700) !important;
+  --color-bg-elevated-hover: var(--ramp-grey-700) !important;
+  --color-bg-desktopForeground-hover: var(--ramp-grey-700) !important;
+  --color-bg-desktopForeground-pressed: var(--ramp-grey-700) !important;
+  --color-border-menu: var(--ramp-grey-600) !important;
+  --color-border-menu-disabled: var(--ramp-grey-600) !important;
+  --color-border-menu-disabled-strong: var(--ramp-grey-600) !important;
+  --color-border-tooltip: var(--ramp-grey-600) !important;
+  --color-border-tooltip-disabled: var(--ramp-grey-600) !important;
+  --color-border-tooltip-disabled-strong: var(--ramp-grey-600) !important;
+  --color-border-desktopForeground: var(--ramp-grey-600) !important;
+  --color-border-desktopForeground-disabled: var(--ramp-grey-600) !important;
+  /* white at 40% (tertiary and disabled text) reads 3.78:1 on a stock menu (#1e1e1e) but 3.66:1 on black; 41.2% gives 3.83:1 */
+  --color-text-menu-tertiary: #ffffff69 !important;
+  --color-text-menu-disabled: #ffffff69 !important;
+  --color-icon-menu-tertiary: #ffffff69 !important;
+  --color-icon-menu-disabled: #ffffff69 !important;
+  --color-text-tooltip-tertiary: #ffffff69 !important;
+  --color-icon-tooltip-tertiary: #ffffff69 !important;
+  --color-icon-tooltip-disabled: #ffffff69 !important;
+  --color-text-desktopForeground-tertiary: #ffffff69 !important;
+  --color-text-desktopForeground-disabled: #ffffff69 !important;
+  --color-icon-desktopForeground-tertiary: #ffffff69 !important;
+  --color-icon-desktopForeground-disabled: #ffffff69 !important;
+}
+/* Enhanced contrast re-colours these two itself (menu hover becomes a light fill with dark text). */
+html:is([data-figmod-theme="oled"], [data-figmod-floor]):not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-enhanced-contrast]),
+html:is([data-figmod-theme="oled"], [data-figmod-floor]):not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *):not([data-enhanced-contrast]) {
+  --color-bg-menu-hover: var(--ramp-grey-700) !important;
+  --color-text-tooltip-disabled: #ffffff69 !important;
+}
+
+/* The dark themes. The title bar of a fullscreen window is black in stock Figma already, with
+ * its hover and border on grey-900. Its base does not move, so its states must not sink with
+ * grey-900: they keep the stock value. */
+html[data-figmod-theme]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"],
+html[data-figmod-theme]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --color-bg-desktopFullscreen-hover: #1e1e1e !important;
+  --color-bg-desktopFullscreen-pressed: #1e1e1e !important;
+  --color-border-desktopFullscreen: #1e1e1e !important;
+  --color-border-desktopFullscreen-disabled: #1e1e1e !important;
+}
+/* Every theme. The renderer is handed these three as the fills of new pages, frames and
+ * shapes. A theme must never change what is written into a document, so they keep the stock
+ * values whatever the ramps under them do. */
+html[data-figmod-theme]:not([data-figmod-off]) [data-preferred-theme="dark"],
+html[data-figmod-theme]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --color-fsCanvasDefaultFill: #1e1e1e !important;
+  --color-fsFrameDefaultFill: #fff !important;
+  --color-fsShapeDefaultFill: #d9d9d9 !important;
+}
+
+/* ==== 1b. Custom theme, a light colour (design editor's dark scopes) ====================== */
+
+/* A light colour for the panels needs dark text, dark icons and shadows instead of outlines on
+ * it: Figma's light mode. Figma itself stays in dark mode (switching its mode from the page
+ * leaves half of the interface behind), so its dark scopes are given what its own light rule
+ * gives each token instead: the 307 tokens whose light value differs from the dark one, as of
+ * Figma 126.13.5, generated from the token dump. Only the design editor's scopes: the other
+ * editors have light rules of their own, which are not reproduced here, and keep Figma's dark.
+ *
+ * The user's colour stands where white stands in light mode, and the light greys keep their
+ * stock distance in CIE L* below it with its hue and chroma, as the script computes them.
+ * The dark greys are light mode's menus and tooltips, and stay. */
+html[data-figmod-surface="light"]:not([data-figmod-off]) body {
+  color-scheme: light !important;
+}
+html[data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"],
+html[data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --ramp-grey-100: var(--figmod-l-grey-100, #f5f5f5) !important;
+  --ramp-grey-200: var(--figmod-l-grey-200, #e6e6e6) !important;
+  --ramp-grey-300: var(--figmod-l-grey-300, #d9d9d9) !important;
+  --ramp-grey-400: var(--figmod-l-grey-400, #b3b3b3) !important;
+  --ramp-grey-500: var(--figmod-l-grey-500, #757575) !important;
+  /* Text, icons and outlines: black at Figma's alphas, or at more where the colour is darker
+   * than white and they would fade into it. */
+  --ramp-black-100: var(--figmod-l-black-100, #0000000d) !important;
+  --ramp-black-200: var(--figmod-l-black-200, #0000001a) !important;
+  --ramp-black-300: var(--figmod-l-black-300, #0003) !important;
+  --ramp-black-400: var(--figmod-l-black-400, #0000004d) !important;
+  --ramp-black-500: var(--figmod-l-black-500, #00000080) !important;
+  --ramp-black-600: var(--figmod-l-black-600, #000c) !important;
+  --ramp-black-700: var(--figmod-l-black-700, #000000d9) !important;
+  --ramp-black-800: var(--figmod-l-black-800, #000000e5) !important;
+  --ramp-black-900: var(--figmod-l-black-900, #000000f2) !important;
+  --ramp-blue-100: #f2f9ff !important;
+  --ramp-blue-1000: #0d193f !important;
+  --ramp-blue-200: #e5f4ff !important;
+  --ramp-blue-300: #bde3ff !important;
+  --ramp-blue-400: #80caff !important;
+  --ramp-blue-500: #0d99ff !important;
+  --ramp-blue-600: #007be5 !important;
+  --ramp-blue-700: #0768cf !important;
+  --ramp-blue-800: #034ac1 !important;
+  --ramp-blue-900: #093077 !important;
+  --ramp-green-100: #edf9ef !important;
+  --ramp-green-1000: #083a23 !important;
+  --ramp-green-200: #e0f6e5 !important;
+  --ramp-green-300: #b9ebc6 !important;
+  --ramp-green-400: #8ddda4 !important;
+  --ramp-green-500: #14ae5c !important;
+  --ramp-green-600: #009951 !important;
+  --ramp-green-700: #008043 !important;
+  --ramp-green-800: #036838 !important;
+  --ramp-green-900: #024626 !important;
+  --ramp-orange-100: #fff4e5 !important;
+  --ramp-orange-1000: #8a480f !important;
+  --ramp-orange-200: #ffe0c2 !important;
+  --ramp-orange-300: #fcd19c !important;
+  --ramp-orange-400: #ffc470 !important;
+  --ramp-orange-500: #ffa629 !important;
+  --ramp-orange-600: #fc9e24 !important;
+  --ramp-orange-700: #f79722 !important;
+  --ramp-orange-800: #dd7c0e !important;
+  --ramp-orange-900: #ce7012 !important;
+  --ramp-persimmon-100: #fff2eb !important;
+  --ramp-persimmon-1000: #611d0a !important;
+  --ramp-persimmon-200: #ffdfcc !important;
+  --ramp-persimmon-300: #ffbb9e !important;
+  --ramp-persimmon-500: #ff5c16 !important;
+  --ramp-persimmon-600: #e24c0c !important;
+  --ramp-persimmon-700: #c53e0d !important;
+  --ramp-persimmon-800: #aa370d !important;
+  --ramp-persimmon-900: #842d0b !important;
+  --ramp-pink-100: #fff0fe !important;
+  --ramp-pink-1000: #451138 !important;
+  --ramp-pink-200: #ffe0fc !important;
+  --ramp-pink-300: #ffbdf2 !important;
+  --ramp-pink-400: #ff99e0 !important;
+  --ramp-pink-500: #ff24bd !important;
+  --ramp-pink-600: #ea10ac !important;
+  --ramp-pink-700: #cb0b96 !important;
+  --ramp-pink-800: #971172 !important;
+  --ramp-pink-900: #5f114c !important;
+  --ramp-purple-100: #f9f5ff !important;
+  --ramp-purple-1000: #2d0f46 !important;
+  --ramp-purple-200: #f1e5ff !important;
+  --ramp-purple-300: #e4ccff !important;
+  --ramp-purple-400: #d9b8ff !important;
+  --ramp-purple-500: #9747ff !important;
+  --ramp-purple-600: #8638e5 !important;
+  --ramp-purple-700: #7c2bda !important;
+  --ramp-purple-800: #681abb !important;
+  --ramp-purple-900: #4b0d87 !important;
+  --ramp-red-100: #fff5f5 !important;
+  --ramp-red-1000: #660e0b !important;
+  --ramp-red-200: #ffe2e0 !important;
+  --ramp-red-300: #ffc7c2 !important;
+  --ramp-red-400: #ffafa3 !important;
+  --ramp-red-500: #f24822 !important;
+  --ramp-red-600: #dc3412 !important;
+  --ramp-red-700: #bd2915 !important;
+  --ramp-red-800: #9f1f18 !important;
+  --ramp-red-900: #771208 !important;
+  --ramp-teal-100: #ebfbff !important;
+  --ramp-teal-1000: #0e2f43 !important;
+  --ramp-teal-200: #cef0f8 !important;
+  --ramp-teal-300: #b6ecf7 !important;
+  --ramp-teal-400: #75d7f0 !important;
+  --ramp-teal-500: #00a2c2 !important;
+  --ramp-teal-600: #0087a8 !important;
+  --ramp-teal-700: #047195 !important;
+  --ramp-teal-800: #085a78 !important;
+  --ramp-teal-900: #093c53 !important;
+  --ramp-violet-1000: #1d1254 !important;
+  --ramp-violet-200: #ebebff !important;
+  --ramp-violet-300: #d3d1ff !important;
+  --ramp-violet-400: #b4b2ff !important;
+  --ramp-violet-500: #4d49fc !important;
+  --ramp-violet-600: #443deb !important;
+  --ramp-violet-700: #3d32e2 !important;
+  --ramp-violet-800: #3620df !important;
+  --ramp-violet-900: #2f15ac !important;
+  --ramp-yellow-100: #fffbeb !important;
+  --ramp-yellow-1000: #b86200 !important;
+  --ramp-yellow-200: #fff1c2 !important;
+  --ramp-yellow-300: #ffe8a3 !important;
+  --ramp-yellow-400: #ffd966 !important;
+  --ramp-yellow-500: #ffcd29 !important;
+  --ramp-yellow-600: #ffc21a !important;
+  --ramp-yellow-700: #fab815 !important;
+  --ramp-yellow-800: #eba611 !important;
+  --ramp-yellow-900: #dd940e !important;
+  --elevation-100: 0px 1px 3px 0px #00000026, 0px 0px .5px 0px #0000004d !important;
+  --elevation-100-drop-shadow: drop-shadow(0px 1px 3px #00000026) drop-shadow(0px 0px .5px #0000004d) !important;
+  --elevation-200: 0px 1px 3px 0px #0000001a, 0px 3px 8px 0px #0000001a, 0px 0px .5px 0px #0000002e !important;
+  --elevation-200-drop-shadow: drop-shadow(0px 1px 3px #0000001a) drop-shadow(0px 3px 8px #0000001a) drop-shadow(0px 0px .5px #0000002e) !important;
+  --elevation-300: 0px 1px 3px 0px #0000001a, 0px 5px 12px 0px #00000021, 0px 0px .5px 0px #00000026 !important;
+  --elevation-300-drop-shadow: drop-shadow(0px 1px 3px #0000001a) drop-shadow(0px 5px 12px #00000021) drop-shadow(0px 0px .5px #00000026) !important;
+  --elevation-400: 0px 2px 5px 0px #00000026, 0px 10px 16px 0px #0000001f, 0px 0px .5px 0px #0000001f !important;
+  --elevation-400-drop-shadow: drop-shadow(0px 2px 5px #00000026) drop-shadow(0px 10px 16px #0000001f) drop-shadow(0px 0px .5px #0000001f) !important;
+  --elevation-500: 0px 2px 5px 0px #00000026, 0px 10px 24px 0px #0000002e, 0px 0px .5px 0px #00000014 !important;
+  --elevation-500-drop-shadow: drop-shadow(0px 2px 5px #00000026) drop-shadow(0px 10px 24px #0000002e) drop-shadow(0px 0px .5px #00000014) !important;
+  --color-bg: var(--figmod-l-surface, #fff) !important;
+  --color-bg-assistive-tertiary: var(--ramp-pink-200) !important;
+  --color-bg-brand-tertiary: var(--ramp-blue-200) !important;
+  --color-bg-brand-tertiary-hover: var(--ramp-blue-300) !important;
+  --color-bg-brand-tertiary-pressed: var(--ramp-blue-400) !important;
+  --color-bg-component-tertiary: var(--ramp-purple-200) !important;
+  --color-bg-component-tertiary-hover: var(--ramp-purple-300) !important;
+  --color-bg-component-tertiary-pressed: var(--ramp-purple-400) !important;
+  --color-bg-danger-tertiary: var(--ramp-red-200) !important;
+  --color-bg-danger-tertiary-hover: var(--ramp-red-300) !important;
+  --color-bg-danger-tertiary-pressed: var(--ramp-red-400) !important;
+  --color-bg-design-tertiary: var(--ramp-blue-200) !important;
+  --color-bg-disabled: var(--ramp-grey-300) !important;
+  --color-bg-elevated: var(--figmod-l-surface, #fff) !important;
+  --color-bg-elevated-hover: var(--ramp-grey-100) !important;
+  --color-bg-figjam-tertiary: var(--ramp-purple-200) !important;
+  --color-bg-handoff-tertiary: var(--ramp-pale-green-200) !important;
+  --color-bg-hover: var(--ramp-grey-100) !important;
+  --color-bg-info: var(--ramp-blue-200) !important;
+  --color-bg-inverse: var(--ramp-grey-800) !important;
+  --color-bg-inverse-hover: var(--ramp-grey-700) !important;
+  --color-bg-inverse-pressed: var(--ramp-grey-600) !important;
+  --color-bg-measure-tertiary: var(--ramp-red-200) !important;
+  --color-bg-onselected: var(--ramp-blue-300) !important;
+  --color-bg-pressed: var(--ramp-grey-200) !important;
+  --color-bg-secondary: var(--ramp-grey-100) !important;
+  --color-bg-secondary-hover: var(--ramp-grey-200) !important;
+  --color-bg-secondary-pressed: var(--ramp-grey-300) !important;
+  --color-bg-selected: var(--ramp-blue-200) !important;
+  --color-bg-selected-hover: var(--ramp-blue-300) !important;
+  --color-bg-selected-pressed: var(--ramp-blue-400) !important;
+  --color-bg-selected-secondary: var(--ramp-blue-100) !important;
+  --color-bg-selected-tertiary: var(--ramp-blue-100) !important;
+  --color-bg-success-tertiary: var(--ramp-green-200) !important;
+  --color-bg-success-tertiary-hover: var(--ramp-green-300) !important;
+  --color-bg-success-tertiary-pressed: var(--ramp-green-400) !important;
+  --color-bg-template-tertiary: var(--ramp-pink-200) !important;
+  --color-bg-tertiary: var(--ramp-grey-200) !important;
+  --color-bg-transparent: var(--ramp-black-100) !important;
+  --color-bg-transparent-hover: var(--ramp-black-100) !important;
+  --color-bg-transparent-pressed: var(--ramp-black-200) !important;
+  --color-bg-transparent-secondary: var(--ramp-black-200) !important;
+  --color-bg-warning-tertiary: var(--ramp-yellow-200) !important;
+  --color-bg-warning-tertiary-hover: var(--ramp-yellow-300) !important;
+  --color-bg-warning-tertiary-pressed: var(--ramp-yellow-400) !important;
+  --color-bgannotationorange: var(--ramp-orange-600) !important;
+  --color-bghovertransparent: var(--ramp-black-100) !important;
+  --color-bginspectpaddingtertiary: var(--ramp-blue-200) !important;
+  --color-bgsecondaryoncanvas: var(--ramp-grey-200) !important;
+  --color-bgswitchoff: var(--ramp-grey-200) !important;
+  --color-bgtoolbarmodeswitcher: var(--ramp-grey-100) !important;
+  --color-bgtoolbarmodeswitcher-hover: var(--ramp-grey-200) !important;
+  --color-bgtransparent: var(--figmod-l-surface-a60, #fff9) !important;
+  --color-bgtransparent-secondary-hover: var(--ramp-black-200) !important;
+  --color-bgtransparent-secondary-pressed: #00000026 !important;
+  --color-bgtransparentsecondary: var(--figmod-l-surface, #fff) !important;
+  --color-border: var(--ramp-grey-200) !important;
+  --color-border-assistive: var(--ramp-pink-300) !important;
+  --color-border-assistive-strong: var(--ramp-pink-600) !important;
+  --color-border-brand: var(--ramp-blue-300) !important;
+  --color-border-brand-strong: var(--ramp-blue-600) !important;
+  --color-border-component: var(--ramp-purple-300) !important;
+  --color-border-component-selected: var(--ramp-purple-500) !important;
+  --color-border-component-strong: var(--ramp-purple-600) !important;
+  --color-border-danger: var(--ramp-red-300) !important;
+  --color-border-danger-strong: var(--ramp-red-600) !important;
+  --color-border-design: var(--ramp-blue-300) !important;
+  --color-border-design-strong: var(--ramp-blue-600) !important;
+  --color-border-disabled: var(--ramp-grey-200) !important;
+  --color-border-disabled-strong: var(--ramp-black-400) !important;
+  --color-border-figjam: var(--ramp-purple-300) !important;
+  --color-border-figjam-strong: var(--ramp-purple-600) !important;
+  --color-border-handoff: var(--ramp-pale-green-300) !important;
+  --color-border-handoff-strong: var(--ramp-green-600) !important;
+  --color-border-measure: var(--ramp-red-300) !important;
+  --color-border-measure-strong: var(--ramp-red-600) !important;
+  --color-border-onselected: var(--ramp-blue-300) !important;
+  --color-border-onselected-strong: var(--ramp-black-800) !important;
+  --color-border-selected-strong: var(--ramp-blue-600) !important;
+  --color-border-strong: var(--ramp-grey-800) !important;
+  --color-border-success: var(--ramp-green-300) !important;
+  --color-border-success-strong: var(--ramp-green-600) !important;
+  --color-border-template-strong: var(--ramp-pink-600) !important;
+  --color-border-warning: var(--ramp-pale-yellow-300) !important;
+  --color-border-warning-strong: var(--ramp-yellow-1000) !important;
+  --color-bordertranslucent: var(--ramp-black-200) !important;
+  --color-bordertranslucentstrong: var(--ramp-black-300) !important;
+  --color-code: var(--ramp-black-800) !important;
+  --color-codeaccent: var(--ramp-orange-900) !important;
+  --color-codeattribute: var(--ramp-black-800) !important;
+  --color-codeclassname: var(--ramp-blue-600) !important;
+  --color-codecomment: var(--ramp-black-500) !important;
+  --color-codeproperty: var(--ramp-black-800) !important;
+  --color-codestring: var(--ramp-blue-600) !important;
+  --color-codestylename: var(--ramp-blue-600) !important;
+  --color-codetag: var(--ramp-purple-600) !important;
+  --color-codevalue: var(--ramp-pink-600) !important;
+  --color-codevariable: var(--ramp-green-600) !important;
+  --color-conditionalborder: #fff0 !important;
+  --color-fsNodeHandle: var(--ramp-blue-400) !important;
+  --color-gauge: var(--ramp-grey-500) !important;
+  --color-gauge-brand-secondary: var(--ramp-blue-400) !important;
+  --color-gauge-danger: var(--ramp-red-500) !important;
+  --color-gauge-danger-secondary: var(--ramp-red-400) !important;
+  --color-gauge-secondary: var(--ramp-grey-400) !important;
+  --color-gauge-strong: var(--ramp-grey-800) !important;
+  --color-gauge-success: var(--ramp-green-500) !important;
+  --color-gauge-success-secondary: var(--ramp-green-400) !important;
+  --color-gauge-warning: var(--ramp-yellow-600) !important;
+  --color-gauge-warning-secondary: var(--ramp-yellow-400) !important;
+  --color-icon: var(--ramp-black-800) !important;
+  --color-icon-assistive: var(--ramp-pink-600) !important;
+  --color-icon-assistive-pressed: var(--ramp-pink-700) !important;
+  --color-icon-brand: var(--ramp-blue-600) !important;
+  --color-icon-brand-pressed: var(--ramp-blue-700) !important;
+  --color-icon-brand-secondary: var(--ramp-blue-400) !important;
+  --color-icon-brand-tertiary: var(--ramp-blue-300) !important;
+  --color-icon-component: var(--ramp-purple-600) !important;
+  --color-icon-component-pressed: var(--ramp-purple-700) !important;
+  --color-icon-component-secondary: var(--ramp-pale-purple-450) !important;
+  --color-icon-component-tertiary: var(--ramp-pale-purple-400) !important;
+  --color-icon-danger: var(--ramp-red-600) !important;
+  --color-icon-danger-hover: var(--ramp-red-700) !important;
+  --color-icon-danger-pressed: var(--ramp-red-700) !important;
+  --color-icon-design: var(--ramp-blue-600) !important;
+  --color-icon-design-pressed: var(--ramp-blue-700) !important;
+  --color-icon-disabled: var(--ramp-black-400) !important;
+  --color-icon-figjam: var(--ramp-purple-600) !important;
+  --color-icon-figjam-pressed: var(--ramp-purple-700) !important;
+  --color-icon-figjam-secondary: var(--ramp-pale-purple-400) !important;
+  --color-icon-figjam-tertiary: var(--ramp-pale-purple-400) !important;
+  --color-icon-handoff: var(--ramp-green-600) !important;
+  --color-icon-handoff-pressed: var(--ramp-green-700) !important;
+  --color-icon-handoff-secondary: var(--ramp-pale-green-400) !important;
+  --color-icon-handoff-tertiary: var(--ramp-pale-green-400) !important;
+  --color-icon-hover: var(--ramp-black-800) !important;
+  --color-icon-measure-hover: var(--ramp-red-700) !important;
+  --color-icon-measure-pressed: var(--ramp-red-700) !important;
+  --color-icon-ondisabled: var(--ramp-white-1000) !important;
+  --color-icon-oninverse: var(--ramp-white-800) !important;
+  --color-icon-onselected: var(--ramp-black-800) !important;
+  --color-icon-onselected-secondary: var(--ramp-black-500) !important;
+  --color-icon-onselected-tertiary: var(--ramp-black-400) !important;
+  --color-icon-secondary: var(--ramp-black-500) !important;
+  --color-icon-secondary-hover: var(--ramp-black-800) !important;
+  --color-icon-selected: var(--ramp-blue-600) !important;
+  --color-icon-selected-tertiary: var(--ramp-blue-400) !important;
+  --color-icon-success: var(--ramp-green-600) !important;
+  --color-icon-success-pressed: var(--ramp-green-700) !important;
+  --color-icon-template: var(--ramp-pink-600) !important;
+  --color-icon-template-secondary: var(--ramp-pale-pink-400) !important;
+  --color-icon-tertiary: var(--ramp-black-400) !important;
+  --color-icon-tertiary-hover: var(--ramp-black-800) !important;
+  --color-icon-warning: var(--ramp-yellow-1000) !important;
+  --color-icon-warning-pressed: var(--ramp-yellow-1000) !important;
+  --color-iconprototypefile: var(--ramp-grey-300) !important;
+  --color-iconprototypefilesecondary: var(--ramp-grey-800) !important;
+  --color-iconpublishedfile: var(--ramp-grey-800) !important;
+  --color-iconpublishedfilesecondary: var(--ramp-grey-500) !important;
+  --color-loading: var(--ramp-black-200) !important;
+  --color-loadingsecondary: var(--ramp-black-100) !important;
+  --color-shadow: #00000026 !important;
+  --color-template-slot: var(--ramp-pink-300) !important;
+  --color-text: var(--ramp-black-800) !important;
+  --color-text-assistive: var(--ramp-pink-600) !important;
+  --color-text-assistive-pressed: var(--ramp-pink-700) !important;
+  --color-text-brand: var(--ramp-blue-600) !important;
+  --color-text-component: var(--ramp-purple-600) !important;
+  --color-text-component-pressed: var(--ramp-purple-700) !important;
+  --color-text-component-tertiary: var(--ramp-pale-purple-400) !important;
+  --color-text-danger: var(--ramp-red-600) !important;
+  --color-text-design: var(--ramp-blue-600) !important;
+  --color-text-design-pressed: var(--ramp-blue-700) !important;
+  --color-text-disabled: var(--ramp-black-400) !important;
+  --color-text-figjam: var(--ramp-purple-600) !important;
+  --color-text-figjam-pressed: var(--ramp-purple-700) !important;
+  --color-text-figjam-secondary: var(--ramp-pale-purple-400) !important;
+  --color-text-figjam-tertiary: var(--ramp-pale-purple-400) !important;
+  --color-text-handoff: var(--ramp-green-600) !important;
+  --color-text-hover: var(--ramp-black-800) !important;
+  --color-text-measure: var(--ramp-red-600) !important;
+  --color-text-menu-danger: var(--ramp-red-500) !important;
+  --color-text-ondisabled: var(--ramp-white-1000) !important;
+  --color-text-oninverse: var(--ramp-white-800) !important;
+  --color-text-oninverse-secondary: var(--ramp-white-600) !important;
+  --color-text-onselected: var(--ramp-black-800) !important;
+  --color-text-onselected-secondary: var(--ramp-black-500) !important;
+  --color-text-onselected-tertiary: var(--ramp-black-400) !important;
+  --color-text-secondary: var(--ramp-black-500) !important;
+  --color-text-secondary-hover: var(--ramp-black-800) !important;
+  --color-text-selected: var(--ramp-blue-600) !important;
+  --color-text-success: var(--ramp-green-600) !important;
+  --color-text-template: var(--ramp-pink-600) !important;
+  --color-text-template-secondary: var(--ramp-pale-pink-400) !important;
+  --color-text-tertiary: var(--ramp-black-400) !important;
+  --color-text-tertiary-hover: var(--ramp-black-800) !important;
+  --color-text-warning: var(--ramp-yellow-1000) !important;
+  --color-timelinenodedefault: var(--ramp-grey-200) !important;
+  --color-timelinenodedefaulthover: var(--ramp-grey-300) !important;
+}
+/* ... and what enhanced contrast makes of them in light mode */
+html[data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme])[data-enhanced-contrast],
+html[data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"][data-enhanced-contrast],
+html[data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *)[data-enhanced-contrast] {
+  --color-bg-assistive: var(--ramp-pink-800) !important;
+  --color-bg-assistive-hover: var(--ramp-pink-900) !important;
+  --color-bg-assistive-pressed: var(--ramp-pink-900) !important;
+  --color-bg-assistive-secondary: var(--ramp-pink-1000) !important;
+  --color-bg-brand: var(--ramp-blue-800) !important;
+  --color-bg-brand-hover: var(--ramp-blue-900) !important;
+  --color-bg-brand-pressed: var(--ramp-blue-1000) !important;
+  --color-bg-brand-secondary: var(--ramp-blue-1000) !important;
+  --color-bg-component: var(--ramp-purple-800) !important;
+  --color-bg-component-hover: var(--ramp-purple-900) !important;
+  --color-bg-component-pressed: var(--ramp-purple-1000) !important;
+  --color-bg-component-secondary: var(--ramp-purple-900) !important;
+  --color-bg-danger: var(--ramp-red-800) !important;
+  --color-bg-danger-hover: var(--ramp-red-900) !important;
+  --color-bg-danger-pressed: var(--ramp-red-1000) !important;
+  --color-bg-danger-secondary: var(--ramp-red-1000) !important;
+  --color-bg-design: var(--ramp-blue-800) !important;
+  --color-bg-design-hover: var(--ramp-blue-900) !important;
+  --color-bg-design-pressed: var(--ramp-blue-900) !important;
+  --color-bg-design-secondary: var(--ramp-blue-1000) !important;
+  --color-bg-figjam: var(--ramp-purple-800) !important;
+  --color-bg-figjam-hover: var(--ramp-purple-900) !important;
+  --color-bg-figjam-pressed: var(--ramp-purple-900) !important;
+  --color-bg-figjam-secondary: var(--ramp-purple-1000) !important;
+  --color-bg-handoff: var(--ramp-green-900) !important;
+  --color-bg-handoff-hover: var(--ramp-green-1000) !important;
+  --color-bg-handoff-pressed: var(--ramp-green-1000) !important;
+  --color-bg-handoff-secondary: var(--ramp-pale-green-1000) !important;
+  --color-bg-measure: var(--ramp-red-800) !important;
+  --color-bg-measure-hover: var(--ramp-red-900) !important;
+  --color-bg-measure-pressed: var(--ramp-red-1000) !important;
+  --color-bg-measure-secondary: var(--ramp-red-1000) !important;
+  --color-bg-success: var(--ramp-green-900) !important;
+  --color-bg-success-hover: var(--ramp-green-1000) !important;
+  --color-bg-success-pressed: var(--ramp-green-1000) !important;
+  --color-bg-success-secondary: var(--ramp-pale-green-1000) !important;
+  --color-bg-template: var(--ramp-pink-800) !important;
+  --color-bg-template-secondary: var(--ramp-pink-900) !important;
+  --color-bg-toolbar-selected: var(--ramp-blue-800) !important;
+  --color-bg-toolbar-selected-hover: var(--ramp-blue-900) !important;
+  --color-bg-toolbar-selected-pressed: var(--ramp-blue-900) !important;
+  --color-bg-toolbar-selected-secondary: var(--ramp-blue-1000) !important;
+  --color-bg-tooltip-selected: var(--ramp-blue-800) !important;
+  --color-bg-tooltip-selected-hover: var(--ramp-blue-900) !important;
+  --color-bg-tooltip-selected-pressed: var(--ramp-blue-900) !important;
+  --color-bg-tooltip-selected-secondary: var(--ramp-blue-1000) !important;
+  --color-bg-tooltip-selected-tertiary: var(--ramp-blue-200) !important;
+  --color-bg-warning: var(--ramp-pale-yellow-800) !important;
+  --color-bg-warning-hover: var(--ramp-pale-yellow-900) !important;
+  --color-bg-warning-pressed: var(--ramp-pale-yellow-1000) !important;
+  --color-bg-warning-secondary: var(--ramp-pale-yellow-900) !important;
+  --color-bgannotationblue: var(--ramp-blue-700) !important;
+  --color-bgannotationgreen: var(--ramp-green-700) !important;
+  --color-bgannotationpink: var(--ramp-pink-700) !important;
+  --color-bgannotationpurple: var(--ramp-purple-700) !important;
+  --color-bgannotationred: var(--ramp-red-700) !important;
+  --color-bgannotationteal: var(--ramp-teal-700) !important;
+  --color-bgannotationyellow: var(--ramp-yellow-500) !important;
+  --color-bgswitchoff: var(--ramp-grey-500) !important;
+  --color-border: var(--ramp-grey-500) !important;
+  --color-border-assistive: var(--ramp-pink-800) !important;
+  --color-border-assistive-strong: var(--ramp-pink-900) !important;
+  --color-border-brand: var(--ramp-blue-800) !important;
+  --color-border-brand-strong: var(--ramp-blue-900) !important;
+  --color-border-component: var(--ramp-purple-800) !important;
+  --color-border-component-hover: var(--ramp-purple-1000) !important;
+  --color-border-component-selected: var(--ramp-purple-900) !important;
+  --color-border-component-strong: var(--ramp-purple-1000) !important;
+  --color-border-danger: var(--ramp-red-800) !important;
+  --color-border-danger-strong: var(--ramp-red-900) !important;
+  --color-border-design: var(--ramp-blue-800) !important;
+  --color-border-design-strong: var(--ramp-blue-900) !important;
+  --color-border-figjam: var(--ramp-purple-800) !important;
+  --color-border-figjam-strong: var(--ramp-purple-900) !important;
+  --color-border-handoff: var(--ramp-green-900) !important;
+  --color-border-handoff-strong: var(--ramp-green-1000) !important;
+  --color-border-measure: var(--ramp-red-800) !important;
+  --color-border-measure-strong: var(--ramp-red-900) !important;
+  --color-border-onassistive: var(--ramp-pink-400) !important;
+  --color-border-onassistive-strong: var(--ramp-white-1000) !important;
+  --color-border-onbrand: var(--ramp-blue-400) !important;
+  --color-border-onbrand-strong: var(--ramp-white-1000) !important;
+  --color-border-oncomponent: var(--ramp-purple-300) !important;
+  --color-border-oncomponent-strong: var(--ramp-white-1000) !important;
+  --color-border-ondanger: var(--ramp-red-200) !important;
+  --color-border-ondanger-strong: var(--ramp-white-1000) !important;
+  --color-border-ondesign: var(--ramp-blue-400) !important;
+  --color-border-ondesign-strong: var(--ramp-white-1000) !important;
+  --color-border-onfigjam: var(--ramp-purple-400) !important;
+  --color-border-onfigjam-strong: var(--ramp-white-1000) !important;
+  --color-border-onmeasure: var(--ramp-red-200) !important;
+  --color-border-onmeasure-strong: var(--ramp-white-1000) !important;
+  --color-border-onselected: var(--ramp-blue-800) !important;
+  --color-border-onsuccess: var(--ramp-green-500) !important;
+  --color-border-onsuccess-strong: var(--ramp-white-1000) !important;
+  --color-border-ontemplate: var(--ramp-pink-300) !important;
+  --color-border-ontemplate-strong: var(--ramp-white-1000) !important;
+  --color-border-onwarning: var(--ramp-yellow-400) !important;
+  --color-border-onwarning-strong: var(--ramp-white-1000) !important;
+  --color-border-selected: var(--ramp-blue-800) !important;
+  --color-border-selected-strong: var(--ramp-blue-900) !important;
+  --color-border-success: var(--ramp-green-900) !important;
+  --color-border-success-strong: var(--ramp-green-1000) !important;
+  --color-border-template-strong: var(--ramp-pink-1000) !important;
+  --color-border-warning: var(--ramp-pale-yellow-800) !important;
+  --color-border-warning-strong: var(--ramp-pale-yellow-900) !important;
+  --color-borderplacecrosshair: var(--ramp-white-200) !important;
+  --color-borderselectedec: var(--ramp-blue-600) !important;
+  --color-bordertranslucent: var(--ramp-black-500) !important;
+  --color-bordertranslucentstrong: var(--ramp-black-500) !important;
+  --color-codeaccent: var(--ramp-orange-1000) !important;
+  --color-codeattribute: var(--ramp-black-1000) !important;
+  --color-codeclassname: var(--ramp-blue-700) !important;
+  --color-codecomment: var(--ramp-black-600) !important;
+  --color-codeproperty: var(--ramp-black-1000) !important;
+  --color-codestring: var(--ramp-blue-700) !important;
+  --color-codestylename: var(--ramp-blue-700) !important;
+  --color-codevalue: var(--ramp-pink-700) !important;
+  --color-codevariable: var(--ramp-green-700) !important;
+  --color-controliconoutline: var(--ramp-black-200) !important;
+  --color-controlknoboffoutline: var(--ramp-black-500) !important;
+  --color-fsCodeNodeBorder: var(--ramp-green-900) !important;
+  --color-fsGridCellOutline: #034ac199 !important;
+  --color-fsGridComponentCellOutline: #681abb99 !important;
+  --color-gauge: var(--ramp-grey-800) !important;
+  --color-gauge-brand: var(--ramp-blue-900) !important;
+  --color-gauge-brand-secondary: var(--ramp-pale-blue-500) !important;
+  --color-gauge-danger: var(--ramp-red-800) !important;
+  --color-gauge-danger-secondary: var(--ramp-pale-red-500) !important;
+  --color-gauge-secondary: var(--ramp-grey-500) !important;
+  --color-gauge-success: var(--ramp-green-800) !important;
+  --color-gauge-success-secondary: var(--ramp-pale-green-500) !important;
+  --color-gauge-warning: var(--ramp-pale-yellow-800) !important;
+  --color-gauge-warning-secondary: var(--ramp-pale-yellow-500) !important;
+  --color-icon-assistive: var(--ramp-pink-800) !important;
+  --color-icon-assistive-pressed: var(--ramp-pink-900) !important;
+  --color-icon-brand: var(--ramp-blue-800) !important;
+  --color-icon-brand-pressed: var(--ramp-blue-800) !important;
+  --color-icon-brand-secondary: var(--ramp-blue-800) !important;
+  --color-icon-brand-tertiary: var(--ramp-blue-800) !important;
+  --color-icon-component: var(--ramp-purple-800) !important;
+  --color-icon-component-pressed: var(--ramp-purple-900) !important;
+  --color-icon-component-secondary: var(--ramp-purple-800) !important;
+  --color-icon-component-tertiary: var(--ramp-purple-800) !important;
+  --color-icon-danger: var(--ramp-red-800) !important;
+  --color-icon-danger-hover: var(--ramp-red-900) !important;
+  --color-icon-danger-pressed: var(--ramp-red-900) !important;
+  --color-icon-design: var(--ramp-blue-800) !important;
+  --color-icon-design-pressed: var(--ramp-blue-900) !important;
+  --color-icon-figjam: var(--ramp-purple-800) !important;
+  --color-icon-figjam-pressed: var(--ramp-purple-900) !important;
+  --color-icon-figjam-secondary: var(--ramp-purple-800) !important;
+  --color-icon-figjam-tertiary: var(--ramp-purple-800) !important;
+  --color-icon-handoff: var(--ramp-green-900) !important;
+  --color-icon-handoff-pressed: var(--ramp-green-1000) !important;
+  --color-icon-handoff-secondary: var(--color-icon-handoff) !important;
+  --color-icon-handoff-tertiary: var(--color-icon-handoff) !important;
+  --color-icon-measure: var(--ramp-red-800) !important;
+  --color-icon-measure-hover: var(--ramp-red-900) !important;
+  --color-icon-measure-pressed: var(--ramp-red-900) !important;
+  --color-icon-onbrand: var(--ramp-white-1000) !important;
+  --color-icon-onbrand-secondary: var(--ramp-white-1000) !important;
+  --color-icon-onbrand-tertiary: var(--ramp-white-1000) !important;
+  --color-icon-oncomponent: var(--ramp-white-1000) !important;
+  --color-icon-oncomponent-secondary: var(--ramp-white-1000) !important;
+  --color-icon-oncomponent-tertiary: var(--ramp-white-1000) !important;
+  --color-icon-ondanger: var(--ramp-white-1000) !important;
+  --color-icon-ondanger-secondary: var(--ramp-white-1000) !important;
+  --color-icon-ondanger-tertiary: var(--ramp-white-1000) !important;
+  --color-icon-ondesign: var(--ramp-white-1000) !important;
+  --color-icon-ondesign-secondary: var(--ramp-white-1000) !important;
+  --color-icon-ondesign-tertiary: var(--ramp-white-1000) !important;
+  --color-icon-ondisabled: var(--ramp-grey-500) !important;
+  --color-icon-onfigjam: var(--ramp-white-1000) !important;
+  --color-icon-onfigjam-secondary: var(--ramp-white-1000) !important;
+  --color-icon-onfigjam-tertiary: var(--ramp-white-1000) !important;
+  --color-icon-onmeasure: var(--ramp-white-1000) !important;
+  --color-icon-onmeasure-secondary: var(--ramp-white-1000) !important;
+  --color-icon-onmeasure-tertiary: var(--ramp-white-1000) !important;
+  --color-icon-onselected: var(--ramp-black-1000) !important;
+  --color-icon-onselected-secondary: var(--ramp-black-1000) !important;
+  --color-icon-onselected-tertiary: var(--ramp-black-1000) !important;
+  --color-icon-onsuccess: var(--ramp-white-1000) !important;
+  --color-icon-onsuccess-secondary: var(--ramp-white-1000) !important;
+  --color-icon-onsuccess-tertiary: var(--ramp-white-1000) !important;
+  --color-icon-ontemplate: var(--ramp-white-1000) !important;
+  --color-icon-onwarning: var(--ramp-white-1000) !important;
+  --color-icon-onwarning-secondary: var(--ramp-white-1000) !important;
+  --color-icon-onwarning-tertiary: var(--ramp-white-1000) !important;
+  --color-icon-pressed: var(--ramp-blue-800) !important;
+  --color-icon-secondary: var(--ramp-black-600) !important;
+  --color-icon-selected: var(--ramp-blue-800) !important;
+  --color-icon-selected-tertiary: var(--color-icon-selected) !important;
+  --color-icon-success: var(--ramp-green-900) !important;
+  --color-icon-success-pressed: var(--ramp-green-1000) !important;
+  --color-icon-template: var(--ramp-pink-800) !important;
+  --color-icon-template-secondary: var(--ramp-pink-800) !important;
+  --color-icon-tertiary: var(--ramp-black-600) !important;
+  --color-icon-warning: var(--ramp-pale-yellow-800) !important;
+  --color-icon-warning-pressed: var(--ramp-pale-yellow-900) !important;
+  --color-template-slot: var(--ramp-pink-800) !important;
+  --color-text-assistive: var(--ramp-pink-800) !important;
+  --color-text-assistive-pressed: var(--ramp-pink-900) !important;
+  --color-text-brand: var(--ramp-blue-800) !important;
+  --color-text-component: var(--ramp-purple-800) !important;
+  --color-text-component-pressed: var(--ramp-purple-900) !important;
+  --color-text-component-secondary: var(--ramp-purple-800) !important;
+  --color-text-component-tertiary: var(--ramp-purple-800) !important;
+  --color-text-danger: var(--ramp-red-800) !important;
+  --color-text-design: var(--ramp-blue-800) !important;
+  --color-text-design-pressed: var(--ramp-blue-900) !important;
+  --color-text-figjam: var(--ramp-purple-800) !important;
+  --color-text-figjam-pressed: var(--ramp-purple-900) !important;
+  --color-text-figjam-secondary: var(--ramp-purple-800) !important;
+  --color-text-figjam-tertiary: var(--ramp-purple-800) !important;
+  --color-text-handoff: var(--ramp-green-900) !important;
+  --color-text-measure: var(--ramp-red-800) !important;
+  --color-text-onassistive: var(--ramp-white-1000) !important;
+  --color-text-onassistive-secondary: var(--ramp-white-1000) !important;
+  --color-text-onassistive-tertiary: var(--ramp-white-1000) !important;
+  --color-text-onbrand: var(--ramp-white-1000) !important;
+  --color-text-onbrand-secondary: var(--ramp-white-1000) !important;
+  --color-text-onbrand-tertiary: var(--ramp-white-1000) !important;
+  --color-text-oncomponent: var(--ramp-white-1000) !important;
+  --color-text-oncomponent-secondary: var(--ramp-white-1000) !important;
+  --color-text-oncomponent-tertiary: var(--ramp-white-1000) !important;
+  --color-text-ondanger: var(--ramp-white-1000) !important;
+  --color-text-ondanger-secondary: var(--ramp-white-1000) !important;
+  --color-text-ondanger-tertiary: var(--ramp-white-1000) !important;
+  --color-text-ondesign: var(--ramp-white-1000) !important;
+  --color-text-ondesign-secondary: var(--ramp-white-1000) !important;
+  --color-text-ondesign-tertiary: var(--ramp-white-1000) !important;
+  --color-text-onfigjam: var(--ramp-white-1000) !important;
+  --color-text-onfigjam-secondary: var(--ramp-white-1000) !important;
+  --color-text-onfigjam-tertiary: var(--ramp-white-1000) !important;
+  --color-text-onmeasure: var(--ramp-white-1000) !important;
+  --color-text-onmeasure-secondary: var(--ramp-white-1000) !important;
+  --color-text-onmeasure-tertiary: var(--ramp-white-1000) !important;
+  --color-text-onselected: var(--ramp-black-1000) !important;
+  --color-text-onselected-secondary: var(--ramp-black-1000) !important;
+  --color-text-onselected-tertiary: var(--ramp-black-1000) !important;
+  --color-text-onsuccess: var(--ramp-white-1000) !important;
+  --color-text-onsuccess-secondary: var(--ramp-white-1000) !important;
+  --color-text-onsuccess-tertiary: var(--ramp-white-1000) !important;
+  --color-text-ontemplate: var(--ramp-white-1000) !important;
+  --color-text-onwarning: var(--ramp-white-1000) !important;
+  --color-text-onwarning-secondary: var(--ramp-white-1000) !important;
+  --color-text-onwarning-tertiary: var(--ramp-white-1000) !important;
+  --color-text-secondary: var(--ramp-black-600) !important;
+  --color-text-selected: var(--ramp-blue-800) !important;
+  --color-text-success: var(--ramp-green-900) !important;
+  --color-text-template: var(--ramp-pink-800) !important;
+  --color-text-template-secondary: var(--ramp-pink-800) !important;
+  --color-text-tertiary: var(--ramp-grey-600) !important;
+  --color-text-tooltip-disabled: var(--ramp-white-400) !important;
+  --color-text-warning: var(--ramp-pale-yellow-800) !important;
+  --color-textondarkannotation: var(--ramp-white-1000) !important;
+  --color-timelinenodedefault: var(--ramp-grey-300) !important;
+  --color-timelinenodedefaulthover: var(--ramp-grey-400) !important;
+  --fpl-theme-border-selected: var(--ramp-blue-800) !important;
+}
+
+/* ==== 2. Accent ========================================================================== */
+
+/* Each rule for dark scopes steps back under a light custom colour (data-figmod-surface=
+ * "light"), and the rule for light scopes takes those dark scopes on: they are in Figma's
+ * light colours then. */
+
+/* Blue ramp, dark scopes of the design editor. 500 is the accent itself; the other stops are
+ * the accent moved in OKLCH by the offsets Figma's own dark ramp has from its 500 (#0c8ce9),
+ * computed by the script. The fallbacks are Figma's stops. */
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"][data-editor-theme="design"],
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --ramp-blue-100: var(--figmod-d-blue-100, #e2f1fd) !important;
+  --ramp-blue-200: var(--figmod-d-blue-200, #cfe9fc) !important;
+  --ramp-blue-300: var(--figmod-d-blue-300, #a8d7fa) !important;
+  --ramp-blue-400: var(--figmod-d-blue-400, #7cc4f8) !important;
+  --ramp-blue-500: var(--figmod-d-blue-500, #0c8ce9) !important;
+  --ramp-blue-600: var(--figmod-d-blue-600, #0a6dc2) !important;
+  --ramp-blue-700: var(--figmod-d-blue-700, #105cad) !important;
+  --ramp-blue-800: var(--figmod-d-blue-800, #184591) !important;
+  --ramp-blue-900: var(--figmod-d-blue-900, #1b335f) !important;
+  --ramp-blue-1000: var(--figmod-d-blue-1000, #161e36) !important;
+}
+
+/* Blue ramp, light scopes. Calibrated the same way on the light ramp's 500 (#0d99ff); stops
+ * 600-1000 are also held to the luminance of Figma's stops, because they carry text on white. */
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"][data-editor-theme="design"],
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"] [data-editor-theme="design"]:not([data-preferred-theme="dark"]),
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"],
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --ramp-blue-100: var(--figmod-l-blue-100, #f2f9ff) !important;
+  --ramp-blue-200: var(--figmod-l-blue-200, #e5f4ff) !important;
+  --ramp-blue-300: var(--figmod-l-blue-300, #bde3ff) !important;
+  --ramp-blue-400: var(--figmod-l-blue-400, #80caff) !important;
+  --ramp-blue-500: var(--figmod-l-blue-500, #0d99ff) !important;
+  --ramp-blue-600: var(--figmod-l-blue-600, #007be5) !important;
+  --ramp-blue-700: var(--figmod-l-blue-700, #0768cf) !important;
+  --ramp-blue-800: var(--figmod-l-blue-800, #034ac1) !important;
+  --ramp-blue-900: var(--figmod-l-blue-900, #093077) !important;
+  --ramp-blue-1000: var(--figmod-l-blue-1000, #0d193f) !important;
+}
+
+/* Pale ramp (selected rows, selected icon buttons, tertiary brand fills). Figma uses one set
+ * of values in both modes: its lightness is kept, the hue and a share of the chroma are the
+ * accent's. */
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"],
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"][data-editor-theme="design"],
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"] [data-editor-theme="design"]:not([data-preferred-theme="dark"]) {
+  --ramp-pale-blue-100: var(--figmod-pale-blue-100, #f1f5f8) !important;
+  --ramp-pale-blue-200: var(--figmod-pale-blue-200, #e3ecf2) !important;
+  --ramp-pale-blue-300: var(--figmod-pale-blue-300, #d2dae4) !important;
+  --ramp-pale-blue-400: var(--figmod-pale-blue-400, #afbccf) !important;
+  --ramp-pale-blue-500: var(--figmod-pale-blue-500, #679) !important;
+  --ramp-pale-blue-600: var(--figmod-pale-blue-600, #536383) !important;
+  --ramp-pale-blue-700: var(--figmod-pale-blue-700, #4a5878) !important;
+  --ramp-pale-blue-800: var(--figmod-pale-blue-800, #394360) !important;
+  --ramp-pale-blue-850: var(--figmod-pale-blue-850, #32394d) !important;
+  --ramp-pale-blue-900: var(--figmod-pale-blue-900, #282e3e) !important;
+  --ramp-pale-blue-1000: var(--figmod-pale-blue-1000, #14181f) !important;
+}
+
+/* Blues Figma writes as literals instead of ramp stops: text selection, marquee fill,
+ * autofill highlight, matched text in menus. */
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"],
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"][data-editor-theme="design"],
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"] [data-editor-theme="design"]:not([data-preferred-theme="dark"]) {
+  --color-texthighlight: var(--figmod-accent-a40, #0d99ff66) !important;
+  --color-bgselectedarea: var(--figmod-accent-a20, #0d99ff33) !important;
+  --color-fsAutoFillHighlight: var(--figmod-accent-a20, #0d99ff33) !important;
+}
+/* Figma declares this one only on elements that carry data-preferred-theme, not on nested design scopes. */
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"],
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"][data-editor-theme="design"] {
+  --color-textmenuhighlight: var(--ramp-blue-600) !important;
+}
+
+/* Two more literal blues, tints of stop 400 (canvas grid cells). Not under enhanced contrast,
+ * which has its own. */
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"]:not([data-editor-theme]):not([data-enhanced-contrast]),
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"][data-editor-theme="design"]:not([data-enhanced-contrast]),
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *):not([data-enhanced-contrast]) {
+  --color-fsGridCellOutline: var(--figmod-d-blue-400-a60, #80caff99) !important;
+  --color-fsGridCellSelection: var(--figmod-d-blue-400-a30, #80caff4d) !important;
+}
+
+/* Light scopes only. Figma's light ramp uses stop 600 both for accent text on white and for
+ * the hover of accent-filled controls. For a pale accent those two pull apart (text has to be
+ * dark, hover has to stay near the accent), so the ramp keeps 600/700 safe for text and the
+ * hover and pressed fills take the undimmed colour here. For Figma's own blue the two are
+ * the same colour. Not under enhanced contrast, where Figma moves these fills to other stops. */
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"]:not([data-editor-theme]):not([data-enhanced-contrast]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"][data-editor-theme="design"]:not([data-enhanced-contrast]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"] [data-editor-theme="design"]:not([data-preferred-theme="dark"]):not([data-enhanced-contrast]),
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme]):not([data-enhanced-contrast]),
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"]:not([data-enhanced-contrast]),
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *):not([data-enhanced-contrast]) {
+  --color-bg-brand-hover: var(--figmod-l-hover, #007be5) !important;
+  --color-bg-design-hover: var(--figmod-l-hover, #007be5) !important;
+  --color-bg-design-pressed: var(--figmod-l-hover, #007be5) !important;
+  --color-bg-menu-selected-hover: var(--figmod-l-hover, #007be5) !important;
+  --color-bg-menu-selected-pressed: var(--figmod-l-hover, #007be5) !important;
+  --color-bg-toolbar-selected-hover: var(--figmod-l-hover, #007be5) !important;
+  --color-bg-toolbar-selected-pressed: var(--figmod-l-hover, #007be5) !important;
+  --color-bg-tooltip-selected-hover: var(--figmod-l-hover, #007be5) !important;
+  --color-bg-tooltip-selected-pressed: var(--figmod-l-hover, #007be5) !important;
+  --color-bg-brand-pressed: var(--figmod-l-pressed, #0768cf) !important;
+  --color-fsGridCellOutline: var(--figmod-l-blue-400-a60, #80caff99) !important;
+  --color-fsGridCellSelection: var(--figmod-l-blue-400-a30, #80caff4d) !important;
+}
+
+/* Text, icons and strong borders that sit ON an accent fill (Share button, selected tool,
+ * highlighted menu row, checked controls). Stock Figma hard-wires them to white, which is
+ * what they stay unless the script says the accent is pale (data-figmod-on-accent="black":
+ * WCAG luminance of the accent 0.36 or more). Not applied under enhanced contrast, where
+ * Figma moves these fills to other stops and picks its own foreground. */
+html[data-figmod-accent][data-figmod-on-accent="black"]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme]):not([data-enhanced-contrast]),
+html[data-figmod-accent][data-figmod-on-accent="black"]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"]:not([data-enhanced-contrast]),
+html[data-figmod-accent][data-figmod-on-accent="black"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *):not([data-enhanced-contrast]),
+html[data-figmod-accent][data-figmod-on-accent="black"]:not([data-figmod-off]) [data-preferred-theme="light"]:not([data-editor-theme]):not([data-enhanced-contrast]),
+html[data-figmod-accent][data-figmod-on-accent="black"]:not([data-figmod-off]) [data-preferred-theme="light"][data-editor-theme="design"]:not([data-enhanced-contrast]),
+html[data-figmod-accent][data-figmod-on-accent="black"]:not([data-figmod-off]) [data-preferred-theme="light"] [data-editor-theme="design"]:not([data-preferred-theme="dark"]):not([data-enhanced-contrast]) {
+  --color-text-onbrand: #000 !important;
+  --color-icon-onbrand: #000 !important;
+  --color-text-ondesign: #000 !important;
+  --color-icon-ondesign: #000 !important;
+  --color-text-onselected-strong: #000 !important;
+  --color-icon-onselected-strong: #000 !important;
+  --color-text-menu-onselected: #000 !important;
+  --color-icon-menu-onselected: #000 !important;
+  --color-text-toolbar-onselected: #000 !important;
+  --color-icon-toolbar-onselected: #000 !important;
+  --color-text-tooltip-onselected: #000 !important;
+  --color-icon-tooltip-onselected: #000 !important;
+  --color-border-onbrand-strong: #000 !important;
+  --color-border-ondesign-strong: #000 !important;
+  --color-border-menu-onselected-strong: #000 !important;
+  --color-border-toolbar-onselected: #000 !important;
+  --color-border-tooltip-onselected-strong: #000 !important;
+  --color-text-onbrand-secondary: #000000cc !important;
+  --color-icon-onbrand-secondary: #000000cc !important;
+  --color-text-ondesign-secondary: #000000cc !important;
+  --color-icon-ondesign-secondary: #000000cc !important;
+  --color-text-onbrand-tertiary: #00000066 !important;
+  --color-icon-onbrand-tertiary: #00000066 !important;
+  --color-text-ondesign-tertiary: #00000066 !important;
+  --color-icon-ondesign-tertiary: #00000066 !important;
+}
+
+/* Blue that does not mean "accent": collaborator colours, code syntax colours, the padding
+ * overlay of inspect mode, the blue annotation category. They resolve through the ramps
+ * above, so they are pinned back to the values Figma ships. */
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"][data-editor-theme="design"],
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --color-multiplayerblue: #0a6dc2 !important;
+  --color-multiplayerbluehover: #105cad !important;
+  --color-multiplayerbluesecondary: #184591 !important;
+  --color-multiplayergrey: #679 !important;
+  --color-multiplayergreyhover: #536383 !important;
+  --color-multiplayergreysecondary: #394360 !important;
+  --color-codeclassname: #7cc4f8 !important;
+  --color-codestring: #7cc4f8 !important;
+  --color-codestylename: #7cc4f8 !important;
+  --color-bginspectpadding: #0c8ce9 !important;
+  --color-borderinspectpadding: #0c8ce9 !important;
+  --color-bginspectpaddingtertiary: #394360 !important;
+  --color-fsDevHandoffAutolayoutPadding: #7cc4f8 !important;
+  --color-bgannotationblue: #0c8ce9 !important;
+}
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"][data-editor-theme="design"],
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"] [data-editor-theme="design"]:not([data-preferred-theme="dark"]),
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"],
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *) {
+  --color-multiplayerblue: #007be5 !important;
+  --color-multiplayerbluehover: #0768cf !important;
+  --color-multiplayerbluesecondary: #034ac1 !important;
+  --color-multiplayergrey: #679 !important;
+  --color-multiplayergreyhover: #536383 !important;
+  --color-multiplayergreysecondary: #394360 !important;
+  --color-codeclassname: #007be5 !important;
+  --color-codestring: #007be5 !important;
+  --color-codestylename: #007be5 !important;
+  --color-bginspectpadding: #0d99ff !important;
+  --color-borderinspectpadding: #0d99ff !important;
+  --color-bginspectpaddingtertiary: #e5f4ff !important;
+  --color-fsDevHandoffAutolayoutPadding: #80caff !important;
+  --color-bgannotationblue: #0d99ff !important;
+}
+/* ... and the few of them that enhanced contrast moves to another stop */
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"]:not([data-editor-theme])[data-enhanced-contrast],
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"][data-editor-theme="design"][data-enhanced-contrast],
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *)[data-enhanced-contrast] {
+  --color-bgannotationblue: #7cc4f8 !important;
+}
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"]:not([data-editor-theme])[data-enhanced-contrast],
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"][data-editor-theme="design"][data-enhanced-contrast],
+html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"] [data-editor-theme="design"]:not([data-preferred-theme="dark"])[data-enhanced-contrast],
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"]:not([data-editor-theme])[data-enhanced-contrast],
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"][data-editor-theme="design"][data-enhanced-contrast],
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme="design"]:not([data-preferred-theme="light"], [data-preferred-theme="light"] *)[data-enhanced-contrast] {
+  --color-codeclassname: #0768cf !important;
+  --color-codestring: #0768cf !important;
+  --color-codestylename: #0768cf !important;
+  --color-bgannotationblue: #0768cf !important;
+}
+
+/* The pale-blue folder colour a user can pick. Figma declares these three on <body> only
+ * (nested scopes inherit them), so they are pinned on <body> only. */
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) body[data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) body[data-preferred-theme="dark"][data-editor-theme="design"] {
+  --folder-icon-pale-blue: #afbccf !important;
+  --folder-icon-enhanced-pale-blue: #afbccf !important;
+  --folder-preview-background-pale-blue: #f1f5f8 !important;
+}
+html[data-figmod-accent]:not([data-figmod-off]) body[data-preferred-theme="light"]:not([data-editor-theme]),
+html[data-figmod-accent]:not([data-figmod-off]) body[data-preferred-theme="light"][data-editor-theme="design"],
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) body[data-preferred-theme="dark"]:not([data-editor-theme]),
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) body[data-preferred-theme="dark"][data-editor-theme="design"] {
+  --folder-icon-pale-blue: #afbccf !important;
+  --folder-icon-enhanced-pale-blue: #afbccf !important;
+  --folder-preview-background-pale-blue: #f1f5f8 !important;
+}
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) body[data-preferred-theme="dark"]:not([data-editor-theme])[data-enhanced-contrast],
+html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) body[data-preferred-theme="dark"][data-editor-theme="design"][data-enhanced-contrast] {
+  --folder-icon-pale-blue: #d2dae4 !important;
+  --folder-icon-enhanced-pale-blue: #679 !important;
+}
+html[data-figmod-accent]:not([data-figmod-off]) body[data-preferred-theme="light"]:not([data-editor-theme])[data-enhanced-contrast],
+html[data-figmod-accent]:not([data-figmod-off]) body[data-preferred-theme="light"][data-editor-theme="design"][data-enhanced-contrast],
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) body[data-preferred-theme="dark"]:not([data-editor-theme])[data-enhanced-contrast],
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) body[data-preferred-theme="dark"][data-editor-theme="design"][data-enhanced-contrast] {
+  --folder-icon-pale-blue: #679 !important;
+  --folder-icon-enhanced-pale-blue: #679 !important;
+}
+
+/* Islands. An element that carries only another editor theme (FigJam, Dev Mode, Slides...)
+ * inside a design scope re-declares its own brand tokens and inherits everything else, the
+ * ramps included. These rules hand it Figma's ramps back, so that only the design editor's
+ * blue changes. They are plain declarations in a cascade layer on purpose: they beat
+ * inheritance, and lose to anything Figma itself declares on that element. */
+@layer figmod-island {
+  html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [data-preferred-theme="dark"] [data-editor-theme]:not([data-editor-theme="design"], [data-preferred-theme]):not([data-preferred-theme="dark"] [data-preferred-theme="light"] *) {
+    --ramp-blue-100: #e2f1fd;
+    --ramp-blue-200: #cfe9fc;
+    --ramp-blue-300: #a8d7fa;
+    --ramp-blue-400: #7cc4f8;
+    --ramp-blue-500: #0c8ce9;
+    --ramp-blue-600: #0a6dc2;
+    --ramp-blue-700: #105cad;
+    --ramp-blue-800: #184591;
+    --ramp-blue-900: #1b335f;
+    --ramp-blue-1000: #161e36;
+    --ramp-pale-blue-100: #f1f5f8;
+    --ramp-pale-blue-200: #e3ecf2;
+    --ramp-pale-blue-300: #d2dae4;
+    --ramp-pale-blue-400: #afbccf;
+    --ramp-pale-blue-500: #679;
+    --ramp-pale-blue-600: #536383;
+    --ramp-pale-blue-700: #4a5878;
+    --ramp-pale-blue-800: #394360;
+    --ramp-pale-blue-850: #32394d;
+    --ramp-pale-blue-900: #282e3e;
+    --ramp-pale-blue-1000: #14181f;
+  }
+  html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"] [data-editor-theme]:not([data-editor-theme="design"], [data-preferred-theme]):not([data-preferred-theme="light"] [data-preferred-theme="dark"] *),
+html[data-figmod-accent][data-figmod-surface="light"]:not([data-figmod-off]) [data-preferred-theme="dark"] [data-editor-theme]:not([data-editor-theme="design"], [data-preferred-theme]):not([data-preferred-theme="dark"] [data-preferred-theme="light"] *) {
+    --ramp-blue-100: #f2f9ff;
+    --ramp-blue-200: #e5f4ff;
+    --ramp-blue-300: #bde3ff;
+    --ramp-blue-400: #80caff;
+    --ramp-blue-500: #0d99ff;
+    --ramp-blue-600: #007be5;
+    --ramp-blue-700: #0768cf;
+    --ramp-blue-800: #034ac1;
+    --ramp-blue-900: #093077;
+    --ramp-blue-1000: #0d193f;
+    --ramp-pale-blue-100: #f1f5f8;
+    --ramp-pale-blue-200: #e3ecf2;
+    --ramp-pale-blue-300: #d2dae4;
+    --ramp-pale-blue-400: #afbccf;
+    --ramp-pale-blue-500: #679;
+    --ramp-pale-blue-600: #536383;
+    --ramp-pale-blue-700: #4a5878;
+    --ramp-pale-blue-800: #394360;
+    --ramp-pale-blue-850: #32394d;
+    --ramp-pale-blue-900: #282e3e;
+    --ramp-pale-blue-1000: #14181f;
+  }
+  /* With a pale accent the island would also inherit the black foreground above; its own
+   * brand fill is Figma's, so it gets Figma's white back. Only where a plain design scope is
+   * what it inherits from: not under enhanced contrast, not inside another editor theme. */
+  html[data-figmod-accent][data-figmod-on-accent="black"]:not([data-figmod-off]) [data-preferred-theme] [data-editor-theme]:not([data-editor-theme="design"], [data-preferred-theme]):not([data-enhanced-contrast] *, [data-editor-theme]:not([data-editor-theme="design"]) *) {
+    --color-text-onbrand: #fff;
+    --color-icon-onbrand: #fff;
+    --color-text-ondesign: #fff;
+    --color-icon-ondesign: #fff;
+    --color-text-onselected-strong: #fff;
+    --color-icon-onselected-strong: #fff;
+    --color-text-menu-onselected: #fff;
+    --color-icon-menu-onselected: #fff;
+    --color-text-toolbar-onselected: #fff;
+    --color-icon-toolbar-onselected: #fff;
+    --color-text-tooltip-onselected: #fff;
+    --color-icon-tooltip-onselected: #fff;
+    --color-border-onbrand-strong: #fff;
+    --color-border-ondesign-strong: #fff;
+    --color-border-menu-onselected-strong: #fff;
+    --color-border-toolbar-onselected: #fff;
+    --color-border-tooltip-onselected-strong: #fff;
+    --color-text-onbrand-secondary: #fffc;
+    --color-icon-onbrand-secondary: #fffc;
+    --color-text-ondesign-secondary: #fffc;
+    --color-icon-ondesign-secondary: #fffc;
+    --color-text-onbrand-tertiary: #fff6;
+    --color-icon-onbrand-tertiary: #fff6;
+    --color-text-ondesign-tertiary: #fff6;
+    --color-icon-ondesign-tertiary: #fff6;
+  }
+}
+
+/* ==== 3. Desktop shell (the tab strip) =================================================== */
+
+/* The shell's page has Figma's tokens too, so the rules above already recolour its tabs. The
+ * strip behind them has no fill in stock Figma: it shows the window's vibrancy material, which
+ * no token reaches. Measured on screen, that is up to #383838 under a focused window (grey-700,
+ * a step lighter than the active tab, which is the panel colour) and #242424 under an unfocused
+ * one (4.2 L* darker than the panel; no tab is filled there). The themes paint it with colours
+ * that stand to the panel as those do, on the bar itself: the bar carries the strip's bottom
+ * border, and .tabContainer inside it is a pixel taller than the bar's content box, so a fill
+ * there would cover the border. */
+html[data-figmod-theme="darker"]:not([data-figmod-off]) body[data-preferred-theme="dark"] :has(> .tabContainer) { background-color: #131313; }
+html[data-figmod-theme="oled"]:not([data-figmod-off]) body[data-preferred-theme="dark"] :has(> .tabContainer) { background-color: #000000; }
+html[data-figmod-theme="custom"]:not([data-figmod-off], [data-figmod-surface="light"]) body[data-preferred-theme="dark"] :has(> .tabContainer) { background-color: var(--figmod-strip); }
+html[data-figmod-theme]:not([data-figmod-off], [data-figmod-surface="light"]) body[data-preferred-theme="dark"] .shell--foreground :has(> .tabContainer) { background-color: var(--ramp-grey-700); }
+/* A light custom colour. Light mode's strip is not measured; these are the fills Figma itself
+ * gives it when the system's Reduce Transparency is on. */
+html[data-figmod-surface="light"]:not([data-figmod-off]) body[data-preferred-theme="dark"] :has(> .tabContainer) { background-color: var(--color-bg-disabled); }
+html[data-figmod-surface="light"]:not([data-figmod-off]) body[data-preferred-theme="dark"] .shell--foreground :has(> .tabContainer) { background-color: var(--color-bg-tertiary); }
+
+/* ---- Figmod's mark on the main menu ----------------------------------------------------- */
+
+/* The button at the top left of an editor that opens Figma's main menu carries Figma's logo.
+ * Under Figmod it carries Figmod's, in outline as Figma's is: the logo's path is hidden and
+ * the icon's 24px box is filled with the icon colour Figma would use, through the outline as a
+ * mask, at the size Figma's logo has in it. So it follows the theme as the icons beside it do.
+ * The button is found by the key of its tooltip, which does not change with the language. */
+html:not([data-figmod-off]) button[data-tooltip="main-menu"] > svg {
+  background-color: var(--fpl-icon-color, var(--color-icon));
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M18.95 0a5.05 5.05 0 1 1 0 10.099h-2.248a5.05 5.05 0 0 1-6.62 6.565q.04.31.04.633v1.65A5.05 5.05 0 0 1 5.072 24a5.05 5.05 0 0 1-5.048-5.052v-1.651a5.05 5.05 0 0 1 5.102-5.052l-3.309-3.31-.007-.005-.027-.027-.304-.305A5.05 5.05 0 0 1 .349 3.18l.001-.002.001-.002A5.05 5.05 0 0 1 5.041 0zM5.074 13.82A3.474 3.474 0 0 0 1.6 17.298v1.65a3.474 3.474 0 0 0 3.473 3.476 3.474 3.474 0 0 0 3.472-3.475v-1.651a3.474 3.474 0 0 0-3.472-3.476M5.21 10.1l4.359 4.358a3.473 3.473 0 0 0 5.36-4.358zm10.385-1.666.086.088h3.27a3.473 3.473 0 1 0 0-6.944H8.739zM5.04 1.577c-1.46 0-2.712.901-3.225 2.181a3.47 3.47 0 0 0 .777 3.726l.268.267c.596.482 1.354.77 2.18.77h8.412L7.505 2.573a3.45 3.45 0 0 0-2.075-.996z' clip-rule='evenodd'/%3E%3C/svg%3E") center / auto 16px no-repeat;
+}
+html:not([data-figmod-off]) button[data-tooltip="main-menu"] > svg > * {
+  visibility: hidden;
+}
+
+/* ---- Figmod toolbar button (sits beside Figma's help button) ---------------------------- */
+#figmod-btn {
+  position: fixed;
+  z-index: 2147483647;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 50%;
+  background: #2b2b2b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background .12s ease, transform .1s ease;
+}
+#figmod-btn:hover { background: #3a3a3a; }
+#figmod-btn:active { transform: scale(.93); }
+#figmod-btn .figmod-glyph { width: 17px; height: 17px; display: block; }
+#figmod-btn .figmod-glyph svg { width: 100%; height: 100%; display: block; }
+/* dim when the theme is toggled off, so the button reflects state */
+html[data-figmod-off] #figmod-btn { opacity: .5; }

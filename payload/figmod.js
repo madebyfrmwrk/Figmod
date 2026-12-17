@@ -1,19 +1,19 @@
-/* Figwasp payload runtime — injected into the figma.com page by the proxy.
+/* Figmod payload runtime — injected into the figma.com page by the proxy.
  *
  * Runs inside the real Figma renderer, before Figma's own scripts. It:
  *   1. keeps hold of the canvas renderer's colour bindings as Figma sets them up,
  *   2. applies the theme and accent from the settings the proxy inlined, then follows the
  *      settings file by polling the proxy,
  *   3. pings the proxy (so we can confirm execution), and
- *   4. mounts the Figwasp button beside Figma's help button (switches Figwasp off and on).
+ *   4. mounts the Figmod button beside Figma's help button (switches Figmod off and on).
  */
 (function () {
   'use strict';
-  if (window.__figwaspRan) return;
-  window.__figwaspRan = true;
+  if (window.__figmodRan) return;
+  window.__figmodRan = true;
   // Top-level pages only: the frames Figma embeds (its plugin sandboxes) have no interface to theme.
   if (window.top !== window) return;
-  var CONFIG = window.__FIGWASP__ || {};
+  var CONFIG = window.__FIGMOD__ || {};
   var PORT = CONFIG.port || 8899;
   var base = 'http://127.0.0.1:' + PORT;
 
@@ -80,23 +80,23 @@
   }
 
   // ---- settings ----------------------------------------------------------------------------
-  // Applied by window.__figwaspApply (payload/figwasp-apply.js, inlined ahead of this script).
-  var apply = window.__figwaspApply;
+  // Applied by window.__figmodApply (payload/figmod-apply.js, inlined ahead of this script).
+  var apply = window.__figmodApply;
 
   var settings = CONFIG.settings || {};
   apply(settings);
   setInterval(function () {
-    fetch(base + '/__figwasp/settings').then(function (r) { return r.json(); }).then(function (s) {
-      if (s.theme === settings.theme && s.accent === settings.accent) return;
+    fetch(base + '/__figmod/settings').then(function (r) { return r.json(); }).then(function (s) {
+      if (s.theme === settings.theme && s.themeColor === settings.themeColor && s.accent === settings.accent) return;
       settings = s;
       apply(settings);
       resync();
     }).catch(function () {});
   }, 1000);
 
-  try { fetch(base + '/__figwasp/alive').catch(function () {}); } catch (e) {}
+  try { fetch(base + '/__figmod/alive').catch(function () {}); } catch (e) {}
 
-  // ---- Figwasp button ----------------------------------------------------------------------
+  // ---- Figmod button -----------------------------------------------------------------------
   var GLYPH = '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" fill="none" viewBox="0 0 5 5"><path fill="#09ce82" d="M.004 3.058a.79.79 0 0 1 1.58 0v.436a.79.79 0 1 1-1.58 0z"/><path fill="#ff7362" d="M3.365 0a.79.79 0 0 1 0 1.579h-.671l-.054-.06L1.348.228A.8.8 0 0 0 .868 0z"/><path fill="#a25aff" d="M2.694 1.579a.79.79 0 0 1-1.17 1.057L.288 1.4c.136.112.31.179.5.179z"/><path fill="#f54e1d" d="M.868 0a.8.8 0 0 1 .48.227L2.64 1.52q.029.028.054.059H.788a.8.8 0 0 1-.5-.179L.23 1.344A.79.79 0 0 1 .055.496.79.79 0 0 1 .788 0z"/></svg>';
 
   // The bottom-right-most small, visible, roundish control = Figma's help button.
@@ -105,7 +105,7 @@
     var cands = document.querySelectorAll('button, [role="button"], a');
     for (var i = 0; i < cands.length; i++) {
       var b = cands[i];
-      if (b.id === 'figwasp-btn') continue;
+      if (b.id === 'figmod-btn') continue;
       var r = b.getBoundingClientRect();
       if (r.width < 22 || r.width > 52 || r.height < 22 || r.height > 52) continue; // small control
       if (!(r.bottom > 0 && r.right > 0 && r.top < H && r.left < W)) continue;        // on-screen
@@ -119,20 +119,20 @@
   function toggleTheme(e) {
     e.preventDefault(); e.stopPropagation();
     var h = document.documentElement;
-    if (h.hasAttribute('data-figwasp-off')) h.removeAttribute('data-figwasp-off');
-    else h.setAttribute('data-figwasp-off', '');
+    if (h.hasAttribute('data-figmod-off')) h.removeAttribute('data-figmod-off');
+    else h.setAttribute('data-figmod-off', '');
     resync();
   }
 
   function ensureButton() {
-    var btn = document.getElementById('figwasp-btn');
+    var btn = document.getElementById('figmod-btn');
     if (!btn) {
       btn = document.createElement('button');
-      btn.id = 'figwasp-btn';
+      btn.id = 'figmod-btn';
       btn.type = 'button';
-      btn.title = 'Figwasp — toggle theme';
-      btn.setAttribute('aria-label', 'Figwasp');
-      btn.innerHTML = '<span class="figwasp-glyph">' + GLYPH + '</span>';
+      btn.title = 'Figmod — toggle theme';
+      btn.setAttribute('aria-label', 'Figmod');
+      btn.innerHTML = '<span class="figmod-glyph">' + GLYPH + '</span>';
       btn.addEventListener('click', toggleTheme);
       (document.body || document.documentElement).appendChild(btn);
     }

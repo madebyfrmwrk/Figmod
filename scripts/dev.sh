@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Figwasp dev harness — run the injecting proxy and (re)launch Figma through it.
+# Figmod dev harness — run the injecting proxy and (re)launch Figma through it.
 #
 #   scripts/dev.sh start   # start proxy + relaunch Figma modded
 #   scripts/dev.sh stop    # stop proxy + relaunch Figma normally
@@ -8,11 +8,11 @@
 # so it accepts that one self-signed cert and validates every other site as usual.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PROXY="$ROOT/proxy/figwasp-proxy.js"
-CERTDIR="$ROOT/proxy/cert"; CERT="$CERTDIR/figwasp-cert.pem"; KEY="$CERTDIR/figwasp-key.pem"
-PIDFILE="$ROOT/proxy/.figwasp-proxy.pid"; LOG="$ROOT/proxy/.figwasp-proxy.log"
+PROXY="$ROOT/proxy/figmod-proxy.js"
+CERTDIR="$ROOT/proxy/cert"; CERT="$CERTDIR/figmod-cert.pem"; KEY="$CERTDIR/figmod-key.pem"
+PIDFILE="$ROOT/proxy/.figmod-proxy.pid"; LOG="$ROOT/proxy/.figmod-proxy.log"
 DEVPROFILE="$ROOT/proxy/figma-dev-profile"
-PORT="${FIGWASP_PORT:-8899}"
+PORT="${FIGMOD_PORT:-8899}"
 
 figma_quit() {
   osascript -e 'tell application "Figma" to quit' 2>/dev/null || true
@@ -26,14 +26,14 @@ case "${1:-start}" in
     mkdir -p "$CERTDIR"
     if [ ! -f "$CERT" ]; then
       openssl req -x509 -newkey rsa:2048 -nodes -keyout "$KEY" -out "$CERT" -days 825 \
-        -subj "/CN=Figwasp Local" -addext "subjectAltName=DNS:www.figma.com,DNS:figma.com" 2>/dev/null
+        -subj "/CN=Figmod Local" -addext "subjectAltName=DNS:www.figma.com,DNS:figma.com" 2>/dev/null
       echo "generated dev cert -> $CERT"
     fi
     [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null; rm -f "$PIDFILE"
-    nohup env FIGWASP_PORT="$PORT" FIGWASP_CERT="$CERT" FIGWASP_KEY="$KEY" node "$PROXY" >"$LOG" 2>&1 &
+    nohup env FIGMOD_PORT="$PORT" FIGMOD_CERT="$CERT" FIGMOD_KEY="$KEY" node "$PROXY" >"$LOG" 2>&1 &
     echo $! > "$PIDFILE"; disown 2>/dev/null || true; sleep 1
-    echo "proxy pid $(cat "$PIDFILE")  (log: proxy/.figwasp-proxy.log)"
-    # Pin ONLY the figwasp cert's public key: Figma accepts the proxy's cert but still validates
+    echo "proxy pid $(cat "$PIDFILE")  (log: proxy/.figmod-proxy.log)"
+    # Pin ONLY the figmod cert's public key: Figma accepts the proxy's cert but still validates
     # every other site normally — far safer than --ignore-certificate-errors (which turns off all
     # cert checks). The shipped app will instead add a trusted local CA.
     SPKI="$(openssl x509 -in "$CERT" -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)"
@@ -48,7 +48,7 @@ case "${1:-start}" in
     open -a Figma --args --proxy-server=127.0.0.1:"$PORT" \
       --ignore-certificate-errors-spki-list="$SPKI" \
       --user-data-dir="$DEVPROFILE" --disable-quic
-    echo "Figma relaunched through Figwasp (fresh dev profile). Re-run 'scripts/dev.sh start' after editing payload/*."
+    echo "Figma relaunched through Figmod (fresh dev profile). Re-run 'scripts/dev.sh start' after editing payload/*."
     ;;
   stop)
     [ -f "$PIDFILE" ] && { kill "$(cat "$PIDFILE")" 2>/dev/null; rm -f "$PIDFILE"; echo "proxy stopped"; }

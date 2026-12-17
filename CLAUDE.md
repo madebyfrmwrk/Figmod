@@ -4,22 +4,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Figwasp is a UI and UX client mod for the **Figma desktop app**. Figma’s app is an Electron
-shell that loads its interface from figma.com; Figwasp runs a local proxy that injects a
+Figmod is a UI and UX client mod for the **Figma desktop app**. Figma’s app is an Electron
+shell that loads its interface from figma.com; Figmod runs a local proxy that injects a
 stylesheet and a script into those pages. Nothing in `Figma.app` is modified: no bundle
 patching, no re-signing. That is a hard rule from the owner, not a preference.
 
-Remote: `https://github.com/madebyfrmwrk/Figwasp` (private).
+Remote: `https://github.com/madebyfrmwrk/Figmod` (private).
 
 ```
-proxy/figwasp-proxy.js    the injecting proxy (plain Node, no dependencies)
-payload/figwasp.css       themes, accent mapping, tab-strip rules, the off-switch button
-payload/figwasp-apply.js  settings -> attributes on <html> + the accent's colour ramp
-payload/figwasp.js        canvas bridge, apply at load, 1 s settings poll, off switch
-scripts/dev.sh            start/stop the proxy and relaunch Figma through it
-assets/                   README banner and logo artwork
-app/                      the Mac app (Swift 6, SwiftUI, XcodeGen). Local only: it is in
-                          .gitignore and is not part of this repository
+proxy/figmod-proxy.js    the injecting proxy (plain Node, no dependencies)
+payload/figmod.css       themes, accent mapping, tab-strip rules, the off-switch button
+payload/figmod-apply.js  settings -> attributes on <html> + the accent's colour ramp
+payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, off switch
+scripts/dev.sh           start/stop the proxy and relaunch Figma through it
+assets/                  README banner and logo artwork
+app/                     the Mac app (Swift 6, SwiftUI, XcodeGen). Local only: it is in
+                         .gitignore and is not part of this repository
 ```
 
 There is no build step and no test suite for the proxy and payload. Check changes with
@@ -32,10 +32,11 @@ There is no build step and no test suite for the proxy and payload. Check change
   Everything else is tunnelled blind; WebSockets are forwarded untouched. HTML documents get
   the payload before `</head>`. The payload files and the settings file are read fresh on every
   use, so editing them needs a page reload at most, never a proxy restart.
-- **Settings.** One JSON file, `{"theme":"default"|"darker"|"oled","accent":"#rrggbb"|null}`,
-  named by `FIGWASP_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
-  it into the page as `window.__FIGWASP__.settings` and serves it at `/__figwasp/settings`.
-  The Mac app writes `~/Library/Application Support/Figwasp/settings.json`.
+- **Settings.** One JSON file,
+  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null}`,
+  named by `FIGMOD_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
+  it into the page as `window.__FIGMOD__.settings` and serves it at `/__figmod/settings`.
+  The Mac app writes `~/Library/Application Support/Figmod/settings.json`.
 - **Where Figma’s colours live.** Figma declares its tokens on `<body>` (`data-preferred-theme`,
   `data-editor-theme`), not on `<html>`. About 800 `--color-*` tokens resolve through
   `--ramp-*` stops, so the themes move the grey ramp and the accent replaces the blue and
@@ -47,12 +48,23 @@ There is no build step and no test suite for the proxy and payload. Check change
   Figma calls: set the tokens, invalidate the viewport. Every value that can reach those tokens
   must be plain hex, which is why the accent ramp is computed in JS and not with CSS colour
   functions.
+- **Custom theme.** The user's colour takes the panel's place and `figmodTheme` (in
+  `figmod-apply.js`) computes the rest: every grey keeps its stock distance in CIE L* from
+  it, with its hue and chroma, which gives Darker and OLED back exactly for their two colours.
+  A light colour (black text has the higher contrast on it) cannot be drawn with dark-mode
+  tokens, and switching Figma's own mode from the page (`data-preferred-theme` on `<body>`)
+  was tried and leaves half the interface behind. So Figma stays in dark mode and its dark
+  scopes are given Figma's own light-mode values: section 1b of the stylesheet, the 307
+  tokens that differ between the two modes plus their enhanced-contrast forms, generated from
+  the token dump. Design-editor scopes only. The accent rules treat such a scope as a light
+  one. The translucent white or black ramp that draws text on the colour is given alphas that
+  keep Figma's contrast on a mid-tone colour.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a
   document.
 - **Tab strip.** It is `file://…/app.asar/shell.html`, a page of Figma’s own that the proxy
-  never sees. With `FIGWASP_FIGMA` set, the proxy launches Figma itself with
+  never sees. With `FIGMOD_FIGMA` set, the proxy launches Figma itself with
   `--remote-debugging-pipe` (fd 3 in, fd 4 out, NUL-delimited JSON) and gives that page the
   stylesheet and settings. Only shell pages are attached to. Figma strips
   `--remote-debugging-port`, and its Electron fuses disable `NODE_OPTIONS` and `--inspect`.
@@ -62,7 +74,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   Figma does. A Figma that relaunches itself (an update, a changed setting) inherits the old
   arguments but not the pipe, and points at a proxy that is gone. The Mac app handles this: once
   enabled it waits for any Figma launch and relaunches it through a new proxy. The proxy
-  listens on any free port (`FIGWASP_PORT=0`) and passes `--proxy-server` to Figma itself.
+  listens on any free port (`FIGMOD_PORT=0`) and passes `--proxy-server` to Figma itself.
 
 ## Working against a live Figma
 
@@ -77,11 +89,23 @@ There is no build step and no test suite for the proxy and payload. Check change
 ## The Mac app (local only)
 
 `app/` is not in the repository. Build it with
-`cd app && xcodegen generate && xcodebuild -project Figwasp.xcodeproj -scheme Figwasp -derivedDataPath build build`.
-It bundles `proxy/figwasp-proxy.js` and `payload/`, so rebuild after changing either.
+`cd app && xcodegen generate && xcodebuild -project Figmod.xcodeproj -scheme Figmod -derivedDataPath build build`.
+It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing either.
 
-- `FigwaspController` holds the status the UI shows; `ProxyEngine` does the blocking work on
-  its own queue. The status follows the real processes: “Running with Figwasp” only once Figma
+- **Node.js ships inside the app**, so users need none installed and no network.
+  `app/scripts/fetch-node.sh` downloads the pinned official builds for Apple silicon and Intel,
+  checks their checksums and joins them into `app/Vendor/node`; run it once before building.
+  The binary is copied to `Contents/MacOS/node` as the Node.js project signed it. Do not let
+  Xcode re-sign it: that drops the entitlements its JIT needs.
+- **First run.** Until the user has been through it (`OnboardingVersion`, a `UserDefaults`
+  flag), the main window shows `WelcomeView` in place of its pages, over
+  `WelcomeBackdropWindow`: the dark gradient that rises across the display and on out, taken
+  from `~/anypip`. "Get started" sets the flag and shows the pages; it does not enable
+  Figmod, which the user does from the Home page. To see it again:
+  `defaults delete com.frmwrk.Figmod figmod.onboarding.completedVersion`.
+
+- `FigmodController` holds the status the UI shows; `ProxyEngine` does the blocking work on
+  its own queue. The status follows the real processes: “Running with Figmod” only once Figma
   is the proxy’s child, “Waiting for Figma” while enabled with Figma closed.
 - The UI keeps to the system’s look: `NavigationSplitView`, system controls, fills and colours,
   Liquid Glass from the system on macOS 26+ (`glassButtonStyle` falls back to bordered buttons
