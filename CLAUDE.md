@@ -156,6 +156,9 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - A click anywhere outside the text field being edited ends the editing (`MainWindow`, in
   `MainWindowController.swift`). AppKit by itself leaves the field focused, which also keeps
   Figma from being brought up for the changes that follow.
+- A tooltip is shown in a window of its own over the app’s (`FloatingTooltip`), never drawn in
+  the page: in the page it is cut off under the sidebar, under the title bar and at the
+  window’s edge. It keeps to the screen, and its point stays over what it is for.
 - The Toolbar page’s editor (`ToolbarEditor`) drags with one gesture on the whole editor, not
   one per item: an item changes parents as it crosses between the toolbar and the hidden
   tools, and a gesture of its own would end there. The arrangement is written once, on release.
