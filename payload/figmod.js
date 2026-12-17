@@ -2,8 +2,8 @@
  *
  * Runs inside the real Figma renderer, before Figma's own scripts. It:
  *   1. keeps hold of the canvas renderer's colour bindings as Figma sets them up,
- *   2. applies the theme and accent from the settings the proxy inlined, then follows the
- *      settings file by polling the proxy,
+ *   2. applies the theme, accent and toolbar from the settings the proxy inlined, then follows
+ *      the settings file by polling the proxy,
  *   3. pings the proxy (so we can confirm execution), and
  *   4. mounts the Figmod button beside Figma's help button (switches Figmod off and on).
  */
@@ -79,17 +79,133 @@
     } catch (e) {}
   }
 
+  // ---- toolbar tools -----------------------------------------------------------------------
+  // A tool of one of the groups in Figma's toolbar can have a button of its own there
+  // (payload/figmod-tools.js lists them): a tool from a group's menu, or the group's first tool
+  // when the group is to be shown without its menu. Figma's own button for a group shows
+  // whichever of its tools was used last, so without the menu it would be a button that changes;
+  // ours is one tool and stays it.
+  //
+  // The button is ours; what it does is Figma's. A group's component holds the tools it offers
+  // here and the function its menu calls to activate one, and the button finds its tool there
+  // and calls that. A tool the group does not offer gets no button, and a group whose tool got
+  // none keeps Figma's own, so a button can never activate another tool or leave one out.
+  var TOOLS = window.__figmodTools || {};
+  try { delete window.__figmodTools; } catch (e) {}
+  var toolWatch = null, toolSync = 0;
+
+  // The group's props, from React's record on its chevron's element.
+  function toolGroup(id) {
+    var el = document.querySelector('[data-testid="' + id + '-chevron"]');
+    if (!el) return null;
+    var key = Object.keys(el).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
+    for (var fiber = key && el[key], up = 0; fiber && up < 40; fiber = fiber.return, up++) {
+      var props = fiber.memoizedProps;
+      if (props && Array.isArray(props.items) && typeof props.onActivateTool === 'function') return props;
+    }
+    return null;
+  }
+
+  function toolItem(tool) {
+    var group = toolGroup(tool.group);
+    for (var i = 0; group && i < group.items.length; i++) {
+      if (group.items[i] && group.items[i].recordingKey === tool.key) return { group: group, item: group.items[i] };
+    }
+    return null;
+  }
+
+  // Where each mode's tools are laid out, one row a mode. Move is not in them: Figma keeps it
+  // in a row of its own, before whichever of these is showing.
+  function toolRows() {
+    var rows = [], all = document.querySelectorAll('[data-testid="toolbelt-left-side-row"]');
+    for (var i = 0; i < all.length; i++) {
+      var theme = all[i].firstElementChild, tools = theme && theme.firstElementChild;
+      if (tools && !all[i].closest('[data-testid="toolbelt-pinned-selection-tools"]')) {
+        rows.push({ tools: tools, devMode: theme.getAttribute('data-editor-theme') === 'dev-handoff' });
+      }
+    }
+    return rows;
+  }
+
+  function toolButton(id, tool) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('data-figmod-tool', id);
+    // Figma's own tooltips are for any element that asks for one this way.
+    button.setAttribute('data-tooltip-type', 'text');
+    button.setAttribute('data-tooltip-show-above', 'true');
+    button.innerHTML = tool.icon;
+    button.addEventListener('click', function () {
+      var found = toolItem(tool);
+      if (found) found.group.onActivateTool(found.item.toolId);
+    });
+    return button;
+  }
+
+  // Only what differs is written: every write is seen by the watch below, which runs this again.
+  function setAttr(el, name, value) {
+    if (value === null) { if (el.hasAttribute(name)) el.removeAttribute(name); }
+    else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+
+  // Give each tool that is to have a button one, in its place among Figma's own items (the
+  // stylesheet orders those by the same numbers) in every mode's row, take away the buttons of
+  // the others, and mark the buttons whose tool is the current one. Dev Mode's row gets Move
+  // alone, the one tool of these it has. The groups that got a button for their first tool are
+  // named on <html>, where the stylesheet stops displaying Figma's own.
+  function syncTools() {
+    toolSync = 0;
+    var shown = settings.toolbar || [], menuless = settings.toolbarWithoutMenus || [];
+    var rows = toolRows(), kept = [], plain = [], current = null;
+    try { current = bindings && bindings.InteractionCpp.getCurrentTool(); } catch (e) {}
+    shown.forEach(function (id, at) {
+      var tool = TOOLS[id];
+      if (!tool || !rows.length || (tool.first && menuless.indexOf(id) < 0)) return;
+      var found = toolItem(tool);
+      if (!found) return;
+      var name = found.item.text || tool.name;
+      rows.forEach(function (row) {
+        if (row.devMode && id !== 'move') return;
+        var button = row.tools.querySelector('[data-figmod-tool="' + id + '"]') || row.tools.appendChild(toolButton(id, tool));
+        setAttr(button, 'aria-label', name);
+        setAttr(button, 'data-tooltip', name);
+        setAttr(button, 'data-tooltip-shortcut', found.item.shortcutText || null);
+        setAttr(button, 'aria-pressed', String(current === found.item.toolId));
+        if (button.style.order !== String(at + 1)) button.style.order = String(at + 1);
+        kept.push(button);
+      });
+      if (tool.first) plain.push(id);
+    });
+    var buttons = document.querySelectorAll('[data-figmod-tool]');
+    for (var i = 0; i < buttons.length; i++) if (kept.indexOf(buttons[i]) < 0) buttons[i].remove();
+    setAttr(document.documentElement, 'data-figmod-toolbar-plain', plain.length ? plain.join(' ') : null);
+    watchTools(shown.some(function (id) { return TOOLS[id] && (!TOOLS[id].first || menuless.indexOf(id) >= 0); }));
+  }
+
+  // Figma builds the toolbar again for another file or another mode, and changes the current
+  // tool, without saying so. While a tool is to have a button, the page is watched for both.
+  function watchTools(on) {
+    if (on === !!toolWatch) return;
+    if (!on) { toolWatch.disconnect(); toolWatch = null; return; }
+    toolWatch = new MutationObserver(function () {
+      if (!toolSync) toolSync = requestAnimationFrame(syncTools);
+    });
+    toolWatch.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  }
+
   // ---- settings ----------------------------------------------------------------------------
   // Applied by window.__figmodApply (payload/figmod-apply.js, inlined ahead of this script).
   var apply = window.__figmodApply;
 
   var settings = CONFIG.settings || {};
   apply(settings);
+  syncTools();
   setInterval(function () {
     fetch(base + '/__figmod/settings').then(function (r) { return r.json(); }).then(function (s) {
       if (JSON.stringify(s) === JSON.stringify(settings)) return;
       settings = s;
       apply(settings);
+      syncTools();
       resync();
     }).catch(function () {});
   }, 1000);

@@ -16,7 +16,7 @@
 //   FIGMOD_CERT   TLS cert PEM for the MITM (default proxy/cert/figmod-cert.pem)
 //   FIGMOD_KEY    TLS key PEM                (default proxy/cert/figmod-key.pem)
 //   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent","toolbar",
-//                  "showToolbarMessage","toolbarMessage"} (default: none)
+//                  "toolbarWithoutMenus","showToolbarMessage","toolbarMessage"} (default: none)
 //   FIGMOD_FIGMA  Figma's executable: launched through the proxy once it listens, with this
 //                  script's arguments, and the proxy exits when it does (default: not launched)
 //
@@ -39,8 +39,15 @@ const KEY = process.env.FIGMOD_KEY || path.join(__dirname, 'cert', 'figmod-key.p
 const SETTINGS = process.env.FIGMOD_SETTINGS;
 const FIGMA = process.env.FIGMOD_FIGMA;
 const THEMES = new Set(['default', 'darker', 'oled', 'custom']);
-// The items of the editor's toolbar, in Figma's order.
-const TOOLBAR_ITEMS = ['move', 'frame', 'shape', 'pen', 'text', 'code', 'comment', 'actions', 'modes'];
+// What the editor's toolbar can show: Figma's own items, and the tools it keeps in their menus.
+const TOOLBAR_ITEMS = [
+  'move', 'hand', 'scale', 'frame', 'section', 'slice', 'shape', 'line', 'arrow', 'ellipse', 'polygon', 'star', 'media',
+  'pen', 'pencil', 'text', 'text-path', 'code', 'spec', 'comment', 'sticky', 'annotation', 'measurement', 'actions', 'modes',
+];
+// The items that are groups: a tool, with a menu of others beside it.
+const TOOLBAR_GROUPS = ['move', 'frame', 'shape', 'pen', 'text', 'code', 'comment'];
+// Figma's own arrangement.
+const TOOLBAR_STOCK = [...TOOLBAR_GROUPS, 'actions', 'modes'];
 const TOOLBAR_MESSAGE_LENGTH = 80;
 
 // Which hosts to intercept. Everything else is tunnelled blind.
@@ -55,15 +62,18 @@ process.on('uncaughtException', (e) => log('error:', e && e.message));
 
 // A missing, unreadable or invalid file or field is the default: stock Figma. The custom theme
 // is its colour, and without one is the default too. The toolbar is the items it shows, in
-// order, and its message is one line of text, there only while it is asked for.
+// order, with the groups among them that are to do without their menus, and its message is one
+// line of text, there only while it is asked for.
 function readSettings() {
   let s = null;
   try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) {}
   s = s || {};
   const color = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
   const themeColor = color(s.themeColor);
-  const toolbar = Array.isArray(s.toolbar) &&
-    s.toolbar.every((id, i) => TOOLBAR_ITEMS.includes(id) && s.toolbar.indexOf(id) === i) ? s.toolbar : null;
+  const withoutMenus = Array.isArray(s.toolbarWithoutMenus) ? TOOLBAR_GROUPS.filter((id) => s.toolbarWithoutMenus.includes(id)) : [];
+  // A group without its menu has a place in the arrangement, so there is one to have it in.
+  const toolbar = Array.isArray(s.toolbar) && s.toolbar.every((id, i) => TOOLBAR_ITEMS.includes(id) && s.toolbar.indexOf(id) === i)
+    ? s.toolbar : withoutMenus.length ? TOOLBAR_STOCK : null;
   const message = s.showToolbarMessage === true && typeof s.toolbarMessage === 'string'
     ? s.toolbarMessage.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, TOOLBAR_MESSAGE_LENGTH) : '';
   return {
@@ -71,6 +81,7 @@ function readSettings() {
     themeColor,
     accent: color(s.accent),
     toolbar,
+    toolbarWithoutMenus: withoutMenus,
     toolbarMessage: message || null,
   };
 }
@@ -88,7 +99,7 @@ function buildInjection(csp) {
   return (
     '\n<style id="figmod-style">\n' + readPayload('figmod.css') + '\n</style>\n' +
     '<script id="figmod-js"' + (nonce ? ' nonce="' + nonce[1] + '"' : '') + '>\n' +
-    cfg + '\n' + readPayload('figmod-apply.js') + '\n' + readPayload('figmod.js') + '\n</script>\n'
+    cfg + '\n' + readPayload('figmod-apply.js') + '\n' + readPayload('figmod-tools.js') + '\n' + readPayload('figmod.js') + '\n</script>\n'
   );
 }
 

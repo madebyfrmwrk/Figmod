@@ -15,7 +15,8 @@ Remote: `https://github.com/madebyfrmwrk/Figmod` (private).
 proxy/figmod-proxy.js    the injecting proxy (plain Node, no dependencies)
 payload/figmod.css       themes, accent mapping, tab-strip rules, the off-switch button
 payload/figmod-apply.js  settings -> attributes on <html> + the accent's colour ramp
-payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, off switch
+payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, toolbar buttons, off switch
+payload/figmod-tools.js  the tools of the toolbar's groups: where Figma keeps each, and its icon
 scripts/dev.sh           start/stop the proxy and relaunch Figma through it
 assets/                  README banner and logo artwork
 app/                     the Mac app (Swift 6, SwiftUI, XcodeGen). Local only: it is in
@@ -33,7 +34,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   the payload before `</head>`. The payload files and the settings file are read fresh on every
   use, so editing them needs a page reload at most, never a proxy restart.
 - **Settings.** One JSON file,
-  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"showToolbarMessage":bool,"toolbarMessage":string}`,
+  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"showToolbarMessage":bool,"toolbarMessage":string}`,
   named by `FIGMOD_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
   it into the page as `window.__FIGMOD__.settings` and serves it at `/__figmod/settings`.
   The Mac app writes `~/Library/Application Support/Figmod/settings.json`.
@@ -65,7 +66,18 @@ There is no build step and no test suite for the proxy and payload. Check change
   the like, which name the group whatever tool it holds and whatever the language), hidden with
   `display: none` and ordered with `order`. Figma measures the row and resizes the toolbar’s
   surface itself. Move and the mode switcher sit in containers of their own, so they can be
-  hidden but stay first and last. The message makes the toolbar’s wrapper
+  hidden but stay first and last.
+- **Tools with buttons of their own.** A tool from a group’s menu (`hand`, `ellipse`, …) can be
+  listed in `toolbar`, and a group in `toolbarWithoutMenus` is shown as its first tool alone.
+  Both get a button that `figmod.js` adds to each mode’s row: Figma’s own button for a group
+  shows whichever of its tools was used last, so it cannot stand for one tool. The button does
+  what Figma’s menu does. React’s record on the group’s chevron leads to the group’s props,
+  which hold the tools it offers (found by `recordingKey`) and `onActivateTool`, and the button
+  calls that; `Fullscreen.triggerAction("set-tool-…")` is not enough, because Figma handles
+  some of those actions in JavaScript. A tool the group does not offer gets no button, and
+  Figma’s own button is hidden only for a group whose button was made. The current tool, for
+  the pressed state, is `InteractionCpp.getCurrentTool()`.
+- **Toolbar message.** It makes the toolbar’s wrapper
   (`design-toolbelt-wrapper`) a card: Figma places the bar it shows over the toolbar for a
   selection by that wrapper, so it clears the card. The message is the user’s text and goes
   into the page twice, escaped each time: as JSON in a script (`<` as `\u003c`) and as a CSS
@@ -129,6 +141,10 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - The Toolbar page’s editor (`ToolbarEditor`) drags with one gesture on the whole editor, not
   one per item: an item changes parents as it crosses between the toolbar and the hidden
   tools, and a gesture of its own would end there. The arrangement is written once, on release.
+- The toolbar is drawn there as Figma draws it (`ToolbarIsland`): Figma’s sizes and shadows,
+  measured, its own icons (the `FigmaIcons` assets, taken from its page) and the colours it
+  will have under the user’s theme and accent (`FigmaLook`). Those come from running the
+  bundled `payload/figmod-apply.js` in JavaScriptCore, so the app and the page cannot differ.
 - In dark mode the window is page #101010 and sidebar #1A1A1A (`darkModeBackground`). The
   selected sidebar row is grey, never the accent (`SidebarFocusRefusal`). Page icons are
   `SidebarIcon` tiles.

@@ -272,8 +272,9 @@ window.__figmodApply = (function () {
   }
 
   // ---- toolbar -----------------------------------------------------------------------------
-  // The editor's toolbar: the items it shows, the place in it of each one the stylesheet can
-  // put in order, and the line of text under it. The text goes into a CSS string.
+  // The editor's toolbar: which of Figma's own items it shows, the place in it of every item
+  // (Figma's, which the stylesheet puts in order, and the tools payload/figmod.js gives buttons
+  // of their own), and the line of text under it. The text goes into a CSS string.
   var TOOLBAR_ITEMS = ['move', 'frame', 'shape', 'pen', 'text', 'code', 'comment', 'actions', 'modes'];
 
   function figmodToolbar(shown, message) {
@@ -324,5 +325,8 @@ window.__figmodApply = (function () {
     set('data-figmod-toolbar-message', settings.toolbarMessage ? '' : null);
   }
 
+  // The Mac app draws the toolbar in the colours Figma will show it in, with these.
+  apply.accent = figmodAccent;
+  apply.theme = figmodTheme;
   return apply;
 })();

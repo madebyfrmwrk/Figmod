@@ -9,6 +9,8 @@
  *   data-figmod-on-accent="black"         text on accent fills is black (pale accents); absent = white
  *   data-figmod-toolbar                   the editor's toolbar is arranged; --figmod-tool-* hold the order
  *   data-figmod-toolbar-hidden="pen code" the toolbar items that are not shown ("all" with them when none is)
+ *   data-figmod-toolbar-plain="move pen"  the toolbar groups whose first tool has a button of ours in
+ *                                         their place (set by payload/figmod.js, which makes them)
  *   data-figmod-toolbar-message           the toolbar sits in a card over --figmod-toolbar-message, a string
  *   data-figmod-off                       kill switch: every rule below stops matching
  *
@@ -1158,7 +1160,10 @@ html[data-figmod-surface="light"]:not([data-figmod-off]) body[data-preferred-the
  * Two items are in containers of their own, and can be shown or not but not put among the
  * rest: Move, which Figma pins to the start in every mode, and the mode switcher, at the end
  * with its divider. Draw mode's row has the same groups after its brushes and follows; Dev
- * Mode's tools are others and are left alone. */
+ * Mode's tools are others and are left alone.
+ *
+ * The one thing added to the page is a button for a tool that Figma keeps in a group's menu,
+ * when the settings ask for it in the toolbar itself. */
 html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="FrameTools-chevron"]) { order: var(--figmod-tool-frame) !important; }
 html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="ShapeTools-chevron"]) { order: var(--figmod-tool-shape) !important; }
 html[data-figmod-toolbar]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="PenTools-chevron"]) { order: var(--figmod-tool-pen) !important; }
@@ -1176,6 +1181,40 @@ html[data-figmod-toolbar-hidden~="code"]:not([data-figmod-off]) [data-testid="to
 html[data-figmod-toolbar-hidden~="comment"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="CommentTools-chevron"]) { display: none !important; }
 html[data-figmod-toolbar-hidden~="actions"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [data-testid="Actions-tool"] { display: none !important; }
 html[data-figmod-toolbar-hidden~="modes"]:not([data-figmod-off]) [data-testid="toolbelt-tracked-group"] { display: none !important; }
+
+/* A group without its menu. Figma's own button for a group shows whichever of its tools was
+ * used last, so it is not displayed, and payload/figmod.js puts a button for the group's first
+ * tool in its place, which names here the groups it has done that for. */
+html[data-figmod-toolbar-plain~="move"]:not([data-figmod-off]) [data-testid="toolbelt-pinned-selection-tools"] { display: none !important; }
+html[data-figmod-toolbar-plain~="frame"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="FrameTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-plain~="shape"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="ShapeTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-plain~="pen"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="PenTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-plain~="text"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="TypeTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-plain~="code"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="CodeTools-chevron"]) { display: none !important; }
+html[data-figmod-toolbar-plain~="comment"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"]:has(> [data-testid="CommentTools-chevron"]) { display: none !important; }
+
+/* A tool with a button of its own (payload/figmod.js puts it in the row, at its place by
+ * `order`). It is Figma's tool button, drawn from Figma's own tokens: the same padding round
+ * the same 24px icon, the same radius, hover and focus ring, and when its tool is the current
+ * one, the same fill, with the icon in the colour Figma sets on it. */
+[data-figmod-tool] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: var(--spacer-1);
+  border: 0;
+  border-radius: var(--radius-medium);
+  outline: 0;
+  background: none;
+  cursor: default;
+}
+[data-figmod-tool] * { pointer-events: none; }
+[data-figmod-tool]:hover { background-color: var(--color-bg-hover); }
+[data-figmod-tool]:focus-visible { outline: 1px solid var(--color-border-selected); outline-offset: -1px; }
+[data-figmod-tool][aria-pressed="true"] { background-color: var(--color-bg-toolbar-selected); --color-icon: var(--color-icon-onbrand); }
+html[data-figmod-off] [data-figmod-tool] { display: none; }
 
 /* With no item left there is no toolbar. Its wrapper stays: the bar Figma shows over the
  * toolbar for a selection is in it. */
