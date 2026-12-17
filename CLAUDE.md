@@ -144,6 +144,10 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - The UI keeps to the system’s look: `NavigationSplitView`, system controls, fills and colours,
   Liquid Glass from the system on macOS 26+ (`glassButtonStyle` falls back to bordered buttons
   before that). No custom palettes or control styles; the owner rejected a lookalike theme.
+- The menu bar is Quit, Close and the Edit menu (`FigmodApp`); the other standard commands are
+  removed. A text field has cut, copy, paste, select all and undo only from the Edit menu’s
+  key equivalents: without that menu ⌘V in a field does nothing. Every text input in the app
+  must take them, so the menu stays.
 - Pages are built with `PageLayout`, `PageSection` and the row views in
   `Sources/UI/PageLayout.swift`, not a `Form`: a grouped form caps its width at 704pt.
 - A change to the settings brings Figma up behind the window (`revealFigma`), by handing it
