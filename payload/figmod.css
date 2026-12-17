@@ -1263,7 +1263,8 @@ html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hi
   text-align: center;
   text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
+  /* One line, with the spaces as they were typed. */
+  white-space: pre;
   pointer-events: none;
 }
 
