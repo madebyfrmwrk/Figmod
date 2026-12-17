@@ -16,9 +16,13 @@
 //   FIGMOD_CERT   TLS cert PEM for the MITM (default proxy/cert/figmod-cert.pem)
 //   FIGMOD_KEY    TLS key PEM                (default proxy/cert/figmod-key.pem)
 //   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent","toolbar",
-//                  "toolbarWithoutMenus","showToolbarMessage","toolbarMessage"} (default: none)
+//                  "toolbarWithoutMenus","toolbarWithoutModes","toolbarPosition","toolbarDocked",
+//                  "showToolbarMessage","toolbarMessage","shortcuts","keyboardLayout"} (default: none)
 //   FIGMOD_FIGMA  Figma's executable: launched through the proxy once it listens, with this
 //                  script's arguments, and the proxy exits when it does (default: not launched)
+//   FIGMOD_LAUNCHER   a program to start Figma through, given Figma's executable and its
+//                  arguments as its own, which becomes Figma: the same process, with the pipe.
+//                  The Mac app's makes Figma answer to macOS for itself (default: none)
 //
 // The payload is read fresh on every request, so editing payload/* and reloading Figma applies
 // changes without restarting the proxy. So are the settings, which the page also polls.
@@ -38,6 +42,7 @@ const CERT = process.env.FIGMOD_CERT || path.join(__dirname, 'cert', 'figmod-cer
 const KEY = process.env.FIGMOD_KEY || path.join(__dirname, 'cert', 'figmod-key.pem');
 const SETTINGS = process.env.FIGMOD_SETTINGS;
 const FIGMA = process.env.FIGMOD_FIGMA;
+const LAUNCHER = process.env.FIGMOD_LAUNCHER;
 const THEMES = new Set(['default', 'darker', 'oled', 'custom']);
 // The name of something the editor's toolbar can show. The payload knows which there are
 // (Figma's own items, payload/figmod-tools.js and its dividers and spaces) and passes over a
@@ -46,9 +51,20 @@ const TOOLBAR_ITEM = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const TOOLBAR_LENGTH = 64;
 // The items that are groups: a tool, with a menu of others beside it.
 const TOOLBAR_GROUPS = ['move', 'frame', 'shape', 'pen', 'text', 'code', 'comment'];
+// The modes of the mode switcher.
+const TOOLBAR_MODES = ['draw', 'design', 'motion', 'dev'];
+// Where the toolbar is: at the foot, as Figma has it, at the top, or down a side of the canvas.
+const TOOLBAR_POSITIONS = new Set(['bottom', 'top', 'left', 'right']);
 // Figma's own arrangement.
 const TOOLBAR_STOCK = [...TOOLBAR_GROUPS, 'actions', 'modes'];
 const TOOLBAR_MESSAGE_LENGTH = 80;
+// A shortcut as Figma writes one: its modifiers and a key, "Alt+Shift+9". The key is a character
+// or one of Figma's names for a key ("Enter", "Page Up", "Num 4").
+const SHORTCUT = /^(?:(?:Meta|Control|Alt|Shift)\+){0,4}(?:[^\s+]{1,12}|\+|Num [0-9+-]|Page (?:Up|Down))$/;
+const SHORTCUTS_LENGTH = 256;
+// Figma's keyboard layouts, by its own names for them.
+const KEYBOARD_LAYOUTS = new Set(['US_QWERTY', 'DVORAK', 'GERMAN', 'FRENCH_AZERTY', 'HIRAGANA_KANA', 'UK_MAC', 'UK_PC', 'SWEDISH',
+  'FINNISH', 'DANISH', 'NORWEGIAN', 'ITALIAN', 'SPANISH', 'SPANISH_LATAM', 'CHINESE', 'PORTUGUESE', 'KOREAN']);
 
 // Which hosts to intercept. Everything else is tunnelled blind.
 const TARGETS = new Set(['www.figma.com', 'figma.com']);
@@ -62,8 +78,10 @@ process.on('uncaughtException', (e) => log('error:', e && e.message));
 
 // A missing, unreadable or invalid file or field is the default: stock Figma. The custom theme
 // is its colour, and without one is the default too. The toolbar is the items it shows, in
-// order, with the groups among them that are to do without their menus, and its message is one
-// line of text, there only while it is asked for.
+// order, with the groups among them that are to do without their menus and the modes its
+// switcher is to do without, and its message is one line of text, there only while it is asked
+// for. The shortcuts are the changed ones alone, each an action of Figma's with the shortcut it is
+// to have or null for none, and the keyboard layout is Figma's own when it is not named.
 function readSettings() {
   let s = null;
   try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) {}
@@ -71,10 +89,18 @@ function readSettings() {
   const color = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
   const themeColor = color(s.themeColor);
   const withoutMenus = Array.isArray(s.toolbarWithoutMenus) ? TOOLBAR_GROUPS.filter((id) => s.toolbarWithoutMenus.includes(id)) : [];
+  const withoutModes = Array.isArray(s.toolbarWithoutModes) ? TOOLBAR_MODES.filter((id) => s.toolbarWithoutModes.includes(id)) : [];
   // A group without its menu has a place in the arrangement, so there is one to have it in.
   const toolbar = Array.isArray(s.toolbar) && s.toolbar.length <= TOOLBAR_LENGTH &&
     s.toolbar.every((id, i) => typeof id === 'string' && TOOLBAR_ITEM.test(id) && s.toolbar.indexOf(id) === i)
     ? s.toolbar : withoutMenus.length ? TOOLBAR_STOCK : null;
+  const shortcuts = {};
+  if (s.shortcuts && typeof s.shortcuts === 'object' && !Array.isArray(s.shortcuts)) {
+    for (const action of Object.keys(s.shortcuts).slice(0, SHORTCUTS_LENGTH)) {
+      const shortcut = s.shortcuts[action];
+      if (TOOLBAR_ITEM.test(action) && (shortcut === null || (typeof shortcut === 'string' && SHORTCUT.test(shortcut)))) shortcuts[action] = shortcut;
+    }
+  }
   const message = s.showToolbarMessage === true && typeof s.toolbarMessage === 'string'
     ? s.toolbarMessage.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, TOOLBAR_MESSAGE_LENGTH) : '';
   return {
@@ -83,7 +109,12 @@ function readSettings() {
     accent: color(s.accent),
     toolbar,
     toolbarWithoutMenus: withoutMenus,
+    toolbarWithoutModes: withoutModes,
+    toolbarPosition: TOOLBAR_POSITIONS.has(s.toolbarPosition) ? s.toolbarPosition : 'bottom',
+    toolbarDocked: s.toolbarDocked === true,
     toolbarMessage: message || null,
+    shortcuts,
+    keyboardLayout: KEYBOARD_LAYOUTS.has(s.keyboardLayout) ? s.keyboardLayout : null,
   };
 }
 
@@ -208,7 +239,7 @@ function makeInterceptor(host) {
 // injected payload.
 function launchFigma() {
   const args = ['--remote-debugging-pipe', '--proxy-server=127.0.0.1:' + proxy.address().port, ...process.argv.slice(2)];
-  const figma = spawn(FIGMA, args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  const figma = spawn(LAUNCHER || FIGMA, LAUNCHER ? [FIGMA, ...args] : args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   // Figma goes when this process does (its pipe closes), and the proxy has no use without it.
   figma.on('error', (e) => { log('Figma did not start:', e.message); process.exit(1); });
   figma.on('exit', () => process.exit());

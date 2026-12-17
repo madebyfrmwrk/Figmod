@@ -11,7 +11,11 @@
  *   data-figmod-toolbar-hidden="pen code" the toolbar items that are not shown ("all" with them when none is)
  *   data-figmod-toolbar-plain="move pen"  the toolbar groups whose first tool has a button of ours in
  *                                         their place (set by payload/figmod.js, which makes them)
+ *   data-figmod-modes-hidden="draw dev"   the modes the toolbar's mode switcher does not show
  *   data-figmod-toolbar-message           the toolbar sits in a card over --figmod-toolbar-message, a string
+ *   data-figmod-toolbar-position="top"    the toolbar is at the top, or down the "left" or the "right" of the
+ *                                         canvas; no attribute = at the foot, where Figma has it
+ *   data-figmod-toolbar-docked            the toolbar is against that edge, square, and not 12px off it
  *   data-figmod-off                       kill switch: every rule below stops matching
  *
  * The script computes the accent's ramp (figmodAccent) and writes it as hex values:
@@ -1182,6 +1186,30 @@ html[data-figmod-toolbar-hidden~="comment"]:not([data-figmod-off]) [data-testid=
 html[data-figmod-toolbar-hidden~="actions"]:not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [data-testid="Actions-tool"] { display: none !important; }
 html[data-figmod-toolbar-hidden~="modes"]:not([data-figmod-off]) [data-testid="toolbelt-tracked-group"] { display: none !important; }
 
+/* The mode switcher without some of its modes: data-figmod-modes-hidden names them (draw,
+ * design, motion, dev; Figma's own names for them are illustration, design, metronome and
+ * handoff). Figma sizes the toolbar by what is left. It places the thumb that marks the mode
+ * it is in by that mode's place among all four, though, so for every mode hidden before that
+ * one the thumb is moved back a place: its own width and the gap between two modes. With the
+ * mode Figma is in hidden there is nothing to mark, and with all four hidden no switcher. */
+html[data-figmod-modes-hidden~="draw"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] div:has(> input[value="illustration"]) { display: none !important; }
+html[data-figmod-modes-hidden~="design"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] div:has(> input[value="design"]) { display: none !important; }
+html[data-figmod-modes-hidden~="motion"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] div:has(> input[value="metronome"]) { display: none !important; }
+html[data-figmod-modes-hidden~="dev"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] div:has(> input[value="handoff"]) { display: none !important; }
+html[data-figmod-modes-hidden~="draw"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] { --figmod-mode-draw: 1; }
+html[data-figmod-modes-hidden~="design"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] { --figmod-mode-design: 1; }
+html[data-figmod-modes-hidden~="motion"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] { --figmod-mode-motion: 1; }
+html[data-figmod-modes-hidden]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="design"] > div > [aria-hidden="true"] { translate: calc((100% + 2px) * -1 * var(--figmod-mode-draw, 0)) 0; }
+html[data-figmod-modes-hidden]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="metronome"] > div > [aria-hidden="true"] { translate: calc((100% + 2px) * -1 * (var(--figmod-mode-draw, 0) + var(--figmod-mode-design, 0))) 0; }
+html[data-figmod-modes-hidden]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="handoff"] > div > [aria-hidden="true"] { translate: calc((100% + 2px) * -1 * (var(--figmod-mode-draw, 0) + var(--figmod-mode-design, 0) + var(--figmod-mode-motion, 0))) 0; }
+html[data-figmod-modes-hidden~="draw"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="illustration"] > div > [aria-hidden="true"],
+html[data-figmod-modes-hidden~="design"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="design"] > div > [aria-hidden="true"],
+html[data-figmod-modes-hidden~="motion"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="metronome"] > div > [aria-hidden="true"],
+html[data-figmod-modes-hidden~="dev"]:not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="handoff"] > div > [aria-hidden="true"] {
+  visibility: hidden;
+}
+html[data-figmod-modes-hidden~="draw"][data-figmod-modes-hidden~="design"][data-figmod-modes-hidden~="motion"][data-figmod-modes-hidden~="dev"]:not([data-figmod-off]) [data-testid="toolbelt-tracked-group"] { display: none !important; }
+
 /* A group without its menu. Figma's own button for a group shows whichever of its tools was
  * used last, so it is not displayed, and payload/figmod.js puts a button for the group's first
  * tool in its place, which names here the groups it has done that for. */
@@ -1236,12 +1264,75 @@ html:not([data-figmod-off]) [role="group"][data-figmod-stand-in] > button[data-t
  * toolbar for a selection is in it. */
 html[data-figmod-toolbar-hidden~="all"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] > :has(> [role="toolbar"]) { display: none !important; }
 
+/* The toolbar's place. Figma holds the toolbar in a strip fixed across the foot of the window,
+ * 12px clear of it, which centres what it holds. data-figmod-toolbar-position has that strip
+ * at the top of the window, or down the left or the right of the canvas, where it centres the
+ * toolbar from top to foot. data-figmod-toolbar-docked takes the 12px away, and the toolbar's
+ * corners with them (after the card's, below).
+ *
+ * The canvas is what Figma's panels leave of the window, so its sides are not the window's.
+ * Figma keeps the panels' widths in variables on <html>, and leaves them as they were when the
+ * panels are folded away, so the sides are taken from the page with anchors: the box Figma
+ * lays over the canvas for what it draws there, and the panel on the right, which floats over
+ * the canvas when the panels are folded and something is selected. */
+html[data-figmod-toolbar-position]:not([data-figmod-off]) [class*="fullscreen_view--page"] > [data-forward-events-to-fullscreen] { anchor-name: --figmod-canvas; }
+html[data-figmod-toolbar-position]:not([data-figmod-off]) [data-testid="properties-panel"] { anchor-name: --figmod-right-panel; }
+html[data-figmod-toolbar-docked]:not([data-figmod-off]) { --figmod-toolbar-gap: 0px; }
+html[data-figmod-toolbar-docked]:not([data-figmod-off], [data-figmod-toolbar-position]) [data-testid="positioned-design-toolbelt"] { bottom: 0; }
+html[data-figmod-toolbar-position="top"]:not([data-figmod-off]) [data-testid="positioned-design-toolbelt"] { top: var(--figmod-toolbar-gap, 12px); bottom: auto; }
+html[data-figmod-toolbar-position="left"]:not([data-figmod-off]) [data-testid="positioned-design-toolbelt"] { top: 0; right: auto; bottom: 0; left: calc(anchor(--figmod-canvas left, 0px) + var(--figmod-toolbar-gap, 12px)); flex-direction: column; }
+html[data-figmod-toolbar-position="right"]:not([data-figmod-off]) [data-testid="positioned-design-toolbelt"] { top: 0; right: calc(anchor(--figmod-right-panel left, anchor(--figmod-canvas right, 0px)) + var(--figmod-toolbar-gap, 12px)); bottom: 0; left: auto; flex-direction: column; }
+/* Figma puts the toolbar away by sliding the strip down out of the window, its own height and
+ * 24px, or 64px over a banner (the two classes are StyleX's names for those transforms, made
+ * from the declarations). From the top that is up. Down a side the strip is as tall as the
+ * window, and Figma's own slide takes it out. */
+html[data-figmod-toolbar-position="top"]:not([data-figmod-off]) [data-testid="positioned-design-toolbelt"]:is(.xha50qm, .x1wsdivj) { transform: translateY(calc(-100% - 24px)); }
+
+/* Down a side the toolbar stands: every row in it is a column. Figma draws the toolbar's
+ * surface in two halves that it slides apart to the row's width, which is no use to a column,
+ * so the surface is not displayed and the toolbar has Figma's fill and shadow itself. Each
+ * mode's tools are in a row of their own, all in one cell that Figma clips to the width of the
+ * one showing; the others are taken out of the cell, so that it is as tall as that one.
+ *
+ * A tool is 32px wide and a group is its tool and a 16px chevron, which would leave the tools
+ * out of line. The column is the tools' width with 12px either side, and a group's chevron
+ * stands in the 12px beside its tool. */
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] > div > [role="toolbar"] { flex-direction: column; height: auto; background-color: var(--color-bg); box-shadow: var(--elevation-200-canvas); }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-width-track-surface"] { display: none; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] > div > [role="toolbar"] > div > :has(> [data-testid="toolbelt-left-side-carousel"]) { flex-direction: column; height: auto; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-pinned-selection-tools"] { margin: 0 0 -8px; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-left-side-carousel"] { width: auto !important; height: auto; overflow: visible; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-left-side-carousel"] > div > [style*="visibility: hidden"] { position: absolute; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] { height: auto; padding: 8px 12px; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] > * > div { flex-direction: column; align-items: center; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"] { position: relative; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-left-side-row"] [role="group"] > [data-testid$="-chevron"] { position: absolute; top: 0; bottom: 0; left: 100%; width: 12px; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-figmod-gap="divider"] { width: auto; height: 1px; margin: 0 -12px; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-figmod-gap="spacer"] { width: auto; height: var(--spacer-2); }
+/* The mode switcher, with its divider across. Figma places the thumb along the row by the
+ * mode's place among all four, in a transform of its own; down the column that is done here,
+ * less a place for every mode hidden before it, as above. */
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-tracked-group"] { flex-direction: column; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="mode-toggle-switch-divider"] { width: auto; height: 1px; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"],
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] > [data-radio-options-root] { flex-direction: column; height: auto; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] > [data-radio-options-root] > [data-fpl-component] { height: 28px; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"] > div > [aria-hidden="true"] { height: 28px; transform: none !important; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="illustration"] > div > [aria-hidden="true"] { translate: 0 0; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="design"] > div > [aria-hidden="true"] { translate: 0 calc((100% + 2px) * (1 - var(--figmod-mode-draw, 0))); }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="metronome"] > div > [aria-hidden="true"] { translate: 0 calc((100% + 2px) * (2 - var(--figmod-mode-draw, 0) - var(--figmod-mode-design, 0))); }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="toolbelt-mode-segmented-control"][data-active-mode="handoff"] > div > [aria-hidden="true"] { translate: 0 calc((100% + 2px) * (3 - var(--figmod-mode-draw, 0) - var(--figmod-mode-design, 0) - var(--figmod-mode-motion, 0))); }
+
 /* The message. The wrapper, which is the toolbar's size, becomes a card round it with the
- * line under it: close round the toolbar, a little more round the line, in Figma's radius and
+ * line beside it: close round the toolbar, a little more round the line, in Figma's radius and
  * colours and its strong body type a size down and a weight up. The card is the wrapper itself
- * and not something drawn behind it, so the toolbar moves up to make room for the line. Its
+ * and not something drawn behind it, so the toolbar moves over to make room for the line. Its
  * sizes are plain lengths, declared here on <html> where Figma's tokens do not reach, because
- * what stands over the toolbar needs them too. */
+ * what stands over the toolbar needs them too.
+ *
+ * The line is on the side of the toolbar that faces the edge it is at: under it at the foot of
+ * the window, over it at the top, and down the outside of a toolbar that stands, read from the
+ * foot on the left and from the top on the right. */
 html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) {
   --figmod-card-edge: 0.125rem;
   --figmod-card-foot: 1.75rem;
@@ -1267,27 +1358,75 @@ html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hi
   white-space: pre;
   pointer-events: none;
 }
+html[data-figmod-toolbar-message][data-figmod-toolbar-position="top"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] { padding: var(--figmod-card-foot) var(--figmod-card-edge) var(--figmod-card-edge) !important; }
+html[data-figmod-toolbar-message][data-figmod-toolbar-position="top"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"]::after { inset: calc((var(--figmod-card-foot) - 1rem) / 2) var(--figmod-card-edge) auto; }
+html[data-figmod-toolbar-message][data-figmod-toolbar-position="left"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] { padding: var(--figmod-card-edge) var(--figmod-card-edge) var(--figmod-card-edge) var(--figmod-card-foot) !important; }
+html[data-figmod-toolbar-message][data-figmod-toolbar-position="left"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"]::after { inset: var(--figmod-card-edge) auto var(--figmod-card-edge) calc((var(--figmod-card-foot) - 1rem) / 2); writing-mode: sideways-lr; }
+html[data-figmod-toolbar-message][data-figmod-toolbar-position="right"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] { padding: var(--figmod-card-edge) var(--figmod-card-foot) var(--figmod-card-edge) var(--figmod-card-edge) !important; }
+html[data-figmod-toolbar-message][data-figmod-toolbar-position="right"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"]::after { inset: var(--figmod-card-edge) calc((var(--figmod-card-foot) - 1rem) / 2) var(--figmod-card-edge) auto; writing-mode: sideways-rl; }
 
-/* What Figma stands over the toolbar it places by the toolbar's height, a number in its code
- * (48, and 16 clear), counted up from the foot of the wrapper or of the window. The card has
- * put its own top higher than that by its foot and its edge, so each of them is moved up as
- * much, with `translate`, which adds to the transform Figma places and animates them by:
- *   - the bar of options for the tool or the selection (a sticky note's colours, the text,
- *     image and vector tools: one component), which Figma gives a `bottom` in the wrapper;
- *   - Figma's short messages ("Rulers hidden"), and the line it shows in their place while
- *     something long runs, which comes after them in the same layer.
- * Nothing else needs it. The Actions panel and the assistant's bubble measure the wrapper, and
- * so the card; a tool's menu and a tooltip are placed by their button.
+/* Docked, the toolbar has no corners, nor the card round it. */
+html[data-figmod-toolbar-docked]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] { border-radius: 0 !important; }
+html[data-figmod-toolbar-docked]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] > div > [role="toolbar"],
+html[data-figmod-toolbar-docked]:not([data-figmod-off]) [data-testid="toolbelt-width-track-surface"] > div > div { border-radius: 0; }
+
+/* What Figma stands over the toolbar it places for a toolbar at the foot of the window, 48px
+ * high and 12px clear of it: numbers in its code, not measurements. So each of them is put
+ * where it belongs by a toolbar that is higher than that (the card adds its foot and its
+ * edge), lower (docked), or somewhere else.
  *
- * The messages are on every page, and stay when Figma hides its interface, so their rules ask
+ * The bar of options for the tool or the selection (a sticky note's colours, the text, image
+ * and vector tools: one component), which Figma gives a `bottom` in the wrapper, at the top of
+ * a box as tall as the bar, the toolbar and 8px between. It moves up by what the card adds.
+ * Under a toolbar at the top it is at the foot of that box, hung from the wrapper's top, and
+ * moves down by what the card adds. Beside a toolbar that stands it would have no place, and
+ * is where the toolbar was, across the foot of the window. */
+html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"], [data-figmod-toolbar-position]) [data-testid="design-toolbelt-wrapper"] [data-secondary-toolbelt][style*="bottom"] { translate: 0 calc(var(--figmod-card-rise) * -1); }
+html[data-figmod-toolbar-position="top"]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] [data-secondary-toolbelt][style*="bottom"] { top: 0; bottom: auto !important; align-items: flex-end; translate: 0 var(--figmod-card-rise, 0px); }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] [data-secondary-toolbelt][style*="bottom"] { position: fixed; inset: auto 0 12px !important; height: auto; }
+
+/* Figma's short messages ("Rulers hidden"), and the line it shows in their place while
+ * something long runs, which comes after them in the same layer. Figma counts their height up
+ * from the foot of the window: 4px, the toolbar's 48px and 12px when it shows, and the bar of
+ * options' 40px and 8px when that does. At the foot they follow the toolbar up or down. With
+ * the toolbar elsewhere they come down by the toolbar's share, and at the top by the bar of
+ * options' too, which is up there with it; beside a toolbar that stands the bar of options is
+ * 12px off the foot and not 68px, so they keep 16px over it by coming down 56px.
+ *
+ * The messages are on every page, and stay when Figma hides its interface, so these rules ask
  * for a toolbar that shows: the toolbar's place is two levels into the block the layers
  * follow, and hidden it has only a class to say so (`xlshs6z`, StyleX's name for
- * `visibility: hidden`, which is made from the declaration). */
-html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) [data-testid="design-toolbelt-wrapper"] [data-secondary-toolbelt][style*="bottom"],
-html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) :has(> * > [data-testid="positioned-design-toolbelt"]:not(.xlshs6z)) ~ [class*="web_stacking--nonStaticLayer"] > [class*="visual_bell"],
-html[data-figmod-toolbar-message]:not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) :has(> * > [data-testid="positioned-design-toolbelt"]:not(.xlshs6z)) ~ [class*="web_stacking--nonStaticLayer"] > [class*="visual_bell"] ~ [data-editor-theme] > [style*="--x-transform"] {
-  translate: 0 calc(var(--figmod-card-rise) * -1);
+ * `visibility: hidden`). */
+html:is([data-figmod-toolbar-message], [data-figmod-toolbar-docked]):not([data-figmod-off], [data-figmod-toolbar-hidden~="all"], [data-figmod-toolbar-position]) :has(> * > [data-testid="positioned-design-toolbelt"]:not(.xlshs6z)) ~ [class*="web_stacking--nonStaticLayer"] { --figmod-toast-drop: calc(12px - var(--figmod-toolbar-gap, 12px) - var(--figmod-card-rise, 0px)); }
+html[data-figmod-toolbar-position]:not([data-figmod-off]) :has(> * > [data-testid="positioned-design-toolbelt"]:not(.xlshs6z)) ~ [class*="web_stacking--nonStaticLayer"] { --figmod-toast-drop: 60px; }
+html[data-figmod-toolbar-position="top"]:not([data-figmod-off]) :has(> * > [data-testid="positioned-design-toolbelt"]:not(.xlshs6z) [data-secondary-toolbelt][style*="bottom"]) ~ [class*="web_stacking--nonStaticLayer"] { --figmod-toast-drop: 108px; }
+html:is([data-figmod-toolbar-position="left"], [data-figmod-toolbar-position="right"]):not([data-figmod-off]) :has(> * > [data-testid="positioned-design-toolbelt"]:not(.xlshs6z) [data-secondary-toolbelt][style*="bottom"]) ~ [class*="web_stacking--nonStaticLayer"] { --figmod-toast-drop: 56px; }
+html:is([data-figmod-toolbar-message], [data-figmod-toolbar-docked], [data-figmod-toolbar-position]):not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) [class*="web_stacking--nonStaticLayer"] > [class*="visual_bell"],
+html:is([data-figmod-toolbar-message], [data-figmod-toolbar-docked], [data-figmod-toolbar-position]):not([data-figmod-off], [data-figmod-toolbar-hidden~="all"]) [class*="web_stacking--nonStaticLayer"] > [class*="visual_bell"] ~ [data-editor-theme] > [style*="--x-transform"] {
+  translate: 0 var(--figmod-toast-drop, 0px);
 }
+
+/* The Actions panel, which Figma sets over the wrapper by the wrapper's height: right over a
+ * card, 12px high over a docked toolbar, and nowhere near a toolbar that is not at the foot.
+ * There it is set by the wrapper itself, as an anchor: under a toolbar at the top, and beside
+ * one that stands, from its top, or from its foot where the window has no room for that.
+ *
+ * A tool's menu Figma hangs from the group's chevron, under it or over it as the window has
+ * room, which is right for a toolbar that lies. Beside one that stands, the chevron is at the
+ * toolbar's edge and its menu would hang over the tool below and whatever is behind the
+ * toolbar. There the menu, the one that is open while a chevron of the toolbar says it is, is
+ * moved to stand beside the toolbar from the top of its tool: up by the tool's 32px and the
+ * 4px Figma leaves, and off the chevron to 8px clear of the toolbar, which is the chevron's
+ * own 12px on the left and, on the right, the menu's width and the 44px before the chevron.
+ *
+ * Nothing else needs moving. A tooltip is told its side by payload/figmod.js. */
+html[data-figmod-toolbar-docked]:not([data-figmod-off], [data-figmod-toolbar-position]) [data-testid="quick-actions-v2"] { translate: 0 12px; }
+html[data-figmod-toolbar-position]:not([data-figmod-off]) [data-testid="design-toolbelt-wrapper"] { anchor-name: --figmod-toolbar; }
+html[data-figmod-toolbar-position="top"]:not([data-figmod-off]) [data-testid="quick-actions-v2"] { position-anchor: --figmod-toolbar; top: calc(anchor(bottom) + 8px); bottom: auto !important; }
+html[data-figmod-toolbar-position="left"]:not([data-figmod-off]) [data-testid="quick-actions-v2"] { position-anchor: --figmod-toolbar; position-try-fallbacks: flip-block; top: anchor(top); right: auto; bottom: auto !important; left: calc(anchor(right) + 8px) !important; margin: 0; }
+html[data-figmod-toolbar-position="right"]:not([data-figmod-off]) [data-testid="quick-actions-v2"] { position-anchor: --figmod-toolbar; position-try-fallbacks: flip-block; top: anchor(top); right: calc(anchor(left) + 8px); bottom: auto !important; left: auto !important; margin: 0; }
+html[data-figmod-toolbar-position="left"]:not([data-figmod-off]) :has(> * > [data-testid="positioned-design-toolbelt"] [role="group"] > [data-testid$="-chevron"][aria-expanded="true"]) ~ [class*="web_stacking--nonStaticLayer"] [data-fpl-floating-overlay] > * > [style*="position: absolute"] { translate: calc(20px + var(--figmod-card-edge, 0px)) -36px; }
+html[data-figmod-toolbar-position="right"]:not([data-figmod-off]) :has(> * > [data-testid="positioned-design-toolbelt"] [role="group"] > [data-testid$="-chevron"][aria-expanded="true"]) ~ [class*="web_stacking--nonStaticLayer"] [data-fpl-floating-overlay] > * > [style*="position: absolute"] { translate: calc(-100% - 52px - var(--figmod-card-edge, 0px)) -36px; }
 
 /* ---- Figmod's mark on the main menu ----------------------------------------------------- */
 

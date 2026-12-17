@@ -101,7 +101,7 @@
   var TOOLS = window.__figmodTools || {}, ACTIONS = window.__figmodActions || {};
   try { delete window.__figmodTools; delete window.__figmodActions; } catch (e) {}
   var GAP = /^(divider|spacer)-\d+$/;
-  var toolWatch = null, toolPoll = 0, toolSync = 0, figma = null;
+  var toolWatch = null, toolPoll = 0, toolSync = 0, figma = null, modules = null;
 
   // The group's props, from React's record on its chevron's element.
   function toolGroup(id) {
@@ -123,17 +123,24 @@
     return null;
   }
 
+  // Figma's module loader, or false where there is none. Its bundler hands the loader to a
+  // chunk that asks, which an empty one does.
+  function figmaModules() {
+    if (modules !== null) return modules;
+    modules = false;
+    try { window.rspackChunk_figma_web_bundler.push([[Symbol('figmod')], {}, function (r) { modules = r; }]); } catch (e) {}
+    return modules;
+  }
+
   // Figma's dispatcher of actions and its test of whether one can be done now: { run, can },
-  // or false once they have been looked for, with the editor up, and not found. Figma's
-  // bundler hands its module loader to a chunk that asks, which an empty one does. The two
+  // or false once they have been looked for, with the editor up, and not found. The two
   // functions are in the modules that report an action nobody registered, and are told by
   // their bodies: one passes its two arguments on, the other asks the registry.
   function figmaActions() {
     if (figma !== null) return figma;
     figma = false;
     try {
-      var load = null, run = null, can = null;
-      window.rspackChunk_figma_web_bundler.push([[Symbol('figmod')], {}, function (r) { load = r; }]);
+      var load = figmaModules(), run = null, can = null;
       Object.keys(load.m).forEach(function (id) {
         if (String(load.m[id]).indexOf('reportUnregisteredTrigger') < 0) return;
         var exports = load(id);
@@ -227,6 +234,8 @@
     var shown = settings.toolbar || [], menuless = settings.toolbarWithoutMenus || [];
     var rows = toolRows(), kept = [], plain = [], separate = {}, current = null, watch = false, poll = false;
     try { current = bindings && bindings.InteractionCpp.getCurrentTool(); } catch (e) {}
+    // An action's shortcut is the one Figma has for it now, which may be the user's or none.
+    var keys = figmaShortcuts();
     function place(id, at, make, mark, everywhere) {
       rows.forEach(function (row) {
         if (row.devMode && !everywhere) return;
@@ -252,7 +261,7 @@
         if (!actions) return;
         var on = action.state ? String(actionState(action)) : null, cannot = actions.can && !actions.can(action.action) ? 'true' : null;
         place(id, at, function () { return toolButton(id, action.icon, perform(action)); }, function (button, order) {
-          describe(button, action.name, action.shortcut, order);
+          describe(button, action.name, keys ? (keys.get(action.action) || [{}])[0].text : action.shortcut, order);
           setAttr(button, 'aria-pressed', on);
           setAttr(button, 'aria-disabled', cannot);
         });
@@ -287,11 +296,46 @@
     var ours = document.querySelectorAll('[data-figmod-tool]');
     for (var i = 0; i < ours.length; i++) if (kept.indexOf(ours[i]) < 0) ours[i].remove();
     setAttr(document.documentElement, 'data-figmod-toolbar-plain', plain.length ? plain.join(' ') : null);
+    if (syncTooltips()) watch = true;
     watchTools(watch, poll);
   }
 
+  // A tooltip of Figma's takes its side from attributes on what it is for, and everything in the
+  // toolbar asks for it above. Figma does as asked wherever the toolbar is: over a toolbar at
+  // the top the tooltip is held inside the window and covers the toolbar, and beside one that
+  // stands it covers the tool above. So with the toolbar anywhere but at the foot, what is in
+  // it asks for the side that faces the canvas, Figma's own elements too, which nothing else
+  // decides for them: under a toolbar at the top (what Figma does when nothing is asked), and
+  // beside one that stands. The bar of options is under a toolbar at the top and turns with
+  // it, and is at the foot beside one that stands and does not. What was turned is marked,
+  // and asks for above again once the toolbar is back at the foot. Says whether any are turned.
+  var TIP_SIDES = { top: 'below', left: 'right', right: 'left' };
+
+  function syncTooltips() {
+    var html = document.documentElement, wrapper = document.querySelector('[data-testid="design-toolbelt-wrapper"]');
+    var side = html.hasAttribute('data-figmod-off') ? undefined : TIP_SIDES[html.getAttribute('data-figmod-toolbar-position')];
+    var within = !side || !wrapper ? null : side === 'below' ? wrapper : wrapper.querySelector(':scope > div > [role="toolbar"]');
+    var turned = document.querySelectorAll('[data-figmod-tooltip]');
+    for (var i = 0; i < turned.length; i++) {
+      if (within && within.contains(turned[i])) continue;
+      setAttr(turned[i], 'data-tooltip-show-above', 'true');
+      setAttr(turned[i], 'data-tooltip-show-left', null);
+      setAttr(turned[i], 'data-tooltip-show-right', null);
+      turned[i].removeAttribute('data-figmod-tooltip');
+    }
+    var tips = within ? within.querySelectorAll('[data-tooltip-show-above], [data-figmod-tooltip]') : [];
+    for (i = 0; i < tips.length; i++) {
+      setAttr(tips[i], 'data-figmod-tooltip', '');
+      setAttr(tips[i], 'data-tooltip-show-above', null);
+      setAttr(tips[i], 'data-tooltip-show-left', side === 'left' ? 'true' : null);
+      setAttr(tips[i], 'data-tooltip-show-right', side === 'right' ? 'true' : null);
+    }
+    return !!side;
+  }
+
   // Figma builds the toolbar again for another file or another mode, and changes the current
-  // tool, without saying so: while anything of ours is shown, the page is watched for both.
+  // tool, without saying so: while anything of ours is shown, or a tooltip turned, the page is
+  // watched for both.
   // What is on and what can be done change with no sign in the page at all (a shortcut, the
   // selection), so while an action has a button they are looked at again a few times a second.
   function watchTools(watch, poll) {
@@ -299,13 +343,122 @@
       toolWatch = new MutationObserver(function () {
         if (!toolSync) toolSync = requestAnimationFrame(syncTools);
       });
-      toolWatch.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'data-testid'] });
+      toolWatch.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'data-testid', 'data-tooltip-show-above'] });
     } else if (!watch && toolWatch) {
       toolWatch.disconnect();
       toolWatch = null;
     }
     if (poll && !toolPoll) toolPoll = setInterval(syncTools, 400);
     else if (!poll && toolPoll) { clearInterval(toolPoll); toolPoll = 0; }
+  }
+
+  // ---- keyboard shortcuts ------------------------------------------------------------------
+  // Figma's engine matches keys itself, by a table of its own. Loading the table, it has the
+  // page read every default shortcut ("Shift+R") into a key and its modifiers, through an
+  // object the page gives it. That reading is where a shortcut can be changed from outside:
+  // while the table is reloaded here, a default the user has changed is read as the user's
+  // shortcut, or as none, and from then on the shortcut is Figma's own. Figma matches the key,
+  // knows when text is being typed, and shows the shortcut in its menus and tooltips.
+  //
+  // The reading is told the shortcut and not whose it is, so the few actions that share a
+  // default (five pairs, one of each for editing text) change together.
+  var keyReader = null, keyReading = {}, keysLoading = false, keysWanted = null, keysTable = null, layoutAsked = null;
+
+  // Figma's table of shortcuts: a Map from an action to its shortcuts, each with its text as
+  // Figma shows it and as it is written. Null where there is no editor.
+  function figmaShortcuts() {
+    try { return bindings.AppStateTsApi.editorState().keyboardShortcuts.getCopy(); } catch (e) { return null; }
+  }
+
+  // The object the engine has its shortcuts read by, with its reading routed through
+  // `keyReading` while the table is reloaded here: { read }, which reads one as Figma would. It
+  // is in the module that has Figma's own (unused) hooks for custom shortcuts, and is made when
+  // the editor starts, so it is looked for until it is there.
+  function figmaKeyReader() {
+    if (keyReader) return keyReader;
+    try {
+      var load = figmaModules(), reader = null;
+      Object.keys(load.m).some(function (id) {
+        if (String(load.m[id]).indexOf('getCustomDeletedKeyboardShortcuts(){return[]}') < 0) return false;
+        var exports = load(id);
+        return Object.keys(exports).some(function (name) {
+          if (exports[name] && typeof exports[name].getKeyboardShortcutFromText === 'function') reader = exports[name];
+          return reader;
+        });
+      });
+      if (!reader) return null;
+      var read = reader.getKeyboardShortcutFromText;
+      reader.getKeyboardShortcutFromText = function (text) {
+        if (!keysLoading || !Object.prototype.hasOwnProperty.call(keyReading, text)) return read.apply(this, arguments);
+        return keyReading[text] === null ? null : read.call(this, keyReading[text], null);
+      };
+      keyReader = { read: function (text) { return read.call(reader, text, null); } };
+    } catch (e) {}
+    return keyReader;
+  }
+
+  // Have the engine load its table again, reading the defaults by `reading`.
+  function loadShortcuts(reading) {
+    keyReading = reading;
+    keysLoading = true;
+    try { bindings.Fullscreen.reloadKeyboardShortcuts(); } finally { keysLoading = false; }
+  }
+
+  // Give Figma the user's shortcuts. The settings hold the changed ones alone, each an action
+  // with its new shortcut or null for none; every default of such an action is replaced, and a
+  // default of another action that the user has given away is dropped. It is done again when
+  // the settings change, and when the table is no longer as it was left: Figma reloads it for
+  // itself when the keyboard layout changes, and a layout has defaults of its own.
+  function syncShortcuts() {
+    var off = document.documentElement.hasAttribute('data-figmod-off');
+    var wanted = JSON.stringify(off ? {} : settings.shortcuts || {});
+    if (keysWanted === null && wanted === '{}') return;
+    var table = figmaShortcuts();
+    if (!table || !table.size || !bindings.Fullscreen || !bindings.Fullscreen.reloadKeyboardShortcuts) return;
+    var written = function (map) {
+      var all = [];
+      map.forEach(function (shortcuts, action) { all.push([action, shortcuts.map(function (s) { return s.originalText; })]); });
+      return all;
+    };
+    if (wanted === keysWanted && JSON.stringify(written(table)) === keysTable) return;
+    var reader = figmaKeyReader();
+    if (!reader) return;
+
+    // Figma's own first: the defaults are what the changes are made to.
+    loadShortcuts({});
+    var defaults = written(figmaShortcuts()), changes = JSON.parse(wanted), reading = {}, taken = {};
+    var key = function (text) {
+      var shortcut = reader.read(text);
+      return shortcut && shortcut.modifierMask + ' ' + String(shortcut.key).toUpperCase();
+    };
+    defaults.forEach(function (entry) {
+      if (!Object.prototype.hasOwnProperty.call(changes, entry[0])) return;
+      var shortcut = changes[entry[0]];
+      if (shortcut !== null && !key(shortcut)) return;   // not a shortcut Figma can read: its own stays
+      entry[1].forEach(function (text, at) { reading[text] = at ? null : shortcut; });
+      if (shortcut !== null) taken[key(shortcut)] = true;
+    });
+    defaults.forEach(function (entry) {
+      entry[1].forEach(function (text) {
+        if (!Object.prototype.hasOwnProperty.call(reading, text) && taken[key(text)]) reading[text] = null;
+      });
+    });
+    if (Object.keys(reading).length) loadShortcuts(reading);
+    keysWanted = wanted;
+    keysTable = JSON.stringify(written(figmaShortcuts()));
+    if (!toolSync) toolSync = requestAnimationFrame(syncTools);
+  }
+
+  // The keyboard layout the settings name is given to Figma by Figma's own action for it,
+  // which keeps the choice with the user's account as its own menu does. Once for a layout: a
+  // choice Figma does not take is not pressed on it every second.
+  function syncLayout() {
+    var layout = settings.keyboardLayout, current = null;
+    if (!layout || layout === layoutAsked || !toolRows().length) return;
+    try { current = localStorage.getItem('keyboardLayoutPreference'); } catch (e) {}
+    layoutAsked = layout;
+    var actions = current !== layout && figmaActions();
+    if (actions) actions.run('keyboard-layout-' + layout.toLowerCase().replace(/_/g, '-'), { source: 'toolbar' });
   }
 
   // ---- settings ----------------------------------------------------------------------------
@@ -316,6 +469,9 @@
   apply(settings);
   syncTools();
   setInterval(function () {
+    // Each time, not only on a change: the editor may not have been up yet, and Figma may have
+    // reloaded its shortcuts since.
+    try { syncLayout(); syncShortcuts(); } catch (e) {}
     fetch(base + '/__figmod/settings').then(function (r) { return r.json(); }).then(function (s) {
       if (JSON.stringify(s) === JSON.stringify(settings)) return;
       settings = s;
@@ -352,6 +508,7 @@
     var h = document.documentElement;
     if (h.hasAttribute('data-figmod-off')) h.removeAttribute('data-figmod-off');
     else h.setAttribute('data-figmod-off', '');
+    syncTools();
     resync();
   }
 

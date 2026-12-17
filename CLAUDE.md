@@ -34,7 +34,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   the payload before `</head>`. The payload files and the settings file are read fresh on every
   use, so editing them needs a page reload at most, never a proxy restart.
 - **Settings.** One JSON file,
-  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"showToolbarMessage":bool,"toolbarMessage":string}`,
+  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null}`,
   named by `FIGMOD_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
   it into the page as `window.__FIGMOD__.settings` and serves it at `/__figmod/settings`.
   The Mac app writes `~/Library/Application Support/Figmod/settings.json`.
@@ -67,6 +67,11 @@ There is no build step and no test suite for the proxy and payload. Check change
   `display: none` and ordered with `order`. Figma measures the row and resizes the toolbar’s
   surface itself. Move and the mode switcher sit in containers of their own, so they can be
   hidden but stay first and last.
+- **The mode switcher’s modes.** `toolbarWithoutModes` names the ones it does not show (`draw`,
+  `design`, `motion`, `dev`; Figma’s radio values are `illustration`, `design`, `metronome`
+  and `handoff`). Each is hidden with `display: none` and the toolbar resizes itself. The thumb
+  that marks the current mode does not follow: Figma places it by the mode’s index among all
+  four, so the stylesheet moves it back a place for every mode hidden before the current one.
 - **Tools with buttons of their own.** A tool from a group’s menu (`hand`, `ellipse`, …) can be
   listed in `toolbar`, and a group in `toolbarWithoutMenus` is shown as its first tool alone.
   Both get a button that `figmod.js` adds to each mode’s row: Figma’s own button for a group
@@ -90,9 +95,44 @@ There is no build step and no test suite for the proxy and payload. Check change
   the line under the toolbar, so the toolbar sits higher than Figma thinks. What Figma stands
   over the toolbar by the toolbar’s height (a number in its code, not a measurement) would
   land on the card: the bar of options for a tool or a selection, and its short messages. The
-  stylesheet moves those up by what the card adds. The Actions panel and the assistant’s bubble
-  measure the wrapper and need nothing. The message is the user’s text and goes into the page
-  twice, escaped each time: as JSON in a script (`<` as `\u003c`) and as a CSS string.
+  stylesheet moves those up by what the card adds. The Actions panel measures the wrapper and
+  needs nothing. The line is on the side of the toolbar that faces the edge it is at: over a
+  toolbar at the top, and down the outside of one that stands, read from the foot on the left
+  and from the top on the right. The message is the user’s text and goes into the page twice,
+  escaped each time: as JSON in a script (`<` as `\u003c`) and as a CSS string.
+- **Toolbar position.** Figma holds the toolbar in a strip fixed across the foot of the window
+  (`positioned-design-toolbelt`), 12px clear, which centres it. The stylesheet has that strip at
+  the top, or down a side of the canvas, where every row in the toolbar becomes a column and
+  Figma’s own surface (two halves it slides to the row’s width) gives way to a fill on the
+  toolbar. The canvas’s sides are taken with CSS anchors, from the box Figma lays over the
+  canvas and from the right panel: Figma’s `--left-panel-width` and its like stay as they were
+  when the panels are folded away. Docked, the 12px and the corners go. What Figma stands on
+  the toolbar it places by numbers for a 48px toolbar at the foot, so each is put right in the
+  stylesheet: the bar of options, the short messages (which need a toolbar that shows), the
+  Actions panel (anchored to the wrapper) and, beside a toolbar that stands, a tool’s menu. A
+  tooltip’s side Figma reads from attributes on its target (`data-tooltip-show-above`, which
+  everything in the toolbar has, and `-left`, `-right`), and holds it inside the window without
+  turning it; `figmod.js` changes those on Figma’s own elements too, marks what it changed, and
+  puts them back. Not looked at: Draw and Motion mode’s own rows down a side, and the banners
+  Figma can stand on the toolbar (a view-only file, the Dev Mode offer).
+- **Keyboard shortcuts.** Figma’s engine (the WASM) matches keys by a table of its own, and
+  loading it has the page read every default shortcut (“Shift+R”) into a key and modifiers,
+  through `getKeyboardShortcutFromText` on an object the page gives it. That is the one place
+  a shortcut can be changed: `figmod.js` wraps the function and has the engine reload
+  (`Fullscreen.reloadKeyboardShortcuts()`), reading a default the user changed as the user’s
+  shortcut, or as null for none. From then on the shortcut is Figma’s own: it matches the key,
+  knows when text is being typed, and shows it in menus and tooltips. The object is found
+  through the module loader, in the module holding Figma’s unused custom-shortcut hooks
+  (`getCustomKeyboardShortcuts`, which the engine never calls). The defaults come from
+  `AppStateTsApi.editorState().keyboardShortcuts`, read with nothing changed. The reading is
+  told the shortcut and not whose it is, so the five pairs of actions that share a default
+  change together. Figma reloads the table itself on a layout change, so once a second the
+  table is compared with how it was left and the changes made again if it differs. Not
+  possible this way: a shortcut for an action that has none, and what is not an action (keys
+  held while dragging, Space to pan, Copy and Paste).
+- **Keyboard layout.** Each of Figma’s 17 layouts is one of its actions
+  (`keyboard-layout-danish`), which sets it as Figma’s own menu does and saves it to the
+  user’s account. The stored choice is `localStorage.keyboardLayoutPreference`.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a
@@ -126,6 +166,13 @@ There is no build step and no test suite for the proxy and payload. Check change
 `cd app && xcodegen generate && xcodebuild -project Figmod.xcodeproj -scheme Figmod -derivedDataPath build build`.
 It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing either.
 
+- **Figma is started through `figmod-launch`** (`app/Launcher`, a tool beside the app’s
+  executable, which the proxy is given as `FIGMOD_LAUNCHER`). macOS holds one process
+  responsible for all it starts, and names it in privacy prompts and blocks: without the
+  launcher that is Figmod for everything Figma does, and when Figma changes its own bundle
+  after an update the user is told “Figmod.app was prevented from modifying apps”. The launcher
+  disclaims that and becomes Figma (`POSIX_SPAWN_SETEXEC`): the same process, still the proxy’s
+  child, with the pipe.
 - **Node.js ships inside the app**, so users need none installed and no network.
   `app/scripts/fetch-node.sh` downloads the pinned official builds for Apple silicon and Intel,
   checks their checksums and joins them into `app/Vendor/node`; run it once before building.
@@ -156,9 +203,19 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - A click anywhere outside the text field being edited ends the editing (`MainWindow`, in
   `MainWindowController.swift`). AppKit by itself leaves the field focused, which also keeps
   Figma from being brought up for the changes that follow.
+- The Shortcuts page lists Figma’s own shortcuts from `Resources/FigmaShortcuts.json`: the rows
+  of Figma’s shortcut panel that are single actions, the defaults of every action under each
+  layout, and Figma’s table of Mac input sources. It was written from three things read in
+  Figma’s page (the panel’s rows by their React props, the shortcut table after
+  `Fullscreen.reloadShortcuts(layout)` for each layout, and the input-source table in its
+  bundle), and wants writing again when Figma changes its shortcuts. A shortcut another listed
+  action has is offered to be taken; one a Figma action outside the list has is refused.
+  `ShortcutRecorder` reads the key press from the app’s own events ahead of the menus.
 - A tooltip is shown in a window of its own over the app’s (`FloatingTooltip`), never drawn in
   the page: in the page it is cut off under the sidebar, under the title bar and at the
   window’s edge. It keeps to the screen, and its point stays over what it is for.
+- A choice among a few pictures is a `ThumbnailPicker`: the theme and the toolbar’s position.
+  It is the system’s Appearance picker, measured, and a radio group to VoiceOver.
 - The Toolbar page’s editor (`ToolbarEditor`) drags with one gesture on the whole editor, not
   one per item: an item changes parents as it crosses between the toolbar and the hidden
   tools, and a gesture of its own would end there. The arrangement is written once, on release.

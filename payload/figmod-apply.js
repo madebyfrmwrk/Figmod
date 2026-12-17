@@ -323,6 +323,12 @@ window.__figmodApply = (function () {
     set('data-figmod-toolbar', settings.toolbar ? '' : null);
     set('data-figmod-toolbar-hidden', toolbar && toolbar.hidden ? toolbar.hidden : null);
     set('data-figmod-toolbar-message', settings.toolbarMessage ? '' : null);
+    var modes = settings.toolbarWithoutModes || [];
+    set('data-figmod-modes-hidden', modes.length ? modes.join(' ') : null);
+    // Where the toolbar is, while it has an item to be anywhere with. No attribute is the foot.
+    var placed = !settings.toolbar || settings.toolbar.length > 0, position = settings.toolbarPosition;
+    set('data-figmod-toolbar-position', placed && position && position !== 'bottom' ? position : null);
+    set('data-figmod-toolbar-docked', placed && settings.toolbarDocked ? '' : null);
   }
 
   // The Mac app draws the toolbar in the colours Figma will show it in, with these.
