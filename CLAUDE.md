@@ -447,6 +447,12 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - `FigmodController` holds the status the UI shows; `ProxyEngine` does the blocking work on
   its own queue. The status follows the real processes: “Running with Figmod” only once Figma
   is the proxy’s child, “Waiting for Figma” while enabled with Figma closed.
+- While the status is “Running with Figmod” a ring pulses out of its green dot
+  (`StatusPulse`, in `StatusBadge.swift`), as AnyPip’s does: a layer animated by Core
+  Animation, which animates outside the app, so the app does nothing a frame (0% CPU,
+  measured with the window showing). A repeating SwiftUI animation has its view drawn again
+  on every frame of the display. The ring is behind the dot and larger than it, so the
+  status takes the room it did, and ends just short of the text. Not under Reduce Motion.
 - The UI keeps to the system’s look: `NavigationSplitView`, system controls, fills and colours,
   Liquid Glass from the system on macOS 26+ (`glassButtonStyle` falls back to bordered buttons
   before that). No custom palettes or control styles; the owner rejected a lookalike theme.
