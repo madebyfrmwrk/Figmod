@@ -441,7 +441,8 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
   under the colour’s section, a flat amber plate with the warning sign in white on an orange rounded square and the system’s button, which the owner chose from several; a glass edge, an inner glow and a button in amber were turned down). The colour is in Figma already, and it is there for as long
   as it is true: put the colour back and it goes. Not a row of that section either, which did not read as an alert. “Reload” adds one to `reloads`. Not a
   sheet: the owner was shown one after every change of colour and did not want it.
-- The Rulers page is the guides’ colour, set as a selection’s is: a switch, and under it the
+- The Guides page (named for what it changes; the rulers themselves it leaves) is the
+  guides’ colour, set as a selection’s is: a switch, and under it the
   swatches (`SwatchPickerRow`), the colour kept while the switch is off.
 - The AI Features page has a switch that hides all of them and, under it, one a feature
   (`FigmaAIFeature`), on for shown. While all are hidden those show off and cannot be
