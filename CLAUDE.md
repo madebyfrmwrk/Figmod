@@ -444,8 +444,8 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - The Guides page (named for what it changes; the rulers themselves it leaves) is the
   guides’ colour, set as a selection’s is: a switch, and under it the
   swatches (`SwatchPickerRow`), the colour kept while the switch is off.
-- The Getting Started page, under the home page and over the sidebar’s groups, is a card for
-  each feature (`Tutorial.all` in `GettingStartedView.swift`): a video, a title, a few words
+- The Walkthroughs page, in the sidebar’s Help group with Help & Feedback, is a card for
+  each feature (`Tutorial.all` in `WalkthroughsView.swift`): a video, a title, a few words
   and a button to the feature’s page. The videos are on YouTube, named by id, and nil until
   they are made, when the card says so. A video is YouTube’s picture of it with a play button
   until it is asked for, and only then a web view (`YouTubePlayer`). One plays at a time, and
@@ -460,8 +460,9 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
   were. Read at most once in ten minutes, however often the page is shown. A long list shows
   its first 54 and a button for the rest.
 - Help & Feedback is troubleshooting, the known limits and the version, written out in
-  `HelpView.swift`. It and Supporters are the sidebar’s last group, for what is about the
-  project and is not a setting.
+  `HelpView.swift`. The sidebar is Home, then the groups Interface, Canvas, Input and Help.
+  Supporters has no row: the card at the sidebar’s foot opens it, and is lit while it is the
+  page shown.
 - The AI Features page has a switch that hides all of them and, under it, one a feature
   (`FigmaAIFeature`), on for shown. While all are hidden those show off and cannot be
   changed (the switches alone are disabled, so a long subtitle still opens); the features
