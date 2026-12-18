@@ -115,10 +115,40 @@
     return null;
   }
 
-  function toolItem(tool) {
+  // Figma's own buttons for single tools, where it has its tools without their menus: in a
+  // view where nothing can be edited, version history for one, its toolbar is Move and the
+  // Hand tool side by side and nothing else. Each is given with React's record of it, which
+  // holds what a group holds for a tool: its id, its name and the function that activates it.
+  function plainTools() {
+    var plain = [], all = document.querySelectorAll('[data-testid="toolbelt-pinned-selection-tools"] button[data-testid$="-tool"]');
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].closest('[role="group"]')) continue;
+      var key = Object.keys(all[i]).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
+      for (var fiber = key && all[i][key], up = 0; fiber && up < 12; fiber = fiber.return, up++) {
+        var props = fiber.memoizedProps;
+        if (props && typeof props.recordingKey === 'string' && typeof props.onActivateTool === 'function' && 'toolId' in props) {
+          plain.push({ el: all[i], props: props });
+          break;
+        }
+      }
+    }
+    return plain;
+  }
+
+  // A tool as its group offers it, or as Figma's own button for it does where there is no
+  // group: then `own` is that button. Figma names a tool there by its view and its key.
+  function toolItem(tool, plain) {
     var group = toolGroup(tool.group);
     for (var i = 0; group && i < group.items.length; i++) {
       if (group.items[i] && group.items[i].recordingKey === tool.key) return { group: group, item: group.items[i] };
+    }
+    if (group || !tool.key) return null;
+    plain = plain || plainTools();
+    for (i = 0; i < plain.length; i++) {
+      var props = plain[i].props;
+      if (props.recordingKey.split('.').pop() === tool.key) {
+        return { group: props, item: { toolId: props.toolId, text: props.tooltipText, shortcutText: props.tooltipShortcut }, own: plain[i].el };
+      }
     }
     return null;
   }
@@ -155,11 +185,13 @@
     return figma;
   }
 
-  // What an action's button shows as on: the value Figma keeps for it, or its opposite.
+  // What an action's button shows as on: the value Figma keeps for it, or its opposite, or
+  // that a mode is the action's.
   function actionState(action) {
     try {
-      var path = action.state.split('.');
-      return bindings[path[0]][path[1]]()[path[2]].getCopy() !== !!action.inverse;
+      var path = action.state.split('.'), state = bindings[path[0]][path[1]]();
+      if ('is' in action) return state === action.is;
+      return state[path[2]].getCopy() !== !!action.inverse;
     } catch (e) { return false; }
   }
 
@@ -229,10 +261,17 @@
   // button is not displayed and a button for its first tool stands in for it, beside the
   // chevron. Figma names its button after the tool it shows (the test id), which is how the
   // tool is told.
+  //
+  // In a view where nothing can be edited Figma leaves out all of its toolbar but Move and the
+  // Hand tool, as buttons of their own. What the settings show keeps its place there. A tool
+  // Figma still offers has its button, which does what Figma's does, and Figma's own is not
+  // shown beside it. Anything else of Figma's that is gone, a tool, a group or Actions, is
+  // drawn where it was and cannot be used, a group with the mark of its menu.
   function syncTools() {
     toolSync = 0;
     var shown = settings.toolbar || [], menuless = settings.toolbarWithoutMenus || [];
     var rows = toolRows(), kept = [], plain = [], separate = {}, current = null, watch = false, poll = false;
+    var own = plainTools(), viewing = own.length > 0, twins = [];
     try { current = bindings && bindings.InteractionCpp.getCurrentTool(); } catch (e) {}
     // An action's shortcut is the one Figma has for it now, which may be the user's or none.
     var keys = figmaShortcuts();
@@ -244,17 +283,35 @@
         kept.push(el);
       });
     }
+    function stand(id, at, tool, menu) {
+      place(id, at, function () { return toolButton(id, tool.icon, activate(tool)); }, function (button, order) {
+        describe(button, tool.name, null, order);
+        setAttr(button, 'aria-pressed', null);
+        setAttr(button, 'aria-disabled', 'true');
+        setAttr(button, 'data-figmod-menu', menu ? '' : null);
+      });
+    }
     shown.forEach(function (id, at) {
       var tool = TOOLS[id], action = ACTIONS[id];
-      if (tool && (!tool.first || menuless.indexOf(id) >= 0)) {
+      if (tool && tool.group && (!tool.first || menuless.indexOf(id) >= 0)) {
         watch = true;
-        var found = rows.length && toolItem(tool);
-        if (!found) return;
+        var found = rows.length && toolItem(tool, own);
+        if (!found) {
+          if (viewing) stand(id, at, tool, false);
+          return;
+        }
+        if (found.own) twins.push(found.own);
         place(id, at, function () { return toolButton(id, tool.icon, activate(tool)); }, function (button, order) {
           describe(button, found.item.text || tool.name, found.item.shortcutText, order);
           setAttr(button, 'aria-pressed', String(current === found.item.toolId));
+          setAttr(button, 'aria-disabled', null);
+          setAttr(button, 'data-figmod-menu', null);
         }, id === 'move');
         if (tool.first) plain.push(id); else (separate[tool.group] = separate[tool.group] || []).push(found.item.text + '-tool');
+      } else if (tool && viewing && id !== 'move' && !document.querySelector('[data-testid="' + (tool.group ? tool.group + '-chevron' : 'Actions-tool') + '"]')) {
+        // One of Figma's own, a group with its menu or Actions, that this view is without.
+        watch = true;
+        stand(id, at, tool, !!tool.group);
       } else if (action) {
         watch = poll = true;
         var actions = rows.length && figmaActions();
@@ -295,6 +352,7 @@
     });
     var ours = document.querySelectorAll('[data-figmod-tool]');
     for (var i = 0; i < ours.length; i++) if (kept.indexOf(ours[i]) < 0) ours[i].remove();
+    own.forEach(function (tool) { setAttr(tool.el, 'data-figmod-twin', twins.indexOf(tool.el) >= 0 ? '' : null); });
     setAttr(document.documentElement, 'data-figmod-toolbar-plain', plain.length ? plain.join(' ') : null);
     if (syncTooltips()) watch = true;
     watchTools(watch, poll);
@@ -350,6 +408,34 @@
     }
     if (poll && !toolPoll) toolPoll = setInterval(syncTools, 400);
     else if (!poll && toolPoll) { clearInterval(toolPoll); toolPoll = 0; }
+  }
+
+  // ---- a toolbar too long for its edge ------------------------------------------------------
+  // The stylesheet has the tools scroll where there is no room for them all. A trackpad scrolls
+  // them either way. A mouse's wheel turns up and down only, which along a toolbar that lies is
+  // across the way they scroll, so there its turn is taken for one along them.
+  document.addEventListener('wheel', function (e) {
+    if (e.deltaX || !e.deltaY || e.ctrlKey || e.metaKey || !(e.target instanceof Element)) return;
+    var tools = e.target.closest('[data-testid="toolbelt-pinned-selection-tools"] ~ [data-testid="toolbelt-left-side-carousel"]');
+    if (!tools || tools.scrollWidth <= tools.clientWidth || getComputedStyle(tools).overflowX !== 'auto') return;
+    tools.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }, { passive: false });
+
+  // ---- a toolbar the canvas ends at --------------------------------------------------------
+  // The stylesheet ends the outermost of the engine's views short of a toolbar that spans the
+  // foot of the canvas or its right, so that the canvas ends there, and its scroll bars with
+  // it. The engine measures that view when the window is resized and at no other time, so when
+  // the view's size changes it is told that the window's has. The view comes with the editor,
+  // and is looked for with the settings.
+  var canvasView = null, canvasWatch = new ResizeObserver(function () { window.dispatchEvent(new Event('resize')); });
+
+  function watchCanvas() {
+    var view = document.querySelector('#fullscreen-root > .view');
+    if (view === canvasView) return;
+    canvasWatch.disconnect();
+    canvasView = view;
+    if (view) canvasWatch.observe(view);
   }
 
   // ---- keyboard shortcuts ------------------------------------------------------------------
@@ -471,7 +557,7 @@
   setInterval(function () {
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
-    try { syncLayout(); syncShortcuts(); } catch (e) {}
+    try { watchCanvas(); syncLayout(); syncShortcuts(); } catch (e) {}
     fetch(base + '/__figmod/settings').then(function (r) { return r.json(); }).then(function (s) {
       if (JSON.stringify(s) === JSON.stringify(settings)) return;
       settings = s;

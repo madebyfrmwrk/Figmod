@@ -290,20 +290,31 @@ window.__figmodApply = (function () {
     return { vars: vars, hidden: hidden.join(' ') };
   }
 
+  // ---- text size ---------------------------------------------------------------------------
+  // The size of Figma's body text, in px. The settings name the size it is to have, and the
+  // stylesheet grows every size of text there is by the same amount.
+  var TEXT_SIZE = 11;
+
+  function figmodText(size) {
+    return { vars: { '--figmod-text-scale': size / TEXT_SIZE } };
+  }
+
   // ---- settings ----------------------------------------------------------------------------
   // The stylesheet does the work; this sets what it is gated on: attributes on <html>, and the
-  // theme's, the accent's and the toolbar's variables in a <style> element of our own.
+  // theme's, the accent's, the toolbar's and the text's variables in a <style> element of our
+  // own.
   function apply(settings) {
     var html = document.documentElement;
     var theme = settings.theme === 'custom' ? figmodTheme(settings.themeColor) : null;
     var accent = settings.accent ? figmodAccent(settings.accent) : null;
     var toolbar = settings.toolbar || settings.toolbarMessage
       ? figmodToolbar(settings.toolbar, settings.toolbarMessage) : null;
+    var text = settings.textSize ? figmodText(settings.textSize) : null;
 
     // The variables first: an attribute whose variables are not there yet shows Figma's own.
-    if (theme || accent || toolbar) {
+    if (theme || accent || toolbar || text) {
       var rules = [];
-      [theme, accent, toolbar].forEach(function (part) {
+      [theme, accent, toolbar, text].forEach(function (part) {
         if (part) Object.keys(part.vars).forEach(function (k) { rules.push(k + ':' + part.vars[k]); });
       });
       var vars = document.getElementById('figmod-vars');
@@ -322,13 +333,23 @@ window.__figmodApply = (function () {
     set('data-figmod-accent', accent ? '' : null);
     set('data-figmod-toolbar', settings.toolbar ? '' : null);
     set('data-figmod-toolbar-hidden', toolbar && toolbar.hidden ? toolbar.hidden : null);
-    set('data-figmod-toolbar-message', settings.toolbarMessage ? '' : null);
     var modes = settings.toolbarWithoutModes || [];
     set('data-figmod-modes-hidden', modes.length ? modes.join(' ') : null);
     // Where the toolbar is, while it has an item to be anywhere with. No attribute is the foot.
-    var placed = !settings.toolbar || settings.toolbar.length > 0, position = settings.toolbarPosition;
-    set('data-figmod-toolbar-position', placed && position && position !== 'bottom' ? position : null);
-    set('data-figmod-toolbar-docked', placed && settings.toolbarDocked ? '' : null);
+    var placed = !settings.toolbar || settings.toolbar.length > 0, position = settings.toolbarPosition || 'bottom';
+    var docked = placed && settings.toolbarDocked;
+    set('data-figmod-toolbar-position', placed && position !== 'bottom' ? position : null);
+    set('data-figmod-toolbar-docked', docked ? '' : null);
+    set('data-figmod-toolbar-spans', docked && settings.toolbarSpansEdge ? '' : null);
+    set('data-figmod-toolbar-rulers', placed && settings.toolbarRespectsRulers ? '' : null);
+    // The message's side of the toolbar: the one asked for where the toolbar has it (over or
+    // under one that lies, left or right of one that stands), and otherwise the side that
+    // faces the edge the toolbar is at.
+    var stands = position === 'left' || position === 'right', side = settings.toolbarMessagePosition;
+    if (!side || (side === 'left' || side === 'right') !== stands) side = position;
+    set('data-figmod-toolbar-message', settings.toolbarMessage ? side : null);
+    set('data-figmod-text-size', text ? '' : null);
+    set('data-figmod-bold-text', settings.boldText ? '' : null);
   }
 
   // The Mac app draws the toolbar in the colours Figma will show it in, with these.

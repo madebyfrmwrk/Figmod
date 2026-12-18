@@ -34,7 +34,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   the payload before `</head>`. The payload files and the settings file are read fresh on every
   use, so editing them needs a page reload at most, never a proxy restart.
 - **Settings.** One JSON file,
-  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null}`,
+  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"toolbarSpansEdge":bool,"toolbarRespectsRulers":bool,"toolbarMessagePosition":side|null,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null,"textSize":12…16|null,"boldText":bool}`,
   named by `FIGMOD_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
   it into the page as `window.__FIGMOD__.settings` and serves it at `/__figmod/settings`.
   The Mac app writes `~/Library/Application Support/Figmod/settings.json`.
@@ -82,13 +82,25 @@ There is no build step and no test suite for the proxy and payload. Check change
   some of those actions in JavaScript. A tool the group does not offer gets no button, and
   Figma’s own button is hidden only for a group whose button was made. The current tool, for
   the pressed state, is `InteractionCpp.getCurrentTool()`.
+- **A view where nothing can be edited.** In version history Figma’s toolbar is Move and the
+  Hand tool, as buttons of their own in the row it keeps Move in, and nothing else: no groups,
+  no Actions. The toolbar the settings show keeps its place there, item for item. A tool Figma
+  still offers is found by React’s record on its own button (the same id and `onActivateTool`
+  a group has, under `recordingKey` `toolbarView.<key>`), has its button and works, and
+  Figma’s own is not shown beside it (`data-figmod-twin`). Whatever else Figma left out, a
+  tool, a group or Actions, is drawn where it was and cannot be used, a group with its menu’s
+  mark (`data-figmod-menu`). Before this they went missing and Figma’s Hand turned up
+  unasked. Move kept with its menu is Figma’s own there: Move and Hand side by side. A file
+  the user may only view has not been looked at.
 - **Actions with buttons.** What Figma’s menus and shortcuts do (959 named actions; the table
   is in its bundle) goes through one dispatcher. `Fullscreen.triggerAction` reaches only the
   actions the C++ side handles, so `figmod.js` takes Figma’s module loader (an empty chunk
   pushed on `rspackChunk_figma_web_bundler` is handed it) and finds the dispatcher and the
   “can this be done now” test in the modules that mention `reportUnregisteredTrigger`, by the
   shape of their bodies. Not found, actions get no buttons. A switch’s state is read from the
-  bindings (`AppStateTsApi.editorPreferences().renderRulers` and the like); neither it nor
+  bindings (`AppStateTsApi.editorPreferences().renderRulers` and the like), and so is a mode’s:
+  Version history is on while `AppStateTsApi.topLevelMode()` is 1 (a getter that returns the
+  number; the names are the `lyf` export of the bindings module); neither it nor
   what can be done shows in the page, so both are polled while an action has a button.
   Shortcut text came from Figma’s own map (a jotai atom), and is static in the tools file.
 - **Toolbar message.** It makes the toolbar’s wrapper (`design-toolbelt-wrapper`) a card, with
@@ -96,9 +108,11 @@ There is no build step and no test suite for the proxy and payload. Check change
   over the toolbar by the toolbar’s height (a number in its code, not a measurement) would
   land on the card: the bar of options for a tool or a selection, and its short messages. The
   stylesheet moves those up by what the card adds. The Actions panel measures the wrapper and
-  needs nothing. The line is on the side of the toolbar that faces the edge it is at: over a
-  toolbar at the top, and down the outside of one that stands, read from the foot on the left
-  and from the top on the right. The message is the user’s text and goes into the page twice,
+  needs nothing. The line is on the side of the toolbar the settings name
+  (`toolbarMessagePosition`), or the one that faces the edge the toolbar is at: over or under
+  a toolbar that lies, down the left or the right of one that stands, read from the foot on
+  the left and from the top on the right. Docked, the card has no edge: the line is against the
+  toolbar and nothing is round it. The message is the user’s text and goes into the page twice,
   escaped each time: as JSON in a script (`<` as `\u003c`) and as a CSS string.
 - **Toolbar position.** Figma holds the toolbar in a strip fixed across the foot of the window
   (`positioned-design-toolbelt`), 12px clear, which centres it. The stylesheet has that strip at
@@ -106,15 +120,54 @@ There is no build step and no test suite for the proxy and payload. Check change
   Figma’s own surface (two halves it slides to the row’s width) gives way to a fill on the
   toolbar. The canvas’s sides are taken with CSS anchors, from the box Figma lays over the
   canvas and from the right panel: Figma’s `--left-panel-width` and its like stay as they were
-  when the panels are folded away. Docked, the 12px and the corners go. What Figma stands on
+  when the panels are folded away. Docked, the 12px and the corners go, and so does the shadow
+  on that side, cut off with `clip-path` on the block round the toolbar: over a panel’s edge it
+  hid the panel’s border. Figma’s shadow token (`--elevation-200-canvas`) also has a rim in it,
+  two inset shadows that draw a lighter line just inside the edge; against a ruler’s line or a
+  panel’s border it reads as that line being half as thick again along the toolbar. On the
+  docked sides it is painted over with the fill by inset shadows ahead of the token in the same
+  list (`--figmod-toolbar-rim`), on whatever draws the shadow: the block, or the two halves of
+  Figma’s surface. The toolbar spans its edge of the canvas unless told not to: the
+  strip and the wrapper are the edge’s length and the block has the fill, so the toolbar is
+  still the tools. To be clear of Figma’s rulers and not over them, docked or not, the anchor is not the box
+  over the canvas but one of those Figma lays there for comments (`data-comment-interaction`),
+  which begin where the rulers end and where the canvas does when they are hidden. Across the
+  foot or down the right, a toolbar that spans would be over the canvas’s scroll bars, which
+  the engine draws: so the outermost of the engine’s views (`#fullscreen-root > .view`) is
+  ended short by the toolbar’s breadth, and `figmod.js` sends the window’s `resize` when that
+  view’s size changes, the one time the engine measures it. The rulers end there too. A
+  toolbar that keeps clear of them stays where it was, past the ruler along its end, and that
+  ruler’s lane is drawn on beside it (the strip’s `::before`: `--color-bg` and a line of
+  `--color-border`, which is what the engine draws a ruler with, measured under two themes).
+  Letting the toolbar have that corner reads as going over the ruler; the owner said so. Down the right, only while the panels are part of the
+  window (`--left-rail-width` is on `<html>` then). Not at the top or the left, and not to be
+  tried again that way: the view would have to begin later, and Figma places what it stands
+  over the canvas (comment pins, a selection’s menu) from the view’s corner as if it were the
+  window’s, so all of it is out by the toolbar’s breadth (measured: the canvas moved 48px, the
+  boxes over it did not). Pointer positions are safe either way, taken from the view’s own
+  offset. What Figma stands on
   the toolbar it places by numbers for a 48px toolbar at the foot, so each is put right in the
   stylesheet: the bar of options, the short messages (which need a toolbar that shows), the
-  Actions panel (anchored to the wrapper) and, beside a toolbar that stands, a tool’s menu. A
+  Actions panel (anchored to the wrapper, and never wider than 600px, the width Figma’s own wide
+  view has: Figma makes it as wide as the toolbar, which here can be the whole edge) and, beside
+  a toolbar that stands, a tool’s menu. Down a side a group has no chevron: Figma’s is not
+  displayed, and its button is the corner of the tool that faces the canvas, drawing a small
+  filled triangle there as a tool palette does (the owner’s choice, after a chevron beside the
+  tool and one under it both read as odd). It does not turn while the menu is open. A
   tooltip’s side Figma reads from attributes on its target (`data-tooltip-show-above`, which
   everything in the toolbar has, and `-left`, `-right`), and holds it inside the window without
   turning it; `figmod.js` changes those on Figma’s own elements too, marks what it changed, and
   puts them back. Not looked at: Draw and Motion mode’s own rows down a side, and the banners
   Figma can stand on the toolbar (a view-only file, the Dev Mode offer).
+- **A toolbar too long for its edge.** Figma lets it run over the panels and out of the
+  window. One Figmod arranges or places is kept to the canvas, and the tools that do not fit
+  scroll: the box Figma holds a mode’s tools in (`toolbelt-left-side-carousel`, the one after
+  the pinned tools) is the scroller, so Move and the mode switcher stay at the ends. A toolbar
+  that lies stays in the middle of the window, as Figma has it, by a spacer in the strip that
+  gives way first: too long for that, it grows into the canvas evenly. The ends
+  fade by a CSS scroll timeline on two registered lengths, with no script. Figma leaves wheel
+  events over the toolbar alone (`data-fullscreen-prevent-event-capture`), so it scrolls
+  natively; `figmod.js` only turns a mouse wheel’s up-and-down into along a toolbar that lies.
 - **Keyboard shortcuts.** Figma’s engine (the WASM) matches keys by a table of its own, and
   loading it has the page read every default shortcut (“Shift+R”) into a key and modifiers,
   through `getKeyboardShortcutFromText` on an object the page gives it. That is the one place
@@ -133,6 +186,31 @@ There is no build step and no test suite for the proxy and payload. Check change
 - **Keyboard layout.** Each of Figma’s 17 layouts is one of its actions
   (`keyboard-layout-danish`), which sets it as Figma’s own menu does and saves it to the
   user’s account. The stored choice is `localStorage.keyboardLayoutPreference`.
+- **Text size.** Section 5 of the stylesheet. Figma sets its interface in 13 type styles, a
+  size, a line height and a letter spacing each, declared in rem on `:root`
+  (`--text-body-medium-font-size` and the like), and every piece of text in the editor’s panels
+  reads them (measured). `textSize` is the size the body text is to have, in px, where Figma’s
+  is 11: `figmod-apply.js` writes the two as `--figmod-text-scale`, and the stylesheet declares
+  all 39 again, Figma’s values times that. Text alone grows; rows, fields and icons keep
+  Figma’s sizes, so the layout holds, and that sets the most it can be: 16px (at 18px a number
+  field shows “1…” for 100). Not the root’s font size, which is one declaration and was tried:
+  Figma also writes about 400 lengths of its controls in rem (icon buttons, sliders, the Share
+  button), and those grow with it out of rows that are in px. Three things are sized apart
+  from the styles. The left rail’s labels are in a 40px box that “Variables” fills at 9px, so
+  they are given the rail’s 56px and stop at 12px. The desktop shell’s tab titles are in px,
+  and have a rule of their own. The rulers’ numbers are the engine’s and do not follow. Not
+  looked at: the file browser, FigJam and Slides, and the properties of a selection (nothing
+  was selected, and selecting is input into Figma).
+- **Bold text.** Section 6. The type styles take their weight from two tokens on `:root`,
+  `--font-weight-default` (450) and `--font-weight-strong` (550), and Inter is loaded as a
+  variable font, so any weight is drawn. `boldText` has both 150 heavier, 600 and 700; 100
+  heavier was tried and was hard to tell from Figma’s own. 254 of the 255 pieces of text in
+  the editor’s panels followed. The one that did not has 500 written into its own rule, and
+  such text keeps its weight: Figma’s class names for those are hashes, and are not chased.
+  Nor are the few older rows (annotations, a component property’s pill) that read tokens of
+  an older naming with the weight as a fallback. The shell’s tabs have 500 in their rule, and
+  a rule of their own here. The left rail’s label box is too narrow for “Variables” in bold,
+  so the rule that gives the labels the rail’s width is for either setting.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a
@@ -154,6 +232,11 @@ There is no build step and no test suite for the proxy and payload. Check change
 
 - The open document is the owner’s real work. Never mutate it: no `figma.*` writes, no
   synthetic input into Figma, no WASM memory writes. Reloading a tab is fine.
+- Never call a function of Figma’s bindings to see what it gives back. Read their names and
+  their source, and call only one known to be a reader. `AppStateTsApi` has `deletePages`,
+  `flattenNodes` and `setCurrentTool` beside `uiState` and `editorState`, and every one of them
+  reports no arguments. A probe that called each of them brought up Figma’s error page on the
+  owner’s file (18 December 2026).
 - Figma allows one instance, whatever `--user-data-dir` says. Testing a launch change means
   quitting the running Figma, so say so before doing it.
 - Window captures are in the display’s colour space (Display P3 here). Convert to sRGB before
@@ -203,6 +286,15 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - A click anywhere outside the text field being edited ends the editing (`MainWindow`, in
   `MainWindowController.swift`). AppKit by itself leaves the field focused, which also keeps
   Figma from being brought up for the changes that follow.
+- A row’s subtitle is two lines at most (`RowSubtitle`, in `PageLayout.swift`). Where that
+  cuts it, the second line ends early in an ellipsis and “Learn more” in the primary colour,
+  plain text and not a button to look at (the owner’s choice), which opens all of it in a sheet. Whether it is cut is told by its height against the height it has with every
+  line, at the same width. The button is laid over the text and takes no room from it, so
+  showing it cannot change the answer: a measurement that fed back into the layout would spin.
+- The Accessibility page has the text size as the system’s own settings do: a row that names
+  the size and opens a sheet, with a slider over a line of text at that size
+  (`TextSizeSheet`, after the Text Size sheet of Accessibility ▸ Display). Bold text is a
+  switch under it.
 - The Shortcuts page lists Figma’s own shortcuts from `Resources/FigmaShortcuts.json`: the rows
   of Figma’s shortcut panel that are single actions, the defaults of every action under each
   layout, and Figma’s table of Mac input sources. It was written from three things read in
@@ -219,6 +311,12 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - The Toolbar page’s editor (`ToolbarEditor`) drags with one gesture on the whole editor, not
   one per item: an item changes parents as it crosses between the toolbar and the hidden
   tools, and a gesture of its own would end there. The arrangement is written once, on release.
+- The editor’s toolbar is drawn smaller to fit its canvas, down to three quarters, and past
+  that keeps its margins while its tools scroll inside it with their ends fading, as in Figma.
+  It is scaled with `scaleEffect`: the frames the editor measures for hit-testing include the
+  scale. Its full width is the sum of parts each measured by itself (Move, the row of tools,
+  the mode switcher). Worked out from the card as it was laid out, it fed back into that
+  layout and the app span at 100% CPU: after a change to this layout, look at the CPU.
 - The toolbar is drawn there as Figma draws it (`ToolbarIsland`): Figma’s sizes and shadows,
   measured, its own icons (the `FigmaIcons` assets, taken from its page) and the colours it
   will have under the user’s theme and accent (`FigmaLook`). Those come from running the

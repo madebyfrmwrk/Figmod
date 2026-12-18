@@ -16,8 +16,9 @@
 //   FIGMOD_CERT   TLS cert PEM for the MITM (default proxy/cert/figmod-cert.pem)
 //   FIGMOD_KEY    TLS key PEM                (default proxy/cert/figmod-key.pem)
 //   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent","toolbar",
-//                  "toolbarWithoutMenus","toolbarWithoutModes","toolbarPosition","toolbarDocked",
-//                  "showToolbarMessage","toolbarMessage","shortcuts","keyboardLayout"} (default: none)
+//                  "toolbarWithoutMenus","toolbarWithoutModes","toolbarPosition","toolbarDocked","toolbarSpansEdge",
+//                  "toolbarRespectsRulers","showToolbarMessage","toolbarMessage","toolbarMessagePosition",
+//                  "shortcuts","keyboardLayout","textSize","boldText"} (default: none)
 //   FIGMOD_FIGMA  Figma's executable: launched through the proxy once it listens, with this
 //                  script's arguments, and the proxy exits when it does (default: not launched)
 //   FIGMOD_LAUNCHER   a program to start Figma through, given Figma's executable and its
@@ -65,6 +66,8 @@ const SHORTCUTS_LENGTH = 256;
 // Figma's keyboard layouts, by its own names for them.
 const KEYBOARD_LAYOUTS = new Set(['US_QWERTY', 'DVORAK', 'GERMAN', 'FRENCH_AZERTY', 'HIRAGANA_KANA', 'UK_MAC', 'UK_PC', 'SWEDISH',
   'FINNISH', 'DANISH', 'NORWEGIAN', 'ITALIAN', 'SPANISH', 'SPANISH_LATAM', 'CHINESE', 'PORTUGUESE', 'KOREAN']);
+// The sizes Figma's text can be given, in px. Its own is 11, and past 16 its rows cut text short.
+const TEXT_SIZES = new Set([12, 13, 14, 15, 16]);
 
 // Which hosts to intercept. Everything else is tunnelled blind.
 const TARGETS = new Set(['www.figma.com', 'figma.com']);
@@ -81,7 +84,8 @@ process.on('uncaughtException', (e) => log('error:', e && e.message));
 // order, with the groups among them that are to do without their menus and the modes its
 // switcher is to do without, and its message is one line of text, there only while it is asked
 // for. The shortcuts are the changed ones alone, each an action of Figma's with the shortcut it is
-// to have or null for none, and the keyboard layout is Figma's own when it is not named.
+// to have or null for none, and the keyboard layout is Figma's own when it is not named. So is
+// the size of its text, and its weight unless it is asked to be bold.
 function readSettings() {
   let s = null;
   try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) {}
@@ -112,9 +116,16 @@ function readSettings() {
     toolbarWithoutModes: withoutModes,
     toolbarPosition: TOOLBAR_POSITIONS.has(s.toolbarPosition) ? s.toolbarPosition : 'bottom',
     toolbarDocked: s.toolbarDocked === true,
+    // Docked, the toolbar spans its edge, and anywhere it keeps clear of the rulers, unless
+    // told not to.
+    toolbarSpansEdge: s.toolbarSpansEdge !== false,
+    toolbarRespectsRulers: s.toolbarRespectsRulers !== false,
+    toolbarMessagePosition: TOOLBAR_POSITIONS.has(s.toolbarMessagePosition) ? s.toolbarMessagePosition : null,
     toolbarMessage: message || null,
     shortcuts,
     keyboardLayout: KEYBOARD_LAYOUTS.has(s.keyboardLayout) ? s.keyboardLayout : null,
+    textSize: TEXT_SIZES.has(s.textSize) ? s.textSize : null,
+    boldText: s.boldText === true,
   };
 }
 
@@ -295,7 +306,7 @@ function launchFigma() {
 function themeShell(css, settings) {
   window.__figmodApply(settings);
   var style = document.getElementById('figmod-style');
-  if (settings.theme === 'default' && !settings.accent) {
+  if (settings.theme === 'default' && !settings.accent && !settings.textSize && !settings.boldText) {
     var vars = document.getElementById('figmod-vars');
     if (style) style.remove();
     if (vars) vars.remove();
