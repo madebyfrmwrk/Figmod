@@ -35,7 +35,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   the payload before `</head>`. The payload files and the settings file are read fresh on every
   use, so editing them needs a page reload at most, never a proxy restart.
 - **Settings.** One JSON file,
-  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"toolbarSpansEdge":bool,"toolbarRespectsRulers":bool,"toolbarMessagePosition":side|null,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null,"textSize":12…16|null,"boldText":bool,"cursorSize":1.5…4|null,"cursorFill":"#rrggbb"|null,"cursorOutline":"#rrggbb"|null,"systemCursors":bool,"overrideSelectionColor":bool,"selectionColor":"#rrggbb","hideSelection":bool,"hideAI":bool,"withoutAI":[feature…],"reloads":count}`,
+  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"toolbarSpansEdge":bool,"toolbarRespectsRulers":bool,"toolbarMessagePosition":side|null,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null,"textSize":12…16|null,"boldText":bool,"cursorSize":1.5…4|null,"cursorFill":"#rrggbb"|null,"cursorOutline":"#rrggbb"|null,"systemCursors":bool,"overrideSelectionColor":bool,"selectionColor":"#rrggbb","hideSelection":bool,"overrideGuideColor":bool,"guideColor":"#rrggbb","hideAI":bool,"withoutAI":[feature…],"reloads":count}`,
   named by `FIGMOD_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
   it into the page as `window.__FIGMOD__.settings` and serves it at `/__figmod/settings`.
   The Mac app writes `~/Library/Application Support/Figmod/settings.json`.
@@ -299,6 +299,15 @@ There is no build step and no test suite for the proxy and payload. Check change
   and stays. The reload is asked each second until it happens. The engine keeps a few more tokens the same way:
   `fsBorderSelectedImmutableNode`, `bgFsAssistive`, `bgFsMeasure`. Not looked at, for want of input into Figma: the box dragged to select,
   text being edited and a shape being edited while the selection is hidden.
+- **Ruler guides.** A guide dragged out of a ruler is the engine’s, a line 1px wide in
+  `borderFsMeasureStrong` at half its strength; a selected one is in the selection’s colour
+  (`borderFsDesignStrong`). Found by giving the engine’s reds loud colours with guides on the
+  page: that token alone moved them, and the engine’s code reads it in two functions only,
+  the overlay pass among them, every frame and not once. `guideColor` is written over it in
+  the engine’s copy, as a hidden selection is (`resync`), so a change shows at once and needs
+  no reload. The width and the half strength are in the engine’s code and cannot be had from
+  outside: the forum’s “thicker” guides are not possible, and “higher contrast” is a
+  brighter colour and no more.
 - **AI features.** Section 7 of the stylesheet, on `data-figmod-ai-hidden`, which names the
   features hidden (`withoutAI`, or all of them under `hideAI`: the proxy hands the page one
   list). Each is hidden where Figma offers it, told by what is the same in every language.
@@ -432,6 +441,8 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
   under the colour’s section, a flat amber plate with the warning sign in white on an orange rounded square and the system’s button, which the owner chose from several; a glass edge, an inner glow and a button in amber were turned down). The colour is in Figma already, and it is there for as long
   as it is true: put the colour back and it goes. Not a row of that section either, which did not read as an alert. “Reload” adds one to `reloads`. Not a
   sheet: the owner was shown one after every change of colour and did not want it.
+- The Rulers page is the guides’ colour, set as a selection’s is: a switch, and under it the
+  swatches (`SwatchPickerRow`), the colour kept while the switch is off.
 - The AI Features page has a switch that hides all of them and, under it, one a feature
   (`FigmaAIFeature`), on for shown. While all are hidden those show off and cannot be
   changed (the switches alone are disabled, so a long subtitle still opens); the features

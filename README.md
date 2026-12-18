@@ -31,6 +31,7 @@ This repository holds the proxy and the payload it injects. The Mac app that run
 - **Bold text.** The same text can be heavier, on its own or with a larger size.
 - **Cursor.** The cursors Figma draws over its canvas can be up to four times their size, and take a fill and an outline colour of your own, as the Mac’s pointer does. The Mac’s own cursors can stand in for Figma’s, where it has them.
 - **Selection.** What is selected on the canvas can have a colour of its own, apart from the accent: its outline, its handles, the plate its size is on and what else the canvas draws in that colour. Or it can be not drawn at all, while it stays selected.
+- **Ruler guides.** The guides dragged out of the rulers can have a colour of your own in place of Figma’s red.
 - **AI features.** Figma’s AI features can be hidden, all of them or one by one: Agents and its mark beside a selection, the suggestions of AI tools, the image and text tools, Rename layers, Add interactions, visual search, Figma Make and the MCP section.
 - **Live changes.** A change to the settings file reaches an open Figma in about a second, without a reload.
 - **Off switch.** A button beside Figma’s help button turns the mod off and on in that page.
@@ -66,6 +67,8 @@ Four keys are for the cursors over the canvas, which Figma draws itself. `cursor
 Three keys are for a selection on the canvas. `overrideSelectionColor` set to `true` gives it `selectionColor`, a `#rrggbb`, in place of the accent; the colour is kept in the file while it is not asked for. `hideSelection` set to `true` draws no outline, handles or size for what is selected.
 
 `reloads` is a count: a Figma page that sees it go up loads itself again. It is there because Figma’s engine takes a few of its colours once, so a new accent or selection colour is in all of the canvas only after a reload.
+
+`overrideGuideColor` set to `true` gives the rulers’ guides `guideColor`, a `#rrggbb`, in place of Figma’s red.
 
 Two keys hide Figma’s AI features. `hideAI` set to `true` hides all of them. `withoutAI` lists the ones to hide while it is not: `agents`, `canvas-agents`, `suggestions`, `image-tools`, `text-tools`, `rename-layers`, `add-interactions`, `visual-search`, `make` and `mcp`. Two of those are preferences of Figma’s own, its mark for Agents beside a selection and its suggestions of AI tools: Figmod turns the preference off through Figma’s own action, and turns back on what it turned off.
 
@@ -107,6 +110,7 @@ Figma.app ──CONNECT──▶ figmod-proxy ──TLS──▶ figma.com
 - Bold text reaches the text that takes its weight from Figma’s type styles, which is nearly all of it. Text Figma gives a weight of its own, such as a subheading in a panel, keeps that weight.
 - A cursor over 32px is not shown where it would reach past the edge of Figma’s page, and the system’s arrow is there in its place. That is Chromium’s rule. At the larger sizes it is met near the top and the foot of the window.
 - A selection that is not drawn is hidden by the colour the canvas draws it in, and whatever else the canvas draws in that colour goes with it. The round handles on a shape, such as the rings that round a layer’s corners, are the exception: Figma’s engine takes their colour once, when it first draws them, and keeps them opaque. So a selection colour or an accent changed after that reaches them when the tab is reloaded, and a selection that is not drawn still has them.
+- A guide is 1px wide and drawn at half the strength of its colour, both by Figma’s engine: a guide cannot be made thicker, and it stands out more only by a brighter colour.
 - An AI feature that is hidden is not shown; it is not turned off for the account. What is hidden is what Figma tells apart in its page: the Agents button of the left rail, the rows of the Actions panel, a layer’s menu, the MCP section. The image tools Figma stands over the toolbar for a selected image, the buttons of the Prototype tab and the Agents panel itself, where it is already open, have nothing to be told by and stay. In a layer’s menu the items are hidden by ids read in Figma’s code, which have not been seen in a menu. A row hidden in the Actions panel is still in Figma’s list for the keyboard: the arrow keys stop on it, and Enter runs it where it is the first.
 - Modifying a client may be against Figma’s terms. Use Figmod at your own risk.
 

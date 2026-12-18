@@ -20,7 +20,7 @@
 //                  "toolbarRespectsRulers","showToolbarMessage","toolbarMessage","toolbarMessagePosition",
 //                  "shortcuts","keyboardLayout","textSize","boldText","cursorSize","cursorFill",
 //                  "cursorOutline","systemCursors","overrideSelectionColor","selectionColor","hideSelection",
-//                  "hideAI","withoutAI","reloads"} (default: none)
+//                  "overrideGuideColor","guideColor","hideAI","withoutAI","reloads"} (default: none)
 //   FIGMOD_FIGMA  Figma's executable: launched through the proxy once it listens, with this
 //                  script's arguments, and the proxy exits when it does (default: not launched)
 //   FIGMOD_LAUNCHER   a program to start Figma through, given Figma's executable and its
@@ -97,7 +97,8 @@ process.on('uncaughtException', (e) => log('error:', e && e.message));
 // the size of its text, and its weight unless it is asked to be bold. The cursors over the canvas
 // are Figma's unless they are given a size, a fill or an outline, or the system's own are asked
 // for in place of those it has. A selection on the canvas is the accent's colour unless it is asked
-// to have one of its own, and is drawn unless it is asked not to be. Figma's AI features are
+// to have one of its own, and is drawn unless it is asked not to be. So are the rulers' guides
+// Figma's red unless they are asked to have a colour. Figma's AI features are
 // shown but for those named, or all of them where all are asked to be hidden, and the names are
 // kept while they are. The reloads are a count of the times Figma's pages were asked to load
 // again, which each page with an engine does when it sees the count move.
@@ -148,6 +149,7 @@ function readSettings() {
     // The colour is kept while it is not asked for, as the toolbar's message is.
     selectionColor: s.overrideSelectionColor === true ? color(s.selectionColor) : null,
     hideSelection: s.hideSelection === true,
+    guideColor: s.overrideGuideColor === true ? color(s.guideColor) : null,
     withoutAI: s.hideAI === true ? AI_FEATURES : Array.isArray(s.withoutAI) ? AI_FEATURES.filter((id) => s.withoutAI.includes(id)) : [],
     reloads: Number.isSafeInteger(s.reloads) && s.reloads > 0 ? s.reloads : 0,
   };

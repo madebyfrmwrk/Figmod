@@ -67,6 +67,10 @@
   // The last is also the page's own, for an icon on a brand fill, which is why a selection is
   // hidden in the engine's copy and not in the stylesheet.
   var SELECTION = ['borderFsDesignStrong', 'textFsOndesign', 'iconOnbrand'];
+  // What the rulers' guides are drawn in, at half its strength, and little else is (found by
+  // giving the engine's reds loud colours with guides on the page). A guide that is selected
+  // is in the selection's colour.
+  var GUIDE = 'borderFsMeasureStrong';
   // A colour with no alpha, for what is not to be drawn. Never nothing at all, which black
   // would come to: the engine takes a token of 0 for one that is not set, and where it draws
   // the handles gives them another colour.
@@ -109,12 +113,12 @@
   // Make Figma's copy again, and ask for a repaint where it came out another. Does nothing
   // until Figma has made its own first copy, which reads the same CSS.
   //
-  // Two things are in this copy that are not in the CSS, because they are the canvas's alone.
+  // Three things are in this copy that are not in the CSS, because they are the canvas's alone.
   // A selection colour: the tokens are read where that colour has the accent's place, and
   // what is drawn on the colour, a selection's size and the fill of its handles, is black on
-  // a pale one. And a selection that is not drawn: its tokens with no alpha. Figma's own copy
-  // knows neither, so while either is asked for this is made again with the settings' poll,
-  // which costs a repaint only when Figma has copied since.
+  // a pale one. A selection that is not drawn: its tokens with no alpha. And a colour for the
+  // rulers' guides. Figma's own copy knows none of them, so while one is asked for this is
+  // made again with the settings' poll, which costs a repaint only when Figma has copied since.
   function resync() {
     try {
       if (!bindings) return;
@@ -128,6 +132,7 @@
         var v = toABGR(style.getPropertyValue(cssVar(key)));
         if (v === undefined) v = current[key] >>> 0;
         if (selection && (key === 'textFsOndesign' || key === 'iconOnbrand')) v = selection.on;
+        if (ours && settings.guideColor && key === GUIDE) v = toABGR(settings.guideColor);
         if (ours && settings.hideSelection && SELECTION.indexOf(key) >= 0) v = unseen(v);
         next[key] = v;
         if (v !== (current[key] >>> 0)) changed = true;
@@ -935,7 +940,7 @@
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
     try { watchCanvas(); syncLayout(); syncShortcuts(); syncPreferences(); } catch (e) {}
-    if (settings.selectionColor || settings.hideSelection) resync();
+    if (settings.selectionColor || settings.hideSelection || settings.guideColor) resync();
     fetch(base + '/__figmod/settings').then(function (r) { return r.json(); }).then(function (s) {
       if (reloads === null || !bindings) reloads = s.reloads;
       if (s.reloads > reloads) return location.reload();
