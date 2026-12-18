@@ -17,6 +17,7 @@ payload/figmod.css       themes, accent mapping, tab-strip rules, the off-switch
 payload/figmod-apply.js  settings -> attributes on <html> + the accent's colour ramp
 payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, toolbar buttons, off switch
 payload/figmod-tools.js  the toolbar's tools and actions: where Figma keeps each, and its icon
+payload/figmod-cursors.js  Figma’s cursors as its engine holds them: shapes, not pictures
 scripts/dev.sh           start/stop the proxy and relaunch Figma through it
 assets/                  README banner and logo artwork
 app/                     the Mac app (Swift 6, SwiftUI, XcodeGen). Local only: it is in
@@ -34,7 +35,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   the payload before `</head>`. The payload files and the settings file are read fresh on every
   use, so editing them needs a page reload at most, never a proxy restart.
 - **Settings.** One JSON file,
-  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"toolbarSpansEdge":bool,"toolbarRespectsRulers":bool,"toolbarMessagePosition":side|null,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null,"textSize":12…16|null,"boldText":bool}`,
+  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"toolbarSpansEdge":bool,"toolbarRespectsRulers":bool,"toolbarMessagePosition":side|null,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null,"textSize":12…16|null,"boldText":bool,"cursorSize":1.5…4|null,"cursorFill":"#rrggbb"|null,"cursorOutline":"#rrggbb"|null,"systemCursors":bool,"overrideSelectionColor":bool,"selectionColor":"#rrggbb","hideSelection":bool,"hideAI":bool,"withoutAI":[feature…],"reloads":count}`,
   named by `FIGMOD_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
   it into the page as `window.__FIGMOD__.settings` and serves it at `/__figmod/settings`.
   The Mac app writes `~/Library/Application Support/Figmod/settings.json`.
@@ -211,6 +212,121 @@ There is no build step and no test suite for the proxy and payload. Check change
   an older naming with the weight as a fallback. The shell’s tabs have 500 in their rule, and
   a rule of their own here. The left rail’s label box is too narrow for “Variables” in bold,
   so the rule that gives the labels the rail’s width is for either setting.
+- **Cursors.** Over the canvas the cursor is the engine’s. It keeps each one as shapes, draws
+  it itself in black and white with a soft shadow, and hands the pixels to its glue script
+  (`_CustomCursor_new`), which keeps the picture as a rule in a `<style>` of its own in
+  `<head>`, `body.<id> *, .<id>{cursor:url("<png>")<x> <y>,auto !important;…}`, and puts the
+  class on the canvas’s view while that cursor is the one (`_View_setCursor`). The PNG is 8
+  pixels to the px. `figmod.js` watches `<head>` and gives each such rule one of ours after
+  it, which outranks it.
+  - **The shapes** are in `payload/figmod-cursors.js`, read out of the engine’s binary
+    (`https://static.figma.com/fullscreen/<hash>/fullscreen-wasm/compiled_wasm.wasm`, the hash
+    from the page’s script tag). Its data has a table of 20-byte records: a name
+    (`cursor-black-ui3.svg`), a width and height, where the data is in memory and how many
+    32-bit words. The words are paths: 0 begins one, 1 moves, 2 a line, 3 a curve, 4 closes,
+    5 fills with the colour that follows. The data segments leave runs of zeros out, so read
+    memory as the segments laid over zeros. A cursor is white shapes and black ones, one over
+    another, with 1px of white round every black shape. 71 of 76 are written that way.
+  - **A fill is the inside of every shape and an outline the 1px round it**, alike on all:
+    the owner’s rule, after a hand came out the other way about and then with a border twice
+    as thick. Most shapes are black through, and have their black as the fill and Figma’s
+    white edge as the outline. A hand, a pen or a drop is white inside a black line (more
+    white than black within its outline, worked out when the file was made, `hollow`): its
+    white is the fill, its line the outline, and Figma’s white edge round the line is not
+    drawn. Every shape is drawn outline-first, so its outer edge is of one colour.
+  - **Which cursor a picture is** the rule does not say, so the picture is matched to a
+    shape: by its black, how much there is and how it lies (its moments), then by laying the
+    shape over it, turned as the picture is, and taking the one that shares most (0.8 at
+    least; the nine seen were 0.96 to 0.99, a resize cursor at 45° and a rotate one at 90°
+    among them). Under `systemCursors` the system’s own cursor stands for a matched one that
+    has a `system` name in the file (15 do, written in by hand): the arrow, the hands, the
+    crosshair, the pointing hand, move, zoom, not-allowed, copy for duplicate, and resizing,
+    where the engine draws at any angle and the system has four, so the nearest is the one.
+    The owner asked for every one the system has, after it was the arrow alone.
+  - **Colours** on a known cursor are an SVG of its shapes, over Figma’s shadow, measured: 1px
+    down, blurred by 1px, half black. On one not known, and for the moment before any is
+    (reading pixels waits on the picture), a filter gives the PNG’s black the fill and its
+    white the outline, whatever the shape. **A size alone** is the PNG itself, shown larger by
+    the scale its image set names, which is sharp to four times.
+  - The picture is cropped to its ink for Chromium’s rule that a cursor over 32px which would
+    reach past the page’s edge is not shown (the system’s arrow is, and over 128px nothing
+    is).
+  - Tried and thrown out: changing the pixels of a hand to make its inside the fill (finding
+    what its line shuts in, taking the white edge off, bringing the shadow in). It left
+    threads and specks, and the owner asked why it was not done from the shapes.
+  - A rule exists only once the engine has wanted that cursor, so a page nobody has moved the
+    pointer over has none: to test, the owner hovers the canvas, or copies of real rules are
+    added to `<head>`. How the cursors look over the canvas the owner checks: no input is sent
+    into Figma.
+- **Selection.** The engine draws a selection from its own copy of the colour tokens, and
+  three of them are the whole of it, found by giving groups of tokens no alpha with a layer
+  selected and read again in the engine’s code: `borderFsDesignStrong` is the outline, the
+  edge of the handles and the plate the size is on (and, by the code, the box dragged to
+  select, hover and the handles of vector and text editing, in 59 functions), `textFsOndesign`
+  the size itself, `iconOnbrand` the handles’ fill. Both settings are written into the
+  engine’s copy alone (`resync` in `figmod.js`) and never into the CSS, because `iconOnbrand`
+  is also the page’s, and a selection colour must not move the panels. A colour: the tokens
+  are read not from `<body>` but from a hidden element of ours in it
+  (`data-figmod-selection`), a scope as `<body>` is one, with its theme attributes, and the
+  colour’s ramps from `figmodAccent` in its inline style (`--ramp-blue-*` and
+  `--ramp-pale-blue-*`, `!important`, and the `--figmod-*` variables for the accent’s rules).
+  Figma’s own declarations then give each token that comes of a blue stop the colour’s stop,
+  and no other: 133 of 796 under an accent. The first try matched tokens by value against
+  the page’s blue stops, and under a grey accent took greys for blues, the fill of new shapes
+  among them. The blues that do not mean accent are pinned in that scope by the stylesheet,
+  accent or none. Without an accent Figma’s few literal blues (`fsGridCellOutline`,
+  `bgselectedarea`) keep Figma’s blue. What is drawn on the colour, `textFsOndesign` and
+  `iconOnbrand`, is black on a pale one. Hidden: the three tokens with no alpha, never 0, which the
+  engine reads as not set. Figma copies the tokens again itself (a file opening, a theme
+  change) and knows neither, so `resync` runs with the settings’ poll while either is on; it
+  repaints only when the copy differs. All 796 tokens have a variable on `<body>`, so nothing
+  of an old copy survives. The round handles on a shape (the rings at a layer’s corners, a vector corner’s,
+  a polygon’s count, an ellipse’s ratio and arc) are the exception, and cannot be helped. The
+  five engine functions that draw them (the ones holding `fullscreen.canvas.radius`,
+  `Radius %s`, `fullscreen.canvas.count`, `fullscreen.canvas.ratio` and
+  `fullscreen.arc_tool.arc`) share two C++ function statics: `iconOnbrand` for the fill and
+  `borderFsDesignStrong` for the edge, each read from the tokens behind a guard byte the
+  first time one of them draws, made opaque (`| 0xff000000`), and never read again. No
+  function clears the guards. So a colour set before those handles are first drawn is theirs,
+  one changed after reaches them when the tab is reloaded (the owner saw both, 18 December
+  2026), the accent’s as much as a selection’s, and a hidden selection still has them. Only
+  a write into the engine’s memory would change that, at addresses that move with every
+  build, and that is not done. So the page can be asked to load again (the owner’s idea):
+  `reloads` in the settings is a count, and a page with an engine that sees it go up calls
+  `location.reload()`. Up, not changed, so that a settings file unreadable for a moment (a
+  count of 0) reloads nothing, and against the count as first polled, not as the page came
+  with it, so that a page cannot be sent round twice. A page with no engine takes the count
+  and stays. The reload is asked each second until it happens. The engine keeps a few more tokens the same way:
+  `fsBorderSelectedImmutableNode`, `bgFsAssistive`, `bgFsMeasure`. Not looked at, for want of input into Figma: the box dragged to select,
+  text being edited and a shape being edited while the selection is hidden.
+- **AI features.** Section 7 of the stylesheet, on `data-figmod-ai-hidden`, which names the
+  features hidden (`withoutAI`, or all of them under `hideAI`: the proxy hands the page one
+  list). Each is hidden where Figma offers it, told by what is the same in every language.
+  Seen in the page: the left rail’s button (`left-panel-assistant-left-rail`), the rows of
+  the Actions panel, whose outermost element has the action’s name for a test id
+  (`remove-background`, `generate-image`, `auto-rename-layers`, `magic-link`,
+  `find-inspiration`), the visual search button there (the box round the file input), and the
+  Design tab’s MCP section (`data-onboarding-key`). A heading of that panel with every row
+  under it hidden goes too, by one rule: a section with no child other than its heading or a
+  hidden row, the hidden rows written into `:not()` with their conditions on `<html>`. Read
+  in Figma’s code and not seen: the other actions of its AI list (the page had no image or
+  text selected), `send-to-make-from-design`, and a layer’s menu, whose items have ids of the
+  menu’s key, the item’s and its index (`layerMenu-auto-rename-layers-12`). Two features are
+  not in the page. The agents’ mark beside a selection is the engine’s, drawn and clicked on
+  the canvas, and a suggestion has no mark of its own, but each is a preference of Figma’s
+  (`editorPreferences().showChatOnCanvas`, `.wantsSuggestedAiActions`) with an action that
+  flips it (`toggle-show-chat-on-canvas`, `toggle-suggested-ai-actions-preference`).
+  `figmod.js` runs the action while the preference is on, as Figma’s own offer to turn the
+  mark off does, and notes in `localStorage` (`figmod.turnedOff.<feature>`) that it did, so
+  that showing the feature again turns on what Figmod turned off and nothing the user turned
+  off in Figma. Once for a change of the setting, not every second, and not by the page’s
+  off switch: a preference is every tab’s. A row hidden in the Actions panel is still one of
+  Figma’s list, which keeps its place in React: the arrow keys stop on it, and Enter runs it
+  where it is the first (read in Figma’s code; no key was sent to see). Not hidden, having
+  nothing to be told by: the image tools over the toolbar for a selected image (a React
+  `recordingKey` only), the Prototype tab’s buttons, the Agents panel where it is open, and
+  the toolbar’s Agent button, which this account does not have. Not looked at: FigJam,
+  Slides and Dev Mode.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a
@@ -295,6 +411,31 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
   the size and opens a sheet, with a slider over a line of text at that size
   (`TextSizeSheet`, after the Text Size sheet of Accessibility ▸ Display). Bold text is a
   switch under it.
+- The Cursor page is set out as the system’s Pointer settings are (Accessibility ▸ Display):
+  a size slider from Normal to Large, the outline and fill colours in wells, and Reset
+  Colors. A colour is kept only while it is not Figma’s own. The wells are the app’s own, on
+  `ColorPanel`: SwiftUI’s `ColorPicker` was given the panel’s colour unasked when the page was
+  shown, and the outline was black from launch. Over them is `CursorPreview`, because Figma is
+  behind the window while the settings are changed: three of Figma’s cursors on its canvas at
+  the size and in the colours set, drawn from `payload/figmod-cursors.js` (read through
+  JavaScriptCore) by the rule the payload draws them by.
+- The Selection page has a preview for the reason the Cursor page has: `SelectionPreview`, a
+  layer selected on Figma’s canvas with the pointer on it (`CursorPicture`, the Cursor page’s
+  one cursor), its outline, handles and size at Figma’s sizes, measured. Its colours are
+  `FigmaLook`’s with the selection’s colour in the accent’s place, so the size and the
+  handles’ fill are black on a pale colour, as the page has them.
+  The colour is chosen as the accent is (`SwatchPickerRow`, which both pages use) and is kept
+  while the override is off.
+- While the colour the canvas draws a selection in (the accent, or the selection’s own while
+  it has one) is not the one Figma’s files loaded with, and Figma is running with Figmod, the
+  Appearance and Selection pages have a plate of its own that says so and offers to reload (`ReloadNotice`,
+  under the colour’s section, a flat amber plate with the warning sign in white on an orange rounded square and the system’s button, which the owner chose from several; a glass edge, an inner glow and a button in amber were turned down). The colour is in Figma already, and it is there for as long
+  as it is true: put the colour back and it goes. Not a row of that section either, which did not read as an alert. “Reload” adds one to `reloads`. Not a
+  sheet: the owner was shown one after every change of colour and did not want it.
+- The AI Features page has a switch that hides all of them and, under it, one a feature
+  (`FigmaAIFeature`), on for shown. While all are hidden those show off and cannot be
+  changed (the switches alone are disabled, so a long subtitle still opens); the features
+  hidden one by one are kept for when they can.
 - The Shortcuts page lists Figma’s own shortcuts from `Resources/FigmaShortcuts.json`: the rows
   of Figma’s shortcut panel that are single actions, the defaults of every action under each
   layout, and Figma’s table of Mac input sources. It was written from three things read in

@@ -18,7 +18,9 @@
 //   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent","toolbar",
 //                  "toolbarWithoutMenus","toolbarWithoutModes","toolbarPosition","toolbarDocked","toolbarSpansEdge",
 //                  "toolbarRespectsRulers","showToolbarMessage","toolbarMessage","toolbarMessagePosition",
-//                  "shortcuts","keyboardLayout","textSize","boldText"} (default: none)
+//                  "shortcuts","keyboardLayout","textSize","boldText","cursorSize","cursorFill",
+//                  "cursorOutline","systemCursors","overrideSelectionColor","selectionColor","hideSelection",
+//                  "hideAI","withoutAI","reloads"} (default: none)
 //   FIGMOD_FIGMA  Figma's executable: launched through the proxy once it listens, with this
 //                  script's arguments, and the proxy exits when it does (default: not launched)
 //   FIGMOD_LAUNCHER   a program to start Figma through, given Figma's executable and its
@@ -68,6 +70,13 @@ const KEYBOARD_LAYOUTS = new Set(['US_QWERTY', 'DVORAK', 'GERMAN', 'FRENCH_AZERT
   'FINNISH', 'DANISH', 'NORWEGIAN', 'ITALIAN', 'SPANISH', 'SPANISH_LATAM', 'CHINESE', 'PORTUGUESE', 'KOREAN']);
 // The sizes Figma's text can be given, in px. Its own is 11, and past 16 its rows cut text short.
 const TEXT_SIZES = new Set([12, 13, 14, 15, 16]);
+// The sizes the canvas's cursors can be given, as so many times their own. At 4 a pixel of
+// their pictures is a pixel of a 2x display, and Chromium shows no cursor larger.
+const CURSOR_SIZES = new Set([1.5, 2, 2.5, 3, 3.5, 4]);
+
+// The AI features that can be hidden, each wherever Figma offers it.
+const AI_FEATURES = ['agents', 'canvas-agents', 'suggestions', 'image-tools', 'text-tools', 'rename-layers', 'add-interactions',
+  'visual-search', 'make', 'mcp'];
 
 // Which hosts to intercept. Everything else is tunnelled blind.
 const TARGETS = new Set(['www.figma.com', 'figma.com']);
@@ -85,7 +94,13 @@ process.on('uncaughtException', (e) => log('error:', e && e.message));
 // switcher is to do without, and its message is one line of text, there only while it is asked
 // for. The shortcuts are the changed ones alone, each an action of Figma's with the shortcut it is
 // to have or null for none, and the keyboard layout is Figma's own when it is not named. So is
-// the size of its text, and its weight unless it is asked to be bold.
+// the size of its text, and its weight unless it is asked to be bold. The cursors over the canvas
+// are Figma's unless they are given a size, a fill or an outline, or the system's own are asked
+// for in place of those it has. A selection on the canvas is the accent's colour unless it is asked
+// to have one of its own, and is drawn unless it is asked not to be. Figma's AI features are
+// shown but for those named, or all of them where all are asked to be hidden, and the names are
+// kept while they are. The reloads are a count of the times Figma's pages were asked to load
+// again, which each page with an engine does when it sees the count move.
 function readSettings() {
   let s = null;
   try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) {}
@@ -126,6 +141,15 @@ function readSettings() {
     keyboardLayout: KEYBOARD_LAYOUTS.has(s.keyboardLayout) ? s.keyboardLayout : null,
     textSize: TEXT_SIZES.has(s.textSize) ? s.textSize : null,
     boldText: s.boldText === true,
+    cursorSize: CURSOR_SIZES.has(s.cursorSize) ? s.cursorSize : null,
+    cursorFill: color(s.cursorFill),
+    cursorOutline: color(s.cursorOutline),
+    systemCursors: s.systemCursors === true,
+    // The colour is kept while it is not asked for, as the toolbar's message is.
+    selectionColor: s.overrideSelectionColor === true ? color(s.selectionColor) : null,
+    hideSelection: s.hideSelection === true,
+    withoutAI: s.hideAI === true ? AI_FEATURES : Array.isArray(s.withoutAI) ? AI_FEATURES.filter((id) => s.withoutAI.includes(id)) : [],
+    reloads: Number.isSafeInteger(s.reloads) && s.reloads > 0 ? s.reloads : 0,
   };
 }
 
@@ -142,7 +166,7 @@ function buildInjection(csp) {
   return (
     '\n<style id="figmod-style">\n' + readPayload('figmod.css') + '\n</style>\n' +
     '<script id="figmod-js"' + (nonce ? ' nonce="' + nonce[1] + '"' : '') + '>\n' +
-    cfg + '\n' + readPayload('figmod-apply.js') + '\n' + readPayload('figmod-tools.js') + '\n' + readPayload('figmod.js') + '\n</script>\n'
+    cfg + '\n' + readPayload('figmod-apply.js') + '\n' + readPayload('figmod-tools.js') + '\n' + readPayload('figmod-cursors.js') + '\n' + readPayload('figmod.js') + '\n</script>\n'
   );
 }
 

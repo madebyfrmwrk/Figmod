@@ -350,6 +350,8 @@ window.__figmodApply = (function () {
     set('data-figmod-toolbar-message', settings.toolbarMessage ? side : null);
     set('data-figmod-text-size', text ? '' : null);
     set('data-figmod-bold-text', settings.boldText ? '' : null);
+    var ai = settings.withoutAI || [];
+    set('data-figmod-ai-hidden', ai.length ? ai.join(' ') : null);
   }
 
   // The Mac app draws the toolbar in the colours Figma will show it in, with these.

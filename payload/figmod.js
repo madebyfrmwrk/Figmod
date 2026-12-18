@@ -61,20 +61,79 @@
     return ((a << 24) | (parseInt(h.slice(4, 6), 16) << 16) | (parseInt(h.slice(2, 4), 16) << 8) | parseInt(h.slice(0, 2), 16)) >>> 0;
   }
 
-  // Make Figma's copy again and ask for a repaint. Does nothing until Figma has made its own
-  // first copy, which reads the same CSS.
+  // What a selection is drawn in, among the engine's tokens: its outline, the edge of its
+  // handles and the plate its size is on are one token, and the size itself and the handles'
+  // fill two more (found by giving them no alpha, a group at a time, with a layer selected).
+  // The last is also the page's own, for an icon on a brand fill, which is why a selection is
+  // hidden in the engine's copy and not in the stylesheet.
+  var SELECTION = ['borderFsDesignStrong', 'textFsOndesign', 'iconOnbrand'];
+  // A colour with no alpha, for what is not to be drawn. Never nothing at all, which black
+  // would come to: the engine takes a token of 0 for one that is not set, and where it draws
+  // the handles gives them another colour.
+  function unseen(colour) { return ((colour & 0xffffff) || 1) >>> 0; }
+
+  // The tokens as a selection colour would have them, for the canvas alone. A hidden element
+  // of our own is a scope as <body> is one, with the same theme, and has the colour's ramps
+  // where the page has Figma's blue or the accent's: so Figma's own declarations give every
+  // token that comes of a blue stop the colour's stop, and no other token is touched. What
+  // the scope does not declare it has from <body>.
+  var selectionScope = null;
+  function selectionStyle(colour) {
+    var ramp = window.__figmodApply.accent(colour), body = document.body, rules = ['display:none'];
+    if (!ramp) return null;
+    var light = body.getAttribute('data-preferred-theme') === 'light' ||
+      document.documentElement.getAttribute('data-figmod-surface') === 'light';
+    // The accent's variables, for the stylesheet's rules, and the ramps themselves, for where
+    // there is no accent and those rules are not in force.
+    Object.keys(ramp.vars).forEach(function (name) { rules.push(name + ':' + ramp.vars[name]); });
+    [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000].forEach(function (stop) {
+      rules.push('--ramp-blue-' + stop + ':' + ramp.vars['--figmod-' + (light ? 'l' : 'd') + '-blue-' + stop] + '!important');
+    });
+    [100, 200, 300, 400, 500, 600, 700, 800, 850, 900, 1000].forEach(function (stop) {
+      rules.push('--ramp-pale-blue-' + stop + ':' + ramp.vars['--figmod-pale-blue-' + stop] + '!important');
+    });
+    if (!selectionScope) {
+      selectionScope = document.createElement('div');
+      selectionScope.setAttribute('data-figmod-selection', '');
+    }
+    var scope = selectionScope, css = rules.join(';');
+    ['data-preferred-theme', 'data-editor-theme', 'data-enhanced-contrast'].forEach(function (name) {
+      var value = body.getAttribute(name);
+      if (value === null) scope.removeAttribute(name); else if (scope.getAttribute(name) !== value) scope.setAttribute(name, value);
+    });
+    if (scope.getAttribute('style') !== css) scope.setAttribute('style', css);
+    if (scope.parentNode !== body) body.appendChild(scope);
+    return { style: getComputedStyle(scope), on: ramp.onAccent === 'black' ? 0xff000000 : 0xffffffff };
+  }
+
+  // Make Figma's copy again, and ask for a repaint where it came out another. Does nothing
+  // until Figma has made its own first copy, which reads the same CSS.
+  //
+  // Two things are in this copy that are not in the CSS, because they are the canvas's alone.
+  // A selection colour: the tokens are read where that colour has the accent's place, and
+  // what is drawn on the colour, a selection's size and the fill of its handles, is black on
+  // a pale one. And a selection that is not drawn: its tokens with no alpha. Figma's own copy
+  // knows neither, so while either is asked for this is made again with the settings' poll,
+  // which costs a repaint only when Figma has copied since.
   function resync() {
     try {
       if (!bindings) return;
       var state = bindings.ColorStateTsApi.colorTokensState();
       if (!state.hasRunTokenSync.getCopy()) return;
-      var current = state.currentTokens.getCopy(), style = getComputedStyle(document.body), next = {}, changed = false;
+      var current = state.currentTokens.getCopy(), next = {}, changed = false;
+      var ours = !document.documentElement.hasAttribute('data-figmod-off');
+      var selection = ours && settings.selectionColor ? selectionStyle(settings.selectionColor) : null;
+      var style = selection ? selection.style : getComputedStyle(document.body);
       for (var key in current) {
         var v = toABGR(style.getPropertyValue(cssVar(key)));
-        next[key] = v === undefined ? current[key] : v;
-        if (next[key] !== (current[key] >>> 0)) changed = true;
+        if (v === undefined) v = current[key] >>> 0;
+        if (selection && (key === 'textFsOndesign' || key === 'iconOnbrand')) v = selection.on;
+        if (ours && settings.hideSelection && SELECTION.indexOf(key) >= 0) v = unseen(v);
+        next[key] = v;
+        if (v !== (current[key] >>> 0)) changed = true;
       }
-      if (changed) state.currentTokens.set(next);
+      if (!changed) return;
+      state.currentTokens.set(next);
       bindings.InteractionCpp.invalidateViewport();
     } catch (e) {}
   }
@@ -438,6 +497,276 @@
     if (view) canvasWatch.observe(view);
   }
 
+  // ---- cursors -----------------------------------------------------------------------------
+  // Over the canvas the cursor is the engine's. It keeps each one as shapes, draws it itself,
+  // black and white with a soft shadow, and has the page keep the picture as a rule of its own
+  // in a <style> in <head>:
+  //   body.<id> *, .<id>{cursor:url("<png>")<x> <y>,auto !important;…image-set(url("<png>")8x)…}
+  // The class is on the canvas's view while that cursor is the one. The PNG is 8 pixels to the
+  // px (256 across for a cursor of 32, on a 2x display), four times what the display shows.
+  //
+  // For a size or colours of the user's, each such rule is given another after it, of ours,
+  // that outranks it, with an SVG for its picture.
+  //
+  // A size alone has Figma's PNG in the SVG, cropped to its ink and shown larger by the scale
+  // the image set names: four times before a pixel of it is stretched. That is text, written
+  // as Figma's rule arrives, so the cursor is never Figma's first and then ours.
+  //
+  // Colours want the shapes, and the page is given none: a rule is a picture and does not say
+  // of which cursor. But the shapes are known (payload/figmod-cursors.js has them out of the
+  // engine), so the picture is matched to one of them: by its black, how much of it there is
+  // and how it lies, and then by laying the shape over it, turned as the picture is (a resize
+  // cursor is drawn at the angle of the edge it is on). A cursor that is known is drawn from
+  // its shapes: the fill inside every one and 1px of the outline round it, where a hand or a
+  // pen, white inside a black line in Figma's own colours, has that line for its outline.
+  // Under it is Figma's shadow, measured: 1px down, blurred by 1px, half black.
+  //
+  // The system's own cursors can stand for Figma's, wherever it has one: the arrow, the hands,
+  // the crosshair, resizing and a few more, each named with its shapes. The engine draws its
+  // resize cursor at any angle and the system has four, so the nearest of them is the one.
+  //
+  // Reading a picture's pixels waits on the picture, so until a cursor is known, and for one
+  // that never is, the colours are given to the PNG by a filter: its black the fill and its
+  // white the outline, whatever the shape, with the black that is under half there, the
+  // shadow, left black.
+  //
+  // The PNG is cropped for a rule of Chromium's: a cursor over 32px that would reach past the
+  // page's edge is not shown, and the system's arrow is there in its place (and one over 128px
+  // is never shown). Figma's are 32px with the ink in a part of that, so at twice the size an
+  // arrow kept whole gives way within 56px of the foot of the window, and cropped within 28px.
+  var CURSOR = /^body\.(\S+) \*, \.\1\{cursor:url\("(data:image\/png;base64,[^"]+)"\)(\d+) (\d+),auto !important;/;
+  var CURSOR_SCALE = /\)([\d.]+)x\)/;
+  var KNOWN = window.__figmodCursors || {};
+  // The system's resize cursors, by CSS's names for them, an eighth of a turn apart from the
+  // one that lies across.
+  var RESIZES = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'];
+  // To match a picture to a shape, both are weighed on a grid of this many cells to the px,
+  // and are the same cursor when this much of their black is shared.
+  var CELLS = 2, LIKENESS = 0.8;
+  var cursors = new Map(), cursorLooks = new WeakMap(); // by Figma's <style>: ours, and what its pixels told
+  var cursorKnown = null, cursorGrid = document.createElement('canvas');
+
+  function wantsCursors() {
+    return settings.cursorSize || settings.cursorFill || settings.cursorOutline || settings.systemCursors;
+  }
+
+  // A PNG's width and height: the 17th to the 24th of its bytes.
+  function pngSize(url) {
+    var head = atob(url.substr(url.indexOf(',') + 1, 32));
+    function int(at) {
+      return (head.charCodeAt(at) << 24 | head.charCodeAt(at + 1) << 16 | head.charCodeAt(at + 2) << 8 | head.charCodeAt(at + 3)) >>> 0;
+    }
+    return [int(16), int(20)];
+  }
+
+  // What Figma's rule says: the class, the PNG, its hot spot in px and its pixels to the px.
+  function readCursor(figma) {
+    var text = figma.textContent, found = CURSOR.exec(text), scale = found && CURSOR_SCALE.exec(text);
+    return found && { id: found[1], png: found[2], x: +found[3], y: +found[4], per: scale ? +scale[1] : 1 };
+  }
+
+  // A grid of black, weighed: how much there is, where its middle is (in px), how far it
+  // spreads along itself and across, and the angle it lies at.
+  function weigh(black, width, height) {
+    var area = 0, x = 0, y = 0, xx = 0, yy = 0, xy = 0, row, column, much;
+    for (row = 0; row < height; row++) {
+      for (column = 0; column < width; column++) {
+        much = black[row * width + column];
+        area += much; x += much * column; y += much * row;
+      }
+    }
+    x /= area; y /= area;
+    for (row = 0; row < height; row++) {
+      for (column = 0; column < width; column++) {
+        much = black[row * width + column] / area;
+        xx += much * (column - x) * (column - x); yy += much * (row - y) * (row - y); xy += much * (column - x) * (row - y);
+      }
+    }
+    var mid = (xx + yy) / 2, off = Math.sqrt((xx - yy) * (xx - yy) / 4 + xy * xy);
+    return { black: black, area: area, x: (x + 0.5) / CELLS, y: (y + 0.5) / CELLS, along: mid + off, across: mid - off, turn: Math.atan2(2 * xy, xx - yy) / 2 };
+  }
+
+  // A known cursor's black on a grid, as Figma draws it: its white, and over that each shape's
+  // paths in their own colours. Placed as the picture it is tried against is, or as it is.
+  function blackOf(known, width, height, place) {
+    cursorGrid.width = width; cursorGrid.height = height;
+    var context = cursorGrid.getContext('2d', { willReadFrequently: true });
+    context.setTransform(CELLS, 0, 0, CELLS, 0, 0);
+    if (place) { context.translate(place.x, place.y); context.rotate(place.turn); context.translate(-place.fromX, -place.fromY); }
+    context.fillStyle = '#fff';
+    context.fill(new Path2D(known.rim));
+    known.shapes.forEach(function (shape) {
+      shape.paints.forEach(function (paint) {
+        context.fillStyle = paint[0] === 'k' ? '#000' : '#fff';
+        context.fill(new Path2D(paint[1]));
+      });
+    });
+    var pixels = context.getImageData(0, 0, width, height).data, black = new Float32Array(width * height);
+    for (var at = 0; at < black.length; at++) black[at] = pixels[at * 4 + 3] / 255 * (1 - pixels[at * 4] / 255);
+    return black;
+  }
+
+  // Which known cursor a picture's black is, and how it is placed: none, where no shape
+  // shares enough of it.
+  function knowCursor(seen, width, height) {
+    if (!cursorKnown) {
+      cursorKnown = Object.keys(KNOWN).map(function (name) {
+        var box = KNOWN[name].box, weighed = weigh(blackOf(KNOWN[name], box[0] * CELLS, box[1] * CELLS), box[0] * CELLS, box[1] * CELLS);
+        weighed.name = name;
+        return weighed;
+      });
+    }
+    var best = null;
+    cursorKnown.forEach(function (known) {
+      if (Math.abs(known.area - seen.area) > 0.15 * seen.area || Math.abs(known.along - seen.along) > 0.15 * seen.along + 0.5 ||
+          Math.abs(known.across - seen.across) > 0.2 * seen.across + 0.5) return;
+      // A shape that lies some way is turned to lie as the picture does, which leaves two ways
+      // round. One that is as broad as it is long is taken as it is.
+      var turns = seen.along > 1.3 * seen.across ? [seen.turn - known.turn, seen.turn - known.turn + Math.PI] : [0];
+      turns.forEach(function (turn) {
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        // As good as not turned and not moved is not: the shape is then where Figma has it,
+        // to the pixel.
+        var still = Math.abs(turn) < 0.02 && Math.abs(seen.x - known.x) < 0.4 && Math.abs(seen.y - known.y) < 0.4;
+        var place = still ? null : { x: seen.x, y: seen.y, turn: turn, fromX: known.x, fromY: known.y };
+        var black = blackOf(KNOWN[known.name], width, height, place), shared = 0, either = 0;
+        for (var at = 0; at < black.length; at++) { shared += Math.min(black[at], seen.black[at]); either += Math.max(black[at], seen.black[at]); }
+        if (!best || shared / either > best.likeness) best = { name: known.name, place: place, likeness: shared / either };
+      });
+    });
+    return best && best.likeness >= LIKENESS ? best : null;
+  }
+
+  // CSS's name for the system's own cursor for one that is known, where the system has one.
+  function systemCursor(seen) {
+    var system = KNOWN[seen.name].system;
+    if (system !== RESIZES[0] || !seen.place) return system;
+    return RESIZES[(Math.round(seen.place.turn / (Math.PI / 4)) % 4 + 4) % 4];
+  }
+
+  // A known cursor in two colours, as SVG: the fill inside each shape and the outline round
+  // it. Every shape is first its outline in the outline's colour, so that its outer edge is
+  // of that colour alone. One that is black through has 1px more of it round that, and then
+  // its black as the fill and its white as the outline. A hollow one has what its line leaves
+  // open in the fill, and then its white as the fill and its black, the line, as the outline.
+  function drawCursor(known, fill, outline) {
+    return known.shapes.map(function (shape) {
+      var inks = shape.hollow ? { k: outline, w: fill } : { k: fill, w: outline };
+      return '<path d="' + shape.outline + '" fill="' + outline + '"' +
+        (shape.hollow ? '/>' + (shape.inside ? '<path d="' + shape.inside + '" fill="' + fill + '"/>' : '')
+          : ' stroke="' + outline + '" stroke-width="2" stroke-linejoin="round"/>') +
+        shape.paints.map(function (paint) { return '<path d="' + paint[1] + '" fill="' + inks[paint[0]] + '"/>'; }).join('');
+    }).join('');
+  }
+
+  // Our rule for one of Figma's, or none where Figma's is to stand as it is.
+  function cursorRule(figma) {
+    var cursor = readCursor(figma), look = cursorLooks.get(figma), scope = 'html:not([data-figmod-off]) ';
+    var selector = scope + 'body.' + cursor.id + ' *, ' + scope + '.' + cursor.id;
+    var system = settings.systemCursors && look && look.known && systemCursor(look.known);
+    if (system) return selector + '{cursor:' + system + ' !important}';
+    if (!settings.cursorSize && !settings.cursorFill && !settings.cursorOutline) return '';
+    var size = pngSize(cursor.png), per = cursor.per, by = settings.cursorSize || 1, colored = settings.cursorFill || settings.cursorOutline;
+    var fill = settings.cursorFill || '#000000', outline = settings.cursorOutline || '#ffffff';
+    // In px: left, top, width and height.
+    var box = look ? look.box : [0, 0, Math.ceil(size[0] / per), Math.ceil(size[1] / per)];
+    // The SVG's own pixels to a px of the cursor at its size, and what is drawn in it.
+    var dense, drawn;
+    if (colored && look && look.known) {
+      var place = look.known.place;
+      dense = 4;
+      drawn = '<filter id="shadow" filterUnits="userSpaceOnUse" x="' + box[0] + '" y="' + box[1] + '" width="' + box[2] + '" height="' + box[3] +
+        '"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-opacity=".5"/></filter><g filter="url(#shadow)"><g' +
+        (place ? ' transform="translate(' + place.x.toFixed(3) + ' ' + place.y.toFixed(3) + ') rotate(' + (place.turn * 180 / Math.PI).toFixed(2) +
+          ') translate(' + (-place.fromX).toFixed(3) + ' ' + (-place.fromY).toFixed(3) + ')"' : '') + '>' +
+        drawCursor(KNOWN[look.known.name], fill, outline) + '</g></g>';
+    } else {
+      dense = per / by;
+      drawn = (colored ? '<filter id="tones" color-interpolation-filters="sRGB">' +
+        '<feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="shadow"/><feComponentTransfer in="SourceGraphic">' +
+        ['R', 'G', 'B'].map(function (name, i) {
+          var from = parseInt(fill.substr(1 + 2 * i, 2), 16) / 255, to = parseInt(outline.substr(1 + 2 * i, 2), 16) / 255;
+          return '<feFunc' + name + ' type="table" tableValues="' + from.toFixed(4) + ' ' + to.toFixed(4) + '"/>';
+        }).join('') + '<feFuncA type="linear" slope="2" intercept="-1"/></feComponentTransfer><feComposite in2="shadow"/></filter>' : '') +
+        '<g transform="scale(' + 1 / per + ')"><image href="' + cursor.png + '" width="' + size[0] + '" height="' + size[1] + '"' +
+        (colored ? ' filter="url(#tones)"' : '') + '/></g>';
+    }
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + box[2] * dense * by + '" height="' + box[3] * dense * by +
+      '" viewBox="' + box.join(' ') + '">' + drawn + '</svg>';
+    return selector + '{cursor:image-set(url("data:image/svg+xml;base64,' + btoa(svg) + '")' + dense + 'x)' +
+      (cursor.x - box[0]) * by + ' ' + (cursor.y - box[1]) * by + ',auto !important}';
+  }
+
+  function dropCursor(figma) {
+    var ours = cursors.get(figma);
+    if (!ours) return;
+    ours.remove();
+    cursors.delete(figma);
+  }
+
+  function syncCursor(figma) {
+    var rule = cursorRule(figma), ours = cursors.get(figma);
+    if (!rule) { dropCursor(figma); return; }
+    if (!ours) cursors.set(figma, ours = document.createElement('style'));
+    ours.textContent = rule;
+    if (ours.previousSibling !== figma) figma.after(ours);
+  }
+
+  // Reads a cursor's pixels for the box of px that holds its ink, and for which cursor it is.
+  function measureCursor(figma) {
+    var cursor = readCursor(figma), image = new Image();
+    image.onload = function () {
+      var canvas = document.createElement('canvas'), width = canvas.width = image.naturalWidth, height = canvas.height = image.naturalHeight;
+      var context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(image, 0, 0);
+      var pixels = context.getImageData(0, 0, width, height).data, left = width, top = height, right = -1, bottom = -1;
+      var per = cursor.per, across = Math.ceil(width / per) * CELLS, down = Math.ceil(height / per) * CELLS;
+      var black = new Float32Array(across * down), cell = CELLS * CELLS / (per * per);
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          var at = (y * width + x) * 4, alpha = pixels[at + 3];
+          if (!alpha) continue;
+          if (x < left) left = x;
+          if (x > right) right = x;
+          if (y < top) top = y;
+          if (y > bottom) bottom = y;
+          // Solid black: the shadow is black as well, and is nowhere solid.
+          if (alpha === 255) black[Math.floor(y * CELLS / per) * across + Math.floor(x * CELLS / per)] += (1 - pixels[at] / 255) * cell;
+        }
+      }
+      if (right < 0) return;
+      // The box holds the hot spot too, an even number of px from its corner: a whole px then
+      // at every size, the halves among them.
+      left = Math.min(Math.floor(left / per), cursor.x); top = Math.min(Math.floor(top / per), cursor.y);
+      left -= (cursor.x - left) % 2; top -= (cursor.y - top) % 2;
+      cursorLooks.set(figma, {
+        box: [left, top, Math.max(Math.ceil((right + 1) / per), cursor.x + 1) - left, Math.max(Math.ceil((bottom + 1) / per), cursor.y + 1) - top],
+        known: knowCursor(weigh(black, across, down), across, down)
+      });
+      if (figma.isConnected && wantsCursors()) syncCursor(figma);
+    };
+    image.src = cursor.png;
+  }
+
+  function takeCursor(figma) {
+    if (!CURSOR.test(figma.textContent)) return;
+    if (!cursorLooks.has(figma)) measureCursor(figma);
+    syncCursor(figma);
+  }
+
+  function syncCursors() {
+    var wanted = wantsCursors();
+    cursors.forEach(function (ours, figma) { if (!wanted || !figma.isConnected) dropCursor(figma); });
+    if (wanted) Array.prototype.forEach.call(document.head.querySelectorAll('style'), takeCursor);
+  }
+
+  new MutationObserver(function (changes) {
+    changes.forEach(function (change) {
+      Array.prototype.forEach.call(change.removedNodes, dropCursor);
+      if (wantsCursors()) Array.prototype.forEach.call(change.addedNodes, function (node) { if (node.nodeName === 'STYLE') takeCursor(node); });
+    });
+  }).observe(document.head, { childList: true });
+
   // ---- keyboard shortcuts ------------------------------------------------------------------
   // Figma's engine matches keys itself, by a table of its own. Loading the table, it has the
   // page read every default shortcut ("Shift+R") into a key and its modifiers, through an
@@ -547,6 +876,44 @@
     if (actions) actions.run('keyboard-layout-' + layout.toLowerCase().replace(/_/g, '-'), { source: 'toolbar' });
   }
 
+  // ---- Figma's own switches for AI ----------------------------------------------------------
+  // Two of the AI features are not in the page to be hidden. The agents' mark beside a
+  // selection is the engine's, drawn on the canvas and clicked there, and a suggestion of an
+  // AI tool has nothing to tell it by. Figma has a preference for each in its own menu, so
+  // hiding one is turning that off, by the action the menu runs and only while it is on, as
+  // Figma's own offer to turn the mark off does. What was turned off here is noted, so that
+  // showing it again turns on what this turned off and never what the user did in Figma.
+  // The page's off switch leaves them be: a preference is every tab's, and the switch one's.
+  var PREFERENCES = {
+    'canvas-agents': { action: 'toggle-show-chat-on-canvas', preference: 'showChatOnCanvas' },
+    suggestions: { action: 'toggle-suggested-ai-actions-preference', preference: 'wantsSuggestedAiActions' }
+  };
+  // What each was last asked to be. Once for a change of mind: a switch Figma does not move
+  // is not pressed every second.
+  var preferencesAsked = {};
+
+  function syncPreferences() {
+    var actions = bindings && toolRows().length && figmaActions();
+    if (!actions) return;
+    Object.keys(PREFERENCES).forEach(function (feature) {
+      var hide = (settings.withoutAI || []).indexOf(feature) >= 0, action = PREFERENCES[feature].action;
+      var note = 'figmod.turnedOff.' + feature, ours, on;
+      // A page that may not flip the preference leaves it, and the note, to one that may.
+      if (preferencesAsked[feature] === hide || (actions.can && !actions.can(action))) return;
+      try {
+        ours = localStorage.getItem(note) !== null;
+        on = bindings.AppStateTsApi.editorPreferences()[PREFERENCES[feature].preference].getCopy();
+      } catch (e) { return; }
+      // To be pressed: it is on and is to be hidden, or was turned off here and is to be shown.
+      if (hide ? on : ours && !on) actions.run(action, { source: 'toolbar' });
+      try {
+        if (hide && on) localStorage.setItem(note, '1');
+        if (!hide) localStorage.removeItem(note);
+      } catch (e) {}
+      preferencesAsked[feature] = hide;
+    });
+  }
+
   // ---- settings ----------------------------------------------------------------------------
   // Applied by window.__figmodApply (payload/figmod-apply.js, inlined ahead of this script).
   var apply = window.__figmodApply;
@@ -554,15 +921,29 @@
   var settings = CONFIG.settings || {};
   apply(settings);
   syncTools();
+  syncCursors();
+  // The engine reads a few of its colours once and keeps them (the round handles on a shape
+  // are the ones seen), so a colour changed since is theirs only in a page loaded again. The
+  // settings count the times that was asked for, and a page with an engine that sees the
+  // count go up loads itself again. Up, and not only changed: a settings file that cannot be
+  // read for a moment counts as none. The count is taken from what is polled, never from the
+  // settings the page came with: whatever those were, a page that has just loaded is not sent
+  // round again. Asked each second until it has gone, since Figma holds a page that has
+  // changes still to save.
+  var reloads = null;
   setInterval(function () {
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
-    try { watchCanvas(); syncLayout(); syncShortcuts(); } catch (e) {}
+    try { watchCanvas(); syncLayout(); syncShortcuts(); syncPreferences(); } catch (e) {}
+    if (settings.selectionColor || settings.hideSelection) resync();
     fetch(base + '/__figmod/settings').then(function (r) { return r.json(); }).then(function (s) {
+      if (reloads === null || !bindings) reloads = s.reloads;
+      if (s.reloads > reloads) return location.reload();
       if (JSON.stringify(s) === JSON.stringify(settings)) return;
       settings = s;
       apply(settings);
       syncTools();
+      syncCursors();
       resync();
     }).catch(function () {});
   }, 1000);

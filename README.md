@@ -29,6 +29,9 @@ This repository holds the proxy and the payload it injects. The Mac app that run
 - **Toolbar.** The design editor’s toolbar shows what you choose, in the order you choose. A tool that Figma keeps in a group’s menu can have a button of its own, and a group can be shown without its menu. Things Figma does from its menus can have buttons too: the View menu’s switches, zoom, undo and redo, what it does to a selection, and its panels. Dividers and spaces go between them, and the toolbar can sit in a card over a line of your own text. It can be at the top of the window, or stand down the left or the right of the canvas, and can be docked against the edge it is at, and span it. A toolbar with more tools than the canvas has room for scrolls, and does not run over Figma’s panels.
 - **Text size.** The text of Figma’s interface can be larger, up to 16px where Figma’s own is 11px: its panels, menus, tooltips and tab titles. The canvas is not scaled, as it is by Figma’s interface scale.
 - **Bold text.** The same text can be heavier, on its own or with a larger size.
+- **Cursor.** The cursors Figma draws over its canvas can be up to four times their size, and take a fill and an outline colour of your own, as the Mac’s pointer does. The Mac’s own cursors can stand in for Figma’s, where it has them.
+- **Selection.** What is selected on the canvas can have a colour of its own, apart from the accent: its outline, its handles, the plate its size is on and what else the canvas draws in that colour. Or it can be not drawn at all, while it stays selected.
+- **AI features.** Figma’s AI features can be hidden, all of them or one by one: Agents and its mark beside a selection, the suggestions of AI tools, the image and text tools, Rename layers, Add interactions, visual search, Figma Make and the MCP section.
 - **Live changes.** A change to the settings file reaches an open Figma in about a second, without a reload.
 - **Off switch.** A button beside Figma’s help button turns the mod off and on in that page.
 
@@ -58,6 +61,14 @@ Two keys are for the keyboard. `shortcuts` gives Figma’s actions other shortcu
 
 `textSize` is the size of the interface’s text in px, `12` to `16`, or `null` for Figma’s own, which is 11. `boldText` set to `true` makes that text heavier: weight 600 where Figma has 450, and 700 where it has 550.
 
+Four keys are for the cursors over the canvas, which Figma draws itself. `cursorSize` is how many times their own size they are, `1.5` to `4` in halves, or `null` for Figma’s. `cursorFill` and `cursorOutline` are `#rrggbb` for what Figma has in black and in white, or `null`. `systemCursors` set to `true` shows the system’s own cursors in place of Figma’s, wherever it has one: the arrow, the hands, the crosshair, resizing and a few more.
+
+Three keys are for a selection on the canvas. `overrideSelectionColor` set to `true` gives it `selectionColor`, a `#rrggbb`, in place of the accent; the colour is kept in the file while it is not asked for. `hideSelection` set to `true` draws no outline, handles or size for what is selected.
+
+`reloads` is a count: a Figma page that sees it go up loads itself again. It is there because Figma’s engine takes a few of its colours once, so a new accent or selection colour is in all of the canvas only after a reload.
+
+Two keys hide Figma’s AI features. `hideAI` set to `true` hides all of them. `withoutAI` lists the ones to hide while it is not: `agents`, `canvas-agents`, `suggestions`, `image-tools`, `text-tools`, `rename-layers`, `add-interactions`, `visual-search`, `make` and `mcp`. Two of those are preferences of Figma’s own, its mark for Agents beside a selection and its suggestions of AI tools: Figmod turns the preference off through Figma’s own action, and turns back on what it turned off.
+
 `scripts/dev.sh` launches Figma itself, which leaves the tab strip out of reach. To theme it as well, let the proxy launch Figma (see `FIGMOD_FIGMA` below).
 
 ### Proxy environment
@@ -82,7 +93,7 @@ Figma.app ──CONNECT──▶ figmod-proxy ──TLS──▶ figma.com
 ```
 
 - **Proxy** (`proxy/figmod-proxy.js`). Intercepts `www.figma.com` and `figma.com` only; every other host is tunnelled blind. WebSockets are forwarded untouched, and so are figma.com’s security headers: the injected script runs under the nonce the page’s own policy names. It serves the current settings at `/__figmod/settings` on loopback, readable by figma.com pages only.
-- **Payload** (`payload/`). `figmod-tools.js` lists the tools of the toolbar’s groups and the actions that can have buttons, with Figma’s icons for them. `figmod.css` holds the themes and the accent mapping, written against Figma’s own colour tokens. `figmod-apply.js` turns the settings into attributes on `<html>` and computes the accent’s colour ramp. `figmod.js` applies them at load, polls for changes, and adds the off switch.
+- **Payload** (`payload/`). `figmod-tools.js` lists the tools of the toolbar’s groups and the actions that can have buttons, with Figma’s icons for them. `figmod-cursors.js` holds Figma’s cursors as shapes, read out of its engine, so that they can be drawn in other colours. `figmod.css` holds the themes and the accent mapping, written against Figma’s own colour tokens. `figmod-apply.js` turns the settings into attributes on `<html>` and computes the accent’s colour ramp. `figmod.js` applies them at load, polls for changes, and adds the off switch.
 - **Canvas.** Figma copies its colour tokens from the page into its renderer when a file opens. Colours present at load reach the canvas by themselves; for a change made later, the payload hands the renderer the new tokens and asks for a repaint, through the same two functions Figma uses.
 - **Tab strip.** It is a page inside `Figma.app`, not figma.com, so no proxy sees it. When the proxy launches Figma it opens a DevTools pipe (`--remote-debugging-pipe`) and gives that one page the same stylesheet and settings. No other page is touched over the pipe.
 
@@ -94,6 +105,9 @@ Figma.app ──CONNECT──▶ figmod-proxy ──TLS──▶ figma.com
 - The canvas page colour and the default fills for new frames and shapes stay Figma’s own under every theme, so a theme never changes what is written into a document.
 - Text size changes text alone. Rows, fields and icons keep Figma’s sizes, which is why it stops at 16px. The numbers on the rulers do not follow, and the labels of the left rail stop at 12px, the most the rail is wide enough for.
 - Bold text reaches the text that takes its weight from Figma’s type styles, which is nearly all of it. Text Figma gives a weight of its own, such as a subheading in a panel, keeps that weight.
+- A cursor over 32px is not shown where it would reach past the edge of Figma’s page, and the system’s arrow is there in its place. That is Chromium’s rule. At the larger sizes it is met near the top and the foot of the window.
+- A selection that is not drawn is hidden by the colour the canvas draws it in, and whatever else the canvas draws in that colour goes with it. The round handles on a shape, such as the rings that round a layer’s corners, are the exception: Figma’s engine takes their colour once, when it first draws them, and keeps them opaque. So a selection colour or an accent changed after that reaches them when the tab is reloaded, and a selection that is not drawn still has them.
+- An AI feature that is hidden is not shown; it is not turned off for the account. What is hidden is what Figma tells apart in its page: the Agents button of the left rail, the rows of the Actions panel, a layer’s menu, the MCP section. The image tools Figma stands over the toolbar for a selected image, the buttons of the Prototype tab and the Agents panel itself, where it is already open, have nothing to be told by and stay. In a layer’s menu the items are hidden by ids read in Figma’s code, which have not been seen in a menu. A row hidden in the Actions panel is still in Figma’s list for the keyboard: the arrow keys stop on it, and Enter runs it where it is the first.
 - Modifying a client may be against Figma’s terms. Use Figmod at your own risk.
 
 ## License
