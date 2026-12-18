@@ -13,9 +13,9 @@ Remote: `https://github.com/madebyfrmwrk/Figmod` (private).
 
 ```
 proxy/figmod-proxy.js    the injecting proxy (plain Node, no dependencies)
-payload/figmod.css       themes, accent mapping, tab-strip rules, the off-switch button
+payload/figmod.css       themes, accent mapping, tab-strip rules
 payload/figmod-apply.js  settings -> attributes on <html> + the accent's colour ramp
-payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, toolbar buttons, off switch
+payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, toolbar buttons
 payload/figmod-tools.js  the toolbar's tools and actions: where Figma keeps each, and its icon
 payload/figmod-cursors.js  Figma’s cursors as its engine holds them: shapes, not pictures
 scripts/dev.sh           start/stop the proxy and relaunch Figma through it
@@ -61,6 +61,20 @@ There is no build step and no test suite for the proxy and payload. Check change
   the token dump. Design-editor scopes only. The accent rules treat such a scope as a light
   one. The translucent white or black ramp that draws text on the colour is given alphas that
   keep Figma's contrast on a mid-tone colour.
+- **Figma’s dark mode.** The themes’ rules are for `[data-preferred-theme="dark"]` and do
+  nothing in Figma’s light mode, so a theme gives Figma its dark mode (`syncMode` in
+  `figmod.js`), by the action Figma’s own Theme menu runs: `set-theme-preference` with
+  `{ args: { theme: 'dark' } }`. Its handler is JavaScript, so it needs the dispatcher and an
+  editor: in the file browser alone nothing is switched. The action keeps the choice in
+  `localStorage` (`global-debug-theme-preference`: `light`, `dark` or `system`, and none is
+  `system`), tells the other tabs by a storage event and the desktop app through its own API,
+  which turns the tab strip and `prefers-color-scheme` with it. It is run only where the
+  choice comes to light, `system` by the media query, so a `system` that is dark stays
+  `system`. Once for a theme in a page, as a layout is: light chosen in Figma afterwards
+  stays until a page loads or another theme is picked. One way: back at Default, Figma stays
+  dark. `<body>`’s attribute is not what is read, since FigJam has it light whatever the
+  choice. Seen in the test session (19 December 2026): light to dark on picking a theme and
+  on a page’s load, the engine’s rulers in the theme’s colours after it.
 - **Editor toolbar.** Section 4 of the stylesheet. `toolbar` is the items shown, in order
   (`move`, `frame`, `shape`, `pen`, `text`, `code`, `comment`, `actions`, `modes`). Nothing is
   moved in the page: a tool group is found by its chevron’s test id (`FrameTools-chevron` and
@@ -328,8 +342,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   `figmod.js` runs the action while the preference is on, as Figma’s own offer to turn the
   mark off does, and notes in `localStorage` (`figmod.turnedOff.<feature>`) that it did, so
   that showing the feature again turns on what Figmod turned off and nothing the user turned
-  off in Figma. Once for a change of the setting, not every second, and not by the page’s
-  off switch: a preference is every tab’s. A row hidden in the Actions panel is still one of
+  off in Figma. Once for a change of the setting, not every second. A row hidden in the Actions panel is still one of
   Figma’s list, which keeps its place in React: the arrow keys stop on it, and Enter runs it
   where it is the first (read in Figma’s code; no key was sent to see). Not hidden, having
   nothing to be told by: the image tools over the toolbar for a selected image (a React

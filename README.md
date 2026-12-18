@@ -23,7 +23,7 @@ This repository holds the proxy and the payload it injects. The Mac app that run
 
 ## What it does
 
-- **Themes.** Darker and OLED, for Figma’s dark mode, or a colour of your own: the panels take it, and text, icons and outlines turn dark on a light colour and stay white on a dark one. Default is stock Figma, untouched.
+- **Themes.** Darker and OLED, for Figma’s dark mode, or a colour of your own: the panels take it, and text, icons and outlines turn dark on a light colour and stay white on a dark one. A theme puts a Figma that is in light mode into dark mode. Default is stock Figma, untouched.
 - **Accent colour.** Replaces Figma’s blue in the design editor: buttons, selected rows and tools, and on the canvas the selection outline, handles, size badge and ruler highlight.
 - **Tab strip.** The strip above the editor follows the theme too.
 - **Toolbar.** The design editor’s toolbar shows what you choose, in the order you choose. A tool that Figma keeps in a group’s menu can have a button of its own, and a group can be shown without its menu. Things Figma does from its menus can have buttons too: the View menu’s switches, zoom, undo and redo, what it does to a selection, and its panels. Dividers and spaces go between them, and the toolbar can sit in a card over a line of your own text. It can be at the top of the window, or stand down the left or the right of the canvas, and can be docked against the edge it is at, and span it. A toolbar with more tools than the canvas has room for scrolls, and does not run over Figma’s panels.
@@ -34,7 +34,6 @@ This repository holds the proxy and the payload it injects. The Mac app that run
 - **Ruler guides.** The guides dragged out of the rulers can have a colour of your own in place of Figma’s red.
 - **AI features.** Figma’s AI features can be hidden, all of them or one by one: Agents and its mark beside a selection, the suggestions of AI tools, the image and text tools, Rename layers, Add interactions, visual search, Figma Make and the MCP section.
 - **Live changes.** A change to the settings file reaches an open Figma in about a second, without a reload.
-- **Off switch.** A button beside Figma’s help button turns the mod off and on in that page.
 
 ## Run it
 
@@ -96,13 +95,13 @@ Figma.app ──CONNECT──▶ figmod-proxy ──TLS──▶ figma.com
 ```
 
 - **Proxy** (`proxy/figmod-proxy.js`). Intercepts `www.figma.com` and `figma.com` only; every other host is tunnelled blind. WebSockets are forwarded untouched, and so are figma.com’s security headers: the injected script runs under the nonce the page’s own policy names. It serves the current settings at `/__figmod/settings` on loopback, readable by figma.com pages only.
-- **Payload** (`payload/`). `figmod-tools.js` lists the tools of the toolbar’s groups and the actions that can have buttons, with Figma’s icons for them. `figmod-cursors.js` holds Figma’s cursors as shapes, read out of its engine, so that they can be drawn in other colours. `figmod.css` holds the themes and the accent mapping, written against Figma’s own colour tokens. `figmod-apply.js` turns the settings into attributes on `<html>` and computes the accent’s colour ramp. `figmod.js` applies them at load, polls for changes, and adds the off switch.
+- **Payload** (`payload/`). `figmod-tools.js` lists the tools of the toolbar’s groups and the actions that can have buttons, with Figma’s icons for them. `figmod-cursors.js` holds Figma’s cursors as shapes, read out of its engine, so that they can be drawn in other colours. `figmod.css` holds the themes and the accent mapping, written against Figma’s own colour tokens. `figmod-apply.js` turns the settings into attributes on `<html>` and computes the accent’s colour ramp. `figmod.js` applies them at load and polls for changes.
 - **Canvas.** Figma copies its colour tokens from the page into its renderer when a file opens. Colours present at load reach the canvas by themselves; for a change made later, the payload hands the renderer the new tokens and asks for a repaint, through the same two functions Figma uses.
 - **Tab strip.** It is a page inside `Figma.app`, not figma.com, so no proxy sees it. When the proxy launches Figma it opens a DevTools pipe (`--remote-debugging-pipe`) and gives that one page the same stylesheet and settings. No other page is touched over the pipe.
 
 ## Limits
 
-- Themes apply to dark mode only. A light custom colour is drawn with Figma’s own light-mode colours while Figma stays in dark mode, in the design editor only; FigJam, Dev Mode and Slides keep Figma’s dark.
+- Themes apply to dark mode only, so a theme sets Figma’s own theme to dark, once a file is open: in the file browser alone there is nothing to set it with. Back at Default, Figma stays dark. A light custom colour is drawn with Figma’s own light-mode colours while Figma stays in dark mode, in the design editor only; FigJam, Dev Mode and Slides keep Figma’s dark.
 - On a strongly coloured surface of middling lightness, Figma’s coloured text (component names, links) has little contrast. The neutral text is adjusted for it; the coloured text is not.
 - The accent applies to the design editor. FigJam and Dev Mode keep their own colours.
 - The canvas page colour and the default fills for new frames and shapes stay Figma’s own under every theme, so a theme never changes what is written into a document.

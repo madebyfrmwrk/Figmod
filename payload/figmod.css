@@ -22,7 +22,7 @@
  *   data-figmod-text-size                 Figma's text is --figmod-text-scale times its own size
  *   data-figmod-bold-text                 Figma's text is heavier
  *   data-figmod-ai-hidden="agents mcp"    the AI features that are not shown
- *   data-figmod-off                       kill switch: every rule below stops matching
+ *   data-figmod-off                       kill switch: every rule below stops matching. Nothing sets it.
  * and one on an element of payload/figmod.js's own:
  *   data-figmod-selection                 a scope as <body> is one, hidden, with a selection colour's ramps
  *
@@ -992,7 +992,7 @@ html[data-figmod-accent]:not([data-figmod-off], [data-figmod-surface="light"]) [
   --color-fsDevHandoffAutolayoutPadding: #7cc4f8 !important;
   --color-bgannotationblue: #0c8ce9 !important;
 }
-html:not([data-figmod-off]) [data-figmod-selection][data-preferred-theme="light"]
+html:not([data-figmod-off]) [data-figmod-selection][data-preferred-theme="light"],
 html[data-figmod-surface="light"]:not([data-figmod-off]) [data-figmod-selection][data-preferred-theme="dark"],
 html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"]:not([data-editor-theme]),
 html[data-figmod-accent]:not([data-figmod-off]) [data-preferred-theme="light"][data-editor-theme="design"],
@@ -1762,32 +1762,6 @@ html:not([data-figmod-off]) button[data-tooltip="main-menu"] > svg {
 html:not([data-figmod-off]) button[data-tooltip="main-menu"] > svg > * {
   visibility: hidden;
 }
-
-/* ---- Figmod toolbar button (sits beside Figma's help button) ---------------------------- */
-#figmod-btn {
-  position: fixed;
-  z-index: 2147483647;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  margin: 0;
-  border: none;
-  border-radius: 50%;
-  background: #2b2b2b;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-  transition: background .12s ease, transform .1s ease;
-}
-#figmod-btn:hover { background: #3a3a3a; }
-#figmod-btn:active { transform: scale(.93); }
-#figmod-btn .figmod-glyph { width: 17px; height: 17px; display: block; }
-#figmod-btn .figmod-glyph svg { width: 100%; height: 100%; display: block; }
-/* dim when the theme is toggled off, so the button reflects state */
-html[data-figmod-off] #figmod-btn { opacity: .5; }
 
 /* ==== 7. AI features ===================================================================== */
 /* data-figmod-ai-hidden names the AI features that are not shown. Each is hidden where Figma

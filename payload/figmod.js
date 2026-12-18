@@ -3,9 +3,8 @@
  * Runs inside the real Figma renderer, before Figma's own scripts. It:
  *   1. keeps hold of the canvas renderer's colour bindings as Figma sets them up,
  *   2. applies the theme, accent and toolbar from the settings the proxy inlined, then follows
- *      the settings file by polling the proxy,
- *   3. pings the proxy (so we can confirm execution), and
- *   4. mounts the Figmod button beside Figma's help button (switches Figmod off and on).
+ *      the settings file by polling the proxy, and
+ *   3. pings the proxy (so we can confirm execution).
  */
 (function () {
   'use strict';
@@ -881,6 +880,25 @@
     if (actions) actions.run('keyboard-layout-' + layout.toLowerCase().replace(/_/g, '-'), { source: 'toolbar' });
   }
 
+  // ---- Figma's own dark mode ----------------------------------------------------------------
+  // A theme is drawn in Figma's dark mode and does nothing in its light one. So a theme is
+  // given Figma's dark mode, by the action Figma's own Theme menu runs, which tells its other
+  // tabs and the desktop app as the menu does. Figma's choice is light, dark or the system's,
+  // kept in localStorage, and it is made dark only where it comes to light. Once for a theme,
+  // as a layout is: light chosen in Figma afterwards is not pressed on every second.
+  var themeAsked = null;
+
+  function syncMode() {
+    var theme = settings.theme, choice = null;
+    if (theme === themeAsked || !toolRows().length) return;
+    themeAsked = theme;
+    if (!theme || theme === 'default') return;
+    try { choice = localStorage.getItem('global-debug-theme-preference'); } catch (e) {}
+    var light = choice === 'light' || (choice !== 'dark' && !matchMedia('(prefers-color-scheme: dark)').matches);
+    var actions = light && figmaActions();
+    if (actions) actions.run('set-theme-preference', { args: { theme: 'dark' }, source: 'toolbar' });
+  }
+
   // ---- Figma's own switches for AI ----------------------------------------------------------
   // Two of the AI features are not in the page to be hidden. The agents' mark beside a
   // selection is the engine's, drawn on the canvas and clicked there, and a suggestion of an
@@ -888,7 +906,6 @@
   // hiding one is turning that off, by the action the menu runs and only while it is on, as
   // Figma's own offer to turn the mark off does. What was turned off here is noted, so that
   // showing it again turns on what this turned off and never what the user did in Figma.
-  // The page's off switch leaves them be: a preference is every tab's, and the switch one's.
   var PREFERENCES = {
     'canvas-agents': { action: 'toggle-show-chat-on-canvas', preference: 'showChatOnCanvas' },
     suggestions: { action: 'toggle-suggested-ai-actions-preference', preference: 'wantsSuggestedAiActions' }
@@ -939,7 +956,7 @@
   setInterval(function () {
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
-    try { watchCanvas(); syncLayout(); syncShortcuts(); syncPreferences(); } catch (e) {}
+    try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); } catch (e) {}
     if (settings.selectionColor || settings.hideSelection || settings.guideColor) resync();
     fetch(base + '/__figmod/settings').then(function (r) { return r.json(); }).then(function (s) {
       if (reloads === null || !bindings) reloads = s.reloads;
@@ -955,65 +972,4 @@
 
   try { fetch(base + '/__figmod/alive').catch(function () {}); } catch (e) {}
 
-  // ---- Figmod button -----------------------------------------------------------------------
-  var GLYPH = '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" fill="none" viewBox="0 0 5 5"><path fill="#09ce82" d="M.004 3.058a.79.79 0 0 1 1.58 0v.436a.79.79 0 1 1-1.58 0z"/><path fill="#ff7362" d="M3.365 0a.79.79 0 0 1 0 1.579h-.671l-.054-.06L1.348.228A.8.8 0 0 0 .868 0z"/><path fill="#a25aff" d="M2.694 1.579a.79.79 0 0 1-1.17 1.057L.288 1.4c.136.112.31.179.5.179z"/><path fill="#f54e1d" d="M.868 0a.8.8 0 0 1 .48.227L2.64 1.52q.029.028.054.059H.788a.8.8 0 0 1-.5-.179L.23 1.344A.79.79 0 0 1 .055.496.79.79 0 0 1 .788 0z"/></svg>';
-
-  // The bottom-right-most small, visible, roundish control = Figma's help button.
-  function findHelp() {
-    var W = innerWidth, H = innerHeight, best = null, bestScore = -1;
-    var cands = document.querySelectorAll('button, [role="button"], a');
-    for (var i = 0; i < cands.length; i++) {
-      var b = cands[i];
-      if (b.id === 'figmod-btn') continue;
-      var r = b.getBoundingClientRect();
-      if (r.width < 22 || r.width > 52 || r.height < 22 || r.height > 52) continue; // small control
-      if (!(r.bottom > 0 && r.right > 0 && r.top < H && r.left < W)) continue;        // on-screen
-      if (r.bottom < H - 150 || r.right < W - 180) continue;                          // bottom-right corner
-      var score = r.right + r.bottom;
-      if (score > bestScore) { bestScore = score; best = b; }
-    }
-    return best;
-  }
-
-  function toggleTheme(e) {
-    e.preventDefault(); e.stopPropagation();
-    var h = document.documentElement;
-    if (h.hasAttribute('data-figmod-off')) h.removeAttribute('data-figmod-off');
-    else h.setAttribute('data-figmod-off', '');
-    syncTools();
-    resync();
-  }
-
-  function ensureButton() {
-    var btn = document.getElementById('figmod-btn');
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.id = 'figmod-btn';
-      btn.type = 'button';
-      btn.title = 'Figmod — toggle theme';
-      btn.setAttribute('aria-label', 'Figmod');
-      btn.innerHTML = '<span class="figmod-glyph">' + GLYPH + '</span>';
-      btn.addEventListener('click', toggleTheme);
-      (document.body || document.documentElement).appendChild(btn);
-    }
-    var help = findHelp();
-    if (help) {
-      var r = help.getBoundingClientRect();
-      var size = Math.round(r.height);
-      btn.style.width = size + 'px';
-      btn.style.height = size + 'px';
-      btn.style.top = Math.round(r.top) + 'px';
-      btn.style.right = ''; btn.style.bottom = '';
-      var rightEdge = Math.round(r.right) + 8;
-      // place to the right of help; if there's no room, place to its left
-      btn.style.left = (rightEdge + size > innerWidth - 2 ? Math.round(r.left) - 8 - size : rightEdge) + 'px';
-    } else {
-      btn.style.width = '36px'; btn.style.height = '36px';
-      btn.style.left = ''; btn.style.top = '';
-      btn.style.right = '12px'; btn.style.bottom = '12px';
-    }
-  }
-  setInterval(ensureButton, 1500);
-  if (document.body) ensureButton();
-  else document.addEventListener('DOMContentLoaded', ensureButton);
 })();
