@@ -444,6 +444,24 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - The Guides page (named for what it changes; the rulers themselves it leaves) is the
   guides’ colour, set as a selection’s is: a switch, and under it the
   swatches (`SwatchPickerRow`), the colour kept while the switch is off.
+- The Getting Started page, under the home page and over the sidebar’s groups, is a card for
+  each feature (`Tutorial.all` in `GettingStartedView.swift`): a video, a title, a few words
+  and a button to the feature’s page. The videos are on YouTube, named by id, and nil until
+  they are made, when the card says so. A video is YouTube’s picture of it with a play button
+  until it is asked for, and only then a web view (`YouTubePlayer`). One plays at a time, and
+  none once the window is closed, which does not take the page away. The player’s frame is
+  given a page to be on (`baseURL`): YouTube refuses one with none.
+- The Supporters page shows who sponsors the project on GitHub (`Supporters`). GitHub has no
+  public API for that and no token is shipped, so the lists are read from the pieces of HTML
+  its own Sponsors page loads (`/sponsors/madebyfrmwrk/sponsors_partial?filter=active` and
+  `inactive`): a link and a picture a sponsor, and on the first of a piece the address of the
+  next. Sponsors who are private are not in it. An answer that is neither empty nor a piece of
+  the list is a failed reading and leaves the lists kept on disk (`supporters.json`) as they
+  were. Read at most once in ten minutes, however often the page is shown. A long list shows
+  its first 54 and a button for the rest.
+- Help & Feedback is troubleshooting, the known limits and the version, written out in
+  `HelpView.swift`. It and Supporters are the sidebar’s last group, for what is about the
+  project and is not a setting.
 - The AI Features page has a switch that hides all of them and, under it, one a feature
   (`FigmaAIFeature`), on for shown. While all are hidden those show off and cannot be
   changed (the switches alone are disabled, so a long subtitle still opens); the features
