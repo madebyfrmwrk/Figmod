@@ -936,6 +936,128 @@
     });
   }
 
+  // ---- Figma's AI tools that the page does not name -----------------------------------------
+  // Some of what Figma offers for AI has nothing in the page to be told by, no test id and no
+  // id, only words that change with the language: the tools it stands over the toolbar for a
+  // selected image and the items of their More menu, its switches for AI in the main menu's
+  // Preferences and its Object menu, the Prototype tab's buttons. React's record of each has
+  // a name of Figma's own: the control's (recordingKey), that of the boundary Figma loads it
+  // in, which its stand-in while it loads has too (boundaryKey), the name its use is counted
+  // under (name), or, where it has none of them, a name in the call it makes. So each is
+  // marked here with its feature (data-figmod-ai) as it comes into the page, and the
+  // stylesheet hides what is marked. The More button is marked with both the features its
+  // menu holds, and is hidden once both are.
+  var AI_NAMES = {
+    'toolbarView.image.select': 'image-tools',
+    'toolbarView.image.removeBackground': 'image-tools',
+    'toolbarView.image.edit': 'image-tools',
+    'toolbarView.image.expandImage': 'image-tools',
+    'toolbarView.image.boostResolution': 'image-tools',
+    'toolbarView.image.separateIntoLayers': 'image-tools',
+    'toolbarView.image.makeTextEditable': 'image-tools',
+    'toolbarView.image.moreTools': 'image-tools visual-search',
+    'select-area-toolbelt-button': 'image-tools',
+    'remove-background-toolbelt-button': 'image-tools',
+    'edit-image-toolbelt-button': 'image-tools',
+    'expand-image-menu-item': 'image-tools',
+    'boost-resolution-menu-item': 'image-tools',
+    'vectorize-image-menu-item': 'image-tools',
+    'separate-image-layers': 'image-tools',
+    'make-image-text-editable': 'image-tools',
+    'mainMenu.preferences-menu.toggle-ai-sound-notification': 'agents',
+    'mainMenu.preferences-menu.toggle-show-chat-on-canvas': 'canvas-agents',
+    'mainMenu.preferences-menu.toggle-suggested-ai-actions-preference': 'suggestions',
+    'mainMenu.object-menu.create-make-from-design': 'make',
+    'Prototype with Agent from Design Prototype Panel': 'add-interactions',
+    'Build this with code from Design Prototype Panel': 'make',
+    'Send to Figma Make from Prototype Panel': 'make'
+  };
+  var AI_CALLS = [
+    [/\.(?:EXPAND_IMAGE|BOOST_RESOLUTION|VECTORIZE_IMAGE)\b/, 'image-tools'],
+    [/\.(?:IMAGE|DRAW)_SECONDARY_TOOLBAR\b/, 'visual-search']
+  ];
+  var AI_CONTROLS = '[data-secondary-toolbelt] button, [role^="menuitem"], [data-testid="properties-panel"] button';
+  var aiWatch = null;
+
+  function aiName(name) {
+    return typeof name === 'string' && AI_NAMES.hasOwnProperty(name) ? AI_NAMES[name] : null;
+  }
+
+  // The feature a control is of, by the nearest of React's records that names it. A control
+  // with a name of its own is that and nothing an element round it is.
+  function aiControl(el) {
+    var key = Object.keys(el).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
+    for (var fiber = key && el[key], up = 0; fiber && up < 10; fiber = fiber.return, up++) {
+      var props = fiber.memoizedProps;
+      if (!props) continue;
+      if (typeof props.recordingKey === 'string') return aiName(props.recordingKey);
+      var feature = aiName(props.boundaryKey) || aiName(props.name);
+      if (feature) return feature;
+      if (typeof props.onClick !== 'function') continue;
+      var call = String(props.onClick);
+      for (var i = 0; i < AI_CALLS.length; i++) if (AI_CALLS[i][0].test(call)) return AI_CALLS[i][1];
+    }
+    return null;
+  }
+
+  // Whether the settings hide a control: one that is marked, with every feature it is marked with.
+  function aiHidden(el) {
+    var features = el.getAttribute('data-figmod-ai'), hidden = settings.withoutAI || [];
+    return !!features && features.split(' ').every(function (feature) { return hidden.indexOf(feature) >= 0; });
+  }
+
+  // A menu with items of theirs is left with separators that part nothing once those are
+  // hidden: one with nothing shown before it since the last, and the last with nothing shown
+  // after it. Which they are depends on what else the menu holds, so they are marked here
+  // (data-figmod-ai-spare) for the settings as they are, and not left to the stylesheet.
+  function trimMenu(menu) {
+    if (!menu.querySelector(':scope > [data-figmod-ai]')) return;
+    var shown = false, last = null;
+    for (var el = menu.firstElementChild; el; el = el.nextElementSibling) {
+      var role = el.getAttribute('role') || '';
+      if (role === 'separator') {
+        setAttr(el, 'data-figmod-ai-spare', shown ? null : '');
+        if (shown) last = el;
+        shown = false;
+      } else if (role.indexOf('menuitem') === 0 && !aiHidden(el)) {
+        shown = true;
+      }
+    }
+    if (last && !shown) setAttr(last, 'data-figmod-ai-spare', '');
+  }
+
+  // Marks the controls in what has just come into the page, or in all of it.
+  function markAI(root) {
+    var controls = root.querySelectorAll(AI_CONTROLS), menus = root.querySelectorAll('[role="menu"]');
+    for (var i = 0; i < controls.length; i++) setAttr(controls[i], 'data-figmod-ai', aiControl(controls[i]));
+    if (root.matches(AI_CONTROLS)) setAttr(root, 'data-figmod-ai', aiControl(root));
+    var menu = root.closest('[role="menu"]');
+    if (menu) trimMenu(menu);
+    for (i = 0; i < menus.length; i++) trimMenu(menus[i]);
+  }
+
+  // Figma draws them when the selection changes or a menu opens, with no other sign, so the
+  // page is watched while any AI feature is hidden. They are marked as the page changes and
+  // not a frame later, when they would have been seen first. All of the page is gone over
+  // when the settings change, for what was there already and for the separators.
+  function syncAI() {
+    var wanted = (settings.withoutAI || []).length > 0;
+    if (wanted && !aiWatch) {
+      aiWatch = new MutationObserver(function (changes) {
+        for (var i = 0; i < changes.length; i++) {
+          for (var j = 0; j < changes[i].addedNodes.length; j++) {
+            if (changes[i].addedNodes[j].nodeType === 1) markAI(changes[i].addedNodes[j]);
+          }
+        }
+      });
+      aiWatch.observe(document.documentElement, { childList: true, subtree: true });
+    } else if (!wanted && aiWatch) {
+      aiWatch.disconnect();
+      aiWatch = null;
+    }
+    if (wanted) markAI(document.documentElement);
+  }
+
   // ---- settings ----------------------------------------------------------------------------
   // Applied by window.__figmodApply (payload/figmod-apply.js, inlined ahead of this script).
   var apply = window.__figmodApply;
@@ -944,6 +1066,7 @@
   apply(settings);
   syncTools();
   syncCursors();
+  syncAI();
   // The engine reads a few of its colours once and keeps them (the round handles on a shape
   // are the ones seen), so a colour changed since is theirs only in a page loaded again. The
   // settings count the times that was asked for, and a page with an engine that sees the
@@ -966,6 +1089,7 @@
       apply(settings);
       syncTools();
       syncCursors();
+      syncAI();
       resync();
     }).catch(function () {});
   }, 1000);

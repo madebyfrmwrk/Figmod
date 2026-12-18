@@ -344,11 +344,49 @@ There is no build step and no test suite for the proxy and payload. Check change
   that showing the feature again turns on what Figmod turned off and nothing the user turned
   off in Figma. Once for a change of the setting, not every second. A row hidden in the Actions panel is still one of
   Figma’s list, which keeps its place in React: the arrow keys stop on it, and Enter runs it
-  where it is the first (read in Figma’s code; no key was sent to see). Not hidden, having
-  nothing to be told by: the image tools over the toolbar for a selected image (a React
-  `recordingKey` only), the Prototype tab’s buttons, the Agents panel where it is open, and
-  the toolbar’s Agent button, which this account does not have. Not looked at: FigJam,
-  Slides and Dev Mode.
+  where it is the first (read in Figma’s code; no key was sent to see). The same holds for
+  an item hidden in a menu.
+  - **What the page does not name.** Some controls have no test id and no id, only words
+    that change with the language: the tools Figma stands over the toolbar for a selected
+    image (`[data-secondary-toolbelt]`: Select area, Remove background, Edit with prompt)
+    and the items of their More menu, the AI switches of the main menu’s Preferences, Build
+    this with code in its Object menu, the Prototype tab’s button. They were first left out
+    and written down as a limit, and the owner found them under “hide all” (19 December
+    2026). React’s record of each has a name of Figma’s own, and `figmod.js` marks the
+    element with its feature (`data-figmod-ai`, `markAI`) by the nearest that names it: the
+    control’s `recordingKey` (`toolbarView.image.removeBackground`,
+    `mainMenu.preferences-menu.toggle-show-chat-on-canvas`), the `boundaryKey` of the
+    boundary Figma loads it in, which the disabled stand-in shown while it loads has too,
+    the `name` its use is counted under (`Prototype with Agent from Design Prototype
+    Panel`), or, where it has none, a name in the call its `onClick` makes
+    (`.VECTORIZE_IMAGE`, `.IMAGE_SECONDARY_TOOLBAR` for visual search). A control with a
+    `recordingKey` of its own is that and nothing an element round it is. The stylesheet
+    hides what is marked.
+  - Marked as it comes into the page, in the `MutationObserver`’s own callback and from
+    the nodes it was told were added: a frame later (`requestAnimationFrame`) the tools
+    were seen first, and the owner said so. The whole page is gone over only when the
+    settings change.
+  - The More button is marked with both features its menu holds (`image-tools
+    visual-search`) and goes when both do, with the divider before it. Not in Draw mode,
+    whose bar gives its image tools test ids (`image-…-tool`): there the menu can also have
+    Offset vector and Simplify vector, and the button stays. Its items have no
+    `recordingKey` there and are told by their calls.
+  - A menu whose items are hidden is left with separators that part nothing. Which they
+    are depends on what else the menu holds and on the settings, so `trimMenu` marks them
+    (`data-figmod-ai-spare`): one with nothing shown before it since the last, and the last
+    with nothing shown after it. The Prototype button is a section of the panel by itself
+    (`.propertiesPanel`), which goes with it.
+  - The main menu’s AI balance has an id (`mainMenu.ai-balance-…`) and is no one
+    feature’s: it goes when every feature is hidden.
+  - Found with a recorder in the test session while the owner opened each place: what
+    looked like an AI control, its attributes and React’s record of it. Seen hidden there
+    for the first time: a layer’s menu (Build this with code, Find similar designs).
+  - Not hidden: the Agents panel where it is open, the toolbar’s Agent button, which this
+    account does not have, and what a shortcut starts (with an image selected, Q is Select
+    area). Read in Figma’s code and not seen: the Prototype tab’s other two buttons (Build
+    this with code where the agent’s gate is off, Send to Figma Make), the More menu’s
+    Separate into layers and Make text editable, and the Export panel’s rename. Not looked
+    at: the file browser, FigJam, Slides and Dev Mode.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a

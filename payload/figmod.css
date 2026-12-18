@@ -25,6 +25,9 @@
  *   data-figmod-off                       kill switch: every rule below stops matching. Nothing sets it.
  * and one on an element of payload/figmod.js's own:
  *   data-figmod-selection                 a scope as <body> is one, hidden, with a selection colour's ramps
+ * and two that it puts on elements of Figma's:
+ *   data-figmod-ai="image-tools"          an AI control the page does not name, and its feature
+ *   data-figmod-ai-spare                  a menu's separator that parts nothing once those are hidden
  *
  * The script computes the accent's ramp (figmodAccent) and writes it as hex values:
  *   --figmod-d-blue-100 … -1000     blue ramp for dark scopes (500 is the accent)
@@ -1801,6 +1804,35 @@ html[data-figmod-ai-hidden]:not([data-figmod-off]) [data-testid="quick-actions-v
 html[data-figmod-ai-hidden~="rename-layers"]:not([data-figmod-off]) [id^="layerMenu-auto-rename-layers-"],
 html[data-figmod-ai-hidden~="visual-search"]:not([data-figmod-off]) [id^="layerMenu-find-inspiration-"],
 html[data-figmod-ai-hidden~="make"]:not([data-figmod-off]) :is([id^="layerMenu-send-to-make-from-design-"], [id^="layerMenu-create-make-from-design-"]) { display: none !important; }
+
+/* What the page does not name. payload/figmod.js marks each such control with its feature
+ * (data-figmod-ai), from React's record of it: the tools Figma stands over the toolbar for a
+ * selected image and the items of their More menu, its switches for AI in the main menu's
+ * Preferences and its Object menu, the Prototype tab's buttons. It marks the separators of
+ * their menu that part nothing once they are hidden too (data-figmod-ai-spare). The More
+ * button is marked with both the features its menu holds, and goes when both do. */
+html[data-figmod-ai-hidden~="agents"]:not([data-figmod-off]) [data-figmod-ai="agents"],
+html[data-figmod-ai-hidden~="canvas-agents"]:not([data-figmod-off]) [data-figmod-ai="canvas-agents"],
+html[data-figmod-ai-hidden~="suggestions"]:not([data-figmod-off]) [data-figmod-ai="suggestions"],
+html[data-figmod-ai-hidden~="image-tools"]:not([data-figmod-off]) [data-figmod-ai="image-tools"],
+html[data-figmod-ai-hidden~="add-interactions"]:not([data-figmod-off]) [data-figmod-ai="add-interactions"],
+html[data-figmod-ai-hidden~="make"]:not([data-figmod-off]) [data-figmod-ai="make"],
+html[data-figmod-ai-hidden~="visual-search"]:not([data-figmod-off]) [data-figmod-ai="visual-search"],
+html[data-figmod-ai-hidden]:not([data-figmod-off]) [data-figmod-ai-spare] { display: none !important; }
+
+/* The More button, and the divider before it. Not in Draw mode, whose bar gives its image
+ * tools test ids: there the menu can have two vector tools in it as well, and the button
+ * stays for them. */
+html[data-figmod-ai-hidden~="image-tools"][data-figmod-ai-hidden~="visual-search"]:not([data-figmod-off]) [data-secondary-toolbelt]:not(:has(button[data-testid^="image-"][data-testid$="-tool"])) [data-figmod-ai="image-tools visual-search"],
+html[data-figmod-ai-hidden~="image-tools"][data-figmod-ai-hidden~="visual-search"]:not([data-figmod-off]) [data-secondary-toolbelt]:not(:has(button[data-testid^="image-"][data-testid$="-tool"])) div:has(+ div > [data-figmod-ai="image-tools visual-search"]) { display: none !important; }
+
+/* A button of the Prototype tab is a section of the panel by itself, a row with nothing but
+ * the button in it, and the section goes with it. */
+html[data-figmod-ai-hidden~="add-interactions"]:not([data-figmod-off]) .propertiesPanel:has(> div > div > [data-figmod-ai="add-interactions"]),
+html[data-figmod-ai-hidden~="make"]:not([data-figmod-off]) .propertiesPanel:has(> div > div > [data-figmod-ai="make"]) { display: none !important; }
+
+/* The main menu's AI balance is no one feature's: it goes when every one of them is hidden. */
+html[data-figmod-ai-hidden~="agents"][data-figmod-ai-hidden~="canvas-agents"][data-figmod-ai-hidden~="suggestions"][data-figmod-ai-hidden~="image-tools"][data-figmod-ai-hidden~="text-tools"][data-figmod-ai-hidden~="rename-layers"][data-figmod-ai-hidden~="add-interactions"][data-figmod-ai-hidden~="visual-search"][data-figmod-ai-hidden~="make"][data-figmod-ai-hidden~="mcp"]:not([data-figmod-off]) [data-testid="main-menu"] [id^="mainMenu.ai-balance-"] { display: none !important; }
 
 /* Figma MCP: the section the Design tab has for it while nothing is selected. */
 html[data-figmod-ai-hidden~="mcp"]:not([data-figmod-off]) [data-onboarding-key="design-mode-mcp-agents-panel-callout-target"] { display: none !important; }
