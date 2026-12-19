@@ -51,6 +51,7 @@ struct HelpView: View {
                         Text(version)
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
+                        Button("Check for Updates…") { Updater.shared.checkForUpdates() }
                     }
                 }
                 Divider()

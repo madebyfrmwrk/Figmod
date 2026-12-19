@@ -26,6 +26,13 @@
     <true/>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+    <!-- Updates: where Sparkle looks, the key it checks one against, and that it looks by itself. -->
+    <key>SUFeedURL</key>
+    <string>https://figmod.dev/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>Zeoky3M/I5oKqslxY3UD/xXrOn7hX+reP4tysjxDxY8=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Frmwrk Software Private Limited. All rights reserved.</string>
 </dict>

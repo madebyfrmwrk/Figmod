@@ -9,6 +9,11 @@ options:
 configFiles:
   Debug: Support/Signing.xcconfig
   Release: Support/Signing.xcconfig
+# The app's one dependency that is not Apple's: Sparkle, which updates it.
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.7.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -36,6 +41,7 @@ targets:
         type: folder
         buildPhase: resources
     dependencies:
+      - package: Sparkle
       # Starts Figma for the proxy as a program that answers for itself, beside the app's own
       # executable.
       - target: FigmodLaunch

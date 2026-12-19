@@ -7,10 +7,13 @@ struct FigmodApp: App {
     var body: some Scene {
         // The app's only real window is the main window, created by the delegate. This scene
         // exists so the standard menu commands resolve; its blank window is closed at launch.
-        // Only Quit, Close and the Edit menu are kept.
+        // Only Check for Updates, Quit, Close and the Edit menu are kept.
         Settings { EmptyView() }
             .commandsRemoved()
             .commands {
+                CommandGroup(replacing: .appInfo) {
+                    Button("Check for Updates…") { Updater.shared.checkForUpdates() }
+                }
                 CommandGroup(replacing: .appTermination) {
                     Button("Quit Figmod") { NSApp.terminate(nil) }
                         .keyboardShortcut("q")

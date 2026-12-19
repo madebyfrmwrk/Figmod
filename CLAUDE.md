@@ -457,8 +457,24 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - The UI keeps to the system’s look: `NavigationSplitView`, system controls, fills and colours,
   Liquid Glass from the system on macOS 26+ (`glassButtonStyle` falls back to bordered buttons
   before that). No custom palettes or control styles; the owner rejected a lookalike theme.
-- The menu bar is Quit, Close and the Edit menu (`FigmodApp`); the other standard commands are
-  removed. A text field has cut, copy, paste, select all and undo only from the Edit menu’s
+- **Updates** are Sparkle’s (`Updater`, the app’s one dependency that is not Apple’s, as a
+  Swift package). It reads the feed at `SUFeedURL`, `https://figmod.dev/appcast.xml`, which is
+  `public/appcast.xml` of the website’s repository, and takes only an update signed with the
+  key whose public half is `SUPublicEDKey`: the one key Frmwrk’s apps share, kept in the
+  owner’s keychain and never in a repository. It looks once a day by itself, and from Check for
+  Updates in the app’s menu, the menu bar item’s menu and the Help page. Not tried yet: an
+  update put on for real, which is what shows whether the Node.js beside the executable and
+  the launcher come through with their signatures.
+- **A release** is made by `app/scripts/release.sh`, whose header says what it needs: the app
+  built for release and signed with the Developer ID, on a notarized disk image, with the
+  feed’s entry written by Sparkle’s `generate_appcast` (the signature, the deltas from the
+  releases still in `app/releases/`, and the notes from `app/release-notes/<version>.md`).
+  `--publish` puts it on GitHub as the release `v<version>`, the image under its version and
+  again as `Figmod.dmg`, which is what the website’s download button names. The feed is then
+  copied to the website and deployed, last. The script stops if the export has signed
+  Node.js again. Written and not yet run: the first release is its first trial.
+- The menu bar is Check for Updates, Quit, Close and the Edit menu (`FigmodApp`); the other
+  standard commands are removed. A text field has cut, copy, paste, select all and undo only from the Edit menu’s
   key equivalents: without that menu ⌘V in a field does nothing. Every text input in the app
   must take them, so the menu stays.
 - Pages are built with `PageLayout`, `PageSection` and the row views in

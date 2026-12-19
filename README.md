@@ -149,6 +149,6 @@ A security problem is reported in private: see [SECURITY.md](SECURITY.md).
 
 Some of what is here is Figma’s and not Figmod’s to license: Figma’s icons, in `payload/figmod-tools.js` and `app/Resources/Assets.xcassets`, the shapes of its cursors, in `payload/figmod-cursors.js`, and the names of its actions and shortcuts, in `app/Resources/FigmaShortcuts.json`. They are here so that Figmod can draw and name Figma’s own controls as Figma does, and they remain Figma’s.
 
-The app runs the proxy on [Node.js](https://nodejs.org), which is downloaded when the app is built and is under its own license.
+The app runs the proxy on [Node.js](https://nodejs.org) and updates itself with [Sparkle](https://sparkle-project.org). Both are fetched when the app is built, and each is under its own license.
 
 Figma is a trademark of Figma, Inc. Figmod is not affiliated with or endorsed by Figma, Inc.

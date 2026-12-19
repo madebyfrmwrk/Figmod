@@ -26,6 +26,9 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
         // Close the blank window the Settings scene opens at launch.
         NSApp.windows.forEach { $0.orderOut(nil) }
 
+        // Starts Sparkle, which looks for an update on its own schedule from here on.
+        _ = Updater.shared
+
         if showInMenuBar {
             setupStatusItem()
         }
@@ -172,6 +175,7 @@ extension FigmodAppDelegate: NSMenuDelegate {
         let toggle = NSMenuItem(title: controller.status.actionTitle, action: #selector(toggleFigmod), keyEquivalent: "")
         menu.addItem(toggle)
         menu.addItem(.separator())
+        menu.addItem(Updater.shared.makeMenuItem())
         menu.addItem(NSMenuItem(title: "Quit Figmod", action: #selector(quit), keyEquivalent: "q"))
         menu.items.forEach { $0.target = self }
 
