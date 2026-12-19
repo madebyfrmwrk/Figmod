@@ -1,5 +1,8 @@
 <p align="center">
-  <img alt="Figmod: Figma app UI/UX client mod" src="assets/figmod-banner.png" srcset="assets/figmod-banner@2x.png 2x" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/figmod-banner-dark.png">
+    <img alt="Figmod: Figma app UI/UX client mod" src="assets/figmod-banner-light.png" width="100%">
+  </picture>
 </p>
 
 <p align="center">
@@ -14,6 +17,7 @@
   <a href="#how-it-works">How it works</a> &middot;
   <a href="#limits">Limits</a> &middot;
   <a href="#contributing">Contributing</a> &middot;
+  <a href="#sponsor">Sponsor</a> &middot;
   <a href="#license">License</a>
 </p>
 
@@ -34,12 +38,17 @@ This repository holds all of it: the proxy, the payload it injects, and the Mac 
 - **Cursor.** The cursors Figma draws over its canvas can be up to four times their size, and take a fill and an outline colour of your own, as the Mac’s pointer does. The Mac’s own cursors can stand in for Figma’s, where it has them.
 - **Selection.** What is selected on the canvas can have a colour of its own, apart from the accent: its outline, its handles, the plate its size is on and what else the canvas draws in that colour. Or it can be not drawn at all, while it stays selected.
 - **Ruler guides.** The guides dragged out of the rulers can have a colour of your own in place of Figma’s red.
+- **Keyboard shortcuts.** Figma’s actions can have shortcuts of your own, or none, and Figma’s own menus and tooltips show them. Figma’s keyboard layout can be set from the app too.
 - **AI features.** Figma’s AI features can be hidden, all of them or one by one: Agents and its mark beside a selection, the suggestions of AI tools, the image and text tools, Rename layers, Add interactions, visual search, Figma Make and the MCP section.
 - **Live changes.** A change to the settings file reaches an open Figma in about a second, without a reload.
 
 ## Install
 
-Get the Mac app from [figmod.dev](https://figmod.dev). It needs macOS Sonoma or later and the Figma desktop app, and nothing else: Node.js is inside it.
+Download the Mac app from [figmod.dev](https://figmod.dev) or from this repository’s [releases](https://github.com/madebyfrmwrk/Figmod/releases). It needs macOS Sonoma or later and the Figma desktop app, and nothing else: Node.js is inside it.
+
+Open it and click Enable Figmod: Figma restarts through it. The app keeps itself up to date, looking for a new version once a day, or at once from Check for Updates in its menu.
+
+For help, see [figmod.dev/help](https://figmod.dev/help).
 
 ## Build the app
 
@@ -142,6 +151,10 @@ Issues and pull requests are welcome. Before you open a pull request:
 - **Read `CLAUDE.md`.** It records how each feature reaches into Figma, what was tried and thrown out, and how to work against a live Figma without touching the file that is open in it.
 
 A security problem is reported in private: see [SECURITY.md](SECURITY.md).
+
+## Sponsor
+
+Figmod is free, and its sponsors keep it going. If it is useful to you, you can sponsor it on [GitHub Sponsors](https://github.com/sponsors/madebyfrmwrk). Public sponsors are shown on the app’s Supporters page.
 
 ## License
 
