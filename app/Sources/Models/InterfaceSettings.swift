@@ -1,0 +1,516 @@
+import Combine
+import Foundation
+
+/// A look for Figma's interface in dark mode. The raw value is what `settings.json` carries.
+enum FigmaTheme: String, CaseIterable, Identifiable {
+    case standard = "default"
+    case darker
+    case oled
+    /// The user's own, made from `InterfaceSettings.themeColor`.
+    case custom
+
+    var id: Self { self }
+}
+
+/// Something the toolbar at the foot of Figma's design editor can show: a tool of one of its
+/// groups, Actions, the mode switcher, something Figma does from its menus, or a divider or a
+/// space between the others.
+enum FigmaToolbarItem: Hashable, Identifiable {
+    case move, hand, scale
+    case frame, section, slice
+    /// Rectangle, the first of the shape tools.
+    case shape
+    case line, arrow, ellipse, polygon, star, media
+    case pen, pencil
+    case text, textPath
+    case code, spec
+    case comment, sticky, annotation, measurement
+    case actions
+    /// The switch between Draw, Design and the other modes.
+    case modes
+
+    // What Figma does from its View menu, each on or off.
+    case rulers, layoutGuides, pixelGrid, outlines, pixelPreview, cursors, showComments, minimizeUI
+    case zoomFit, zoomSelection, zoom100, undo, redo
+    // What it does to the selection.
+    case component, autoLayout, group, ungroup, frameSelection, mask, union, subtract, intersect, exclude, flatten, outlineStroke
+    case libraries, variables, versionHistory, export, find, eyedropper, present, lastPlugin
+
+    // Between the others. There can be any number of each, told apart by a number.
+    case divider(Int), spacer(Int)
+
+    /// Every item but the dividers and the spaces, by what `settings.json` calls it. The tools
+    /// are in Figma's order, a group's first tool and then the tools of its menu.
+    private static let named: KeyValuePairs<String, FigmaToolbarItem> = [
+        "move": .move, "hand": .hand, "scale": .scale,
+        "frame": .frame, "section": .section, "slice": .slice,
+        "shape": .shape, "line": .line, "arrow": .arrow, "ellipse": .ellipse, "polygon": .polygon, "star": .star, "media": .media,
+        "pen": .pen, "pencil": .pencil,
+        "text": .text, "text-path": .textPath,
+        "code": .code, "spec": .spec,
+        "comment": .comment, "sticky": .sticky, "annotation": .annotation, "measurement": .measurement,
+        "actions": .actions, "modes": .modes,
+        "rulers": .rulers, "layout-guides": .layoutGuides, "pixel-grid": .pixelGrid, "outlines": .outlines,
+        "pixel-preview": .pixelPreview, "cursors": .cursors, "show-comments": .showComments, "minimize-ui": .minimizeUI,
+        "zoom-fit": .zoomFit, "zoom-selection": .zoomSelection, "zoom-100": .zoom100, "undo": .undo, "redo": .redo,
+        "component": .component, "auto-layout": .autoLayout, "group": .group, "ungroup": .ungroup,
+        "frame-selection": .frameSelection, "mask": .mask, "union": .union, "subtract": .subtract, "intersect": .intersect,
+        "exclude": .exclude, "flatten": .flatten, "outline-stroke": .outlineStroke,
+        "libraries": .libraries, "variables": .variables, "version-history": .versionHistory, "export": .export, "find": .find,
+        "eyedropper": .eyedropper, "present": .present, "last-plugin": .lastPlugin,
+    ]
+    private static let items = Dictionary(uniqueKeysWithValues: named.map { ($0.key, $0.value) })
+    private static let names = Dictionary(uniqueKeysWithValues: named.map { ($0.value, $0.key) })
+
+    /// Every item there is one of, in the order the Toolbar page sets them out.
+    static let fixed = named.map(\.value)
+
+    /// What `settings.json` carries: the name, or "divider-1", "spacer-2" and so on.
+    var rawValue: String {
+        switch self {
+        case .divider(let number): "divider-\(number)"
+        case .spacer(let number): "spacer-\(number)"
+        default: Self.names[self] ?? ""
+        }
+    }
+
+    init?(rawValue: String) {
+        if let item = Self.items[rawValue] {
+            self = item
+        } else if let gap = rawValue.wholeMatch(of: /(divider|spacer)-(\d+)/), let number = Int(gap.2) {
+            self = gap.1 == "divider" ? .divider(number) : .spacer(number)
+        } else {
+            return nil
+        }
+    }
+
+    var id: Self { self }
+
+    /// The kinds of item, as the Toolbar page sets them out.
+    enum Kind: CaseIterable {
+        case tool, view, navigation, selection, panel, gap
+    }
+
+    var kind: Kind {
+        switch self {
+        case .move, .hand, .scale, .frame, .section, .slice, .shape, .line, .arrow, .ellipse, .polygon, .star, .media,
+             .pen, .pencil, .text, .textPath, .code, .spec, .comment, .sticky, .annotation, .measurement, .actions, .modes:
+            return .tool
+        case .rulers, .layoutGuides, .pixelGrid, .outlines, .pixelPreview, .cursors, .showComments, .minimizeUI:
+            return .view
+        case .zoomFit, .zoomSelection, .zoom100, .undo, .redo:
+            return .navigation
+        case .component, .autoLayout, .group, .ungroup, .frameSelection, .mask, .union, .subtract, .intersect, .exclude, .flatten, .outlineStroke:
+            return .selection
+        case .libraries, .variables, .versionHistory, .export, .find, .eyedropper, .present, .lastPlugin:
+            return .panel
+        case .divider, .spacer:
+            return .gap
+        }
+    }
+
+    /// A line between two items, the height of the toolbar.
+    var isDivider: Bool {
+        if case .divider = self { true } else { false }
+    }
+
+    /// A gap between two items, as wide as the one Figma leaves.
+    var isSpacer: Bool {
+        if case .spacer = self { true } else { false }
+    }
+
+    /// Figma's own arrangement: each group by its first tool, then Actions and the modes.
+    static let stock: [FigmaToolbarItem] = [.move, .frame, .shape, .pen, .text, .code, .comment, .actions, .modes]
+
+    /// Whether it is the first tool of a group, which Figma shows with a menu of the others.
+    var hasMenu: Bool {
+        switch self {
+        case .move, .frame, .shape, .pen, .text, .code, .comment: return true
+        default: return false
+        }
+    }
+}
+
+/// A mode of the toolbar's mode switcher, in Figma's order. The raw value is what
+/// `settings.json` carries.
+enum FigmaToolbarMode: String, CaseIterable, Identifiable {
+    case draw, design, motion, dev
+
+    var id: Self { self }
+}
+
+/// An AI feature of Figma's that can be hidden, wherever Figma offers it. The raw value is what
+/// `settings.json` carries.
+enum FigmaAIFeature: String, CaseIterable, Identifiable {
+    case agents
+    case canvasAgents = "canvas-agents"
+    case suggestions
+    case imageTools = "image-tools"
+    case textTools = "text-tools"
+    case renameLayers = "rename-layers"
+    case addInteractions = "add-interactions"
+    case visualSearch = "visual-search"
+    case make
+    case mcp
+
+    var id: Self { self }
+}
+
+/// Where the toolbar is in Figma's window: at the foot, where Figma has it, at the top, or down
+/// a side of the canvas. The raw value is what `settings.json` carries.
+enum FigmaToolbarPosition: String, CaseIterable, Identifiable {
+    case bottom, top, left, right
+
+    var id: Self { self }
+
+    /// Whether the toolbar there stands, its tools one over another.
+    var stands: Bool { self == .left || self == .right }
+}
+
+/// How the mod restyles Figma: the theme, the accent colour, the editor's toolbar, the size and
+/// weight of its text, the cursors over its canvas, how a selection and the rulers' guides are
+/// drawn on it and which of its AI features are hidden.
+///
+/// Kept in `settings.json`, which the proxy reads on every request and the payload polls, so a
+/// change here reaches a running Figma without a restart. The file is the only store.
+@MainActor
+final class InterfaceSettings: ObservableObject {
+    nonisolated static let fileURL = URL.figmodSupport.appendingPathComponent("settings.json")
+
+    /// Figma's own accent in dark mode.
+    nonisolated static let figmaBlue = "#0c8ce9"
+
+    /// `.custom` only while there is a `themeColor`.
+    @Published var theme: FigmaTheme {
+        didSet { if theme != oldValue { scheduleSave() } }
+    }
+
+    /// "#rrggbb" in lowercase: the colour of Figma's panels under the custom theme, or nil
+    /// while none has been chosen. Kept under the other themes, for the custom one to come
+    /// back to.
+    @Published var themeColor: String? {
+        didSet { if themeColor != oldValue { scheduleSave() } }
+    }
+
+    /// "#rrggbb" in lowercase, or nil for Figma's own blue.
+    @Published var accent: String? {
+        didSet { if accent != oldValue { scheduleSave() } }
+    }
+
+    /// Every change to how Figma looks, as it is made.
+    let changes = PassthroughSubject<Void, Never>()
+
+    /// The toolbar's items that are shown, in order. Figma keeps Move and the mode switcher
+    /// apart from the rest: one is first when it is shown, the other last.
+    @Published var toolbar: [FigmaToolbarItem] {
+        didSet { if toolbar != oldValue { scheduleSave() } }
+    }
+
+    /// The groups that are shown as their first tool alone, without the menu of the others.
+    @Published var toolbarWithoutMenus: Set<FigmaToolbarItem> {
+        didSet { if toolbarWithoutMenus != oldValue { scheduleSave() } }
+    }
+
+    /// The modes the mode switcher is shown without.
+    @Published var toolbarWithoutModes: Set<FigmaToolbarMode> {
+        didSet { if toolbarWithoutModes != oldValue { scheduleSave() } }
+    }
+
+    /// The shortcuts the user has changed, by Figma's action: each has another shortcut, or none.
+    @Published var shortcuts: [String: ShortcutChange] {
+        didSet { if shortcuts != oldValue { scheduleSave() } }
+    }
+
+    /// Figma's keyboard layout, by Figma's name for it, or nil to leave Figma its own choice.
+    @Published var keyboardLayout: String? {
+        didSet { if keyboardLayout != oldValue { scheduleSave() } }
+    }
+
+    /// The size of the text of Figma's interface in points, one of `textSizes`, or nil for
+    /// Figma's own.
+    @Published var textSize: Int? {
+        didSet { if textSize != oldValue { scheduleSave() } }
+    }
+
+    /// Whether the text of Figma's interface is heavier than Figma has it.
+    @Published var isTextBold: Bool {
+        didSet { if isTextBold != oldValue { scheduleSave() } }
+    }
+
+    /// How many times their own size the cursors over Figma's canvas are, one of `cursorSizes`,
+    /// or nil for Figma's own.
+    @Published var cursorSize: Double? {
+        didSet { if cursorSize != oldValue { scheduleSave() } }
+    }
+
+    /// "#rrggbb" in lowercase: what those cursors have for Figma's black, or nil for black.
+    @Published var cursorFill: String? {
+        didSet { if cursorFill != oldValue { scheduleSave() } }
+    }
+
+    /// "#rrggbb" in lowercase: what they have for Figma's white, or nil for white.
+    @Published var cursorOutline: String? {
+        didSet { if cursorOutline != oldValue { scheduleSave() } }
+    }
+
+    /// Whether the system's own cursors are shown over the canvas in place of those Figma
+    /// draws, wherever the system has one.
+    @Published var usesSystemCursors: Bool {
+        didSet { if usesSystemCursors != oldValue { scheduleSave() } }
+    }
+
+    /// Whether what is selected on the canvas has `selectionColor`, and not the accent.
+    @Published var overridesSelectionColor: Bool {
+        didSet { if overridesSelectionColor != oldValue { scheduleSave() } }
+    }
+
+    /// "#rrggbb" in lowercase: the colour of a selection on the canvas while it has one of its
+    /// own. Kept while it has not, for when it has again.
+    @Published var selectionColor: String {
+        didSet { if selectionColor != oldValue { scheduleSave() } }
+    }
+
+    /// Whether a selection's outline, its handles and its size are not drawn.
+    @Published var hidesSelection: Bool {
+        didSet { if hidesSelection != oldValue { scheduleSave() } }
+    }
+
+    /// Whether the rulers' guides have `guideColor`, and not Figma's red.
+    @Published var overridesGuideColor: Bool {
+        didSet { if overridesGuideColor != oldValue { scheduleSave() } }
+    }
+
+    /// "#rrggbb" in lowercase: the colour of the rulers' guides while they have one of their
+    /// own. Kept while they have not, for when they have again.
+    @Published var guideColor: String {
+        didSet { if guideColor != oldValue { scheduleSave() } }
+    }
+
+    /// Whether every AI feature of Figma's is hidden.
+    @Published var hidesAI: Bool {
+        didSet { if hidesAI != oldValue { scheduleSave() } }
+    }
+
+    /// The AI features that are hidden while not all of them are. Kept while all are, for when
+    /// they are not again.
+    @Published var hiddenAIFeatures: Set<FigmaAIFeature> {
+        didSet { if hiddenAIFeatures != oldValue { scheduleSave() } }
+    }
+
+    /// How many times Figma's pages have been asked to load again. Each one with an engine
+    /// does when it sees this move.
+    private var reloads: Int {
+        didSet { scheduleSave() }
+    }
+
+    @Published var toolbarPosition: FigmaToolbarPosition {
+        didSet { if toolbarPosition != oldValue { scheduleSave() } }
+    }
+
+    /// Whether the toolbar is against the edge it is at, with square corners, and not clear of it.
+    @Published var isToolbarDocked: Bool {
+        didSet { if isToolbarDocked != oldValue { scheduleSave() } }
+    }
+
+    /// Whether the toolbar, docked, is as long as the edge it is against. Kept while it is not
+    /// docked, for when it is again.
+    @Published var toolbarSpansEdge: Bool {
+        didSet { if toolbarSpansEdge != oldValue { scheduleSave() } }
+    }
+
+    /// Whether the toolbar keeps clear of Figma's rulers while they are shown, and is not over
+    /// them: its distance from the edge, or none when it is docked, is from the ruler.
+    @Published var toolbarRespectsRulers: Bool {
+        didSet { if toolbarRespectsRulers != oldValue { scheduleSave() } }
+    }
+
+    /// Whether the toolbar is set in a card over `toolbarMessage`.
+    @Published var showsToolbarMessage: Bool {
+        didSet { if showsToolbarMessage != oldValue { scheduleSave() } }
+    }
+
+    /// One line, kept while it is not shown for when it is again.
+    @Published var toolbarMessage: String {
+        didSet { if toolbarMessage != oldValue { scheduleSave() } }
+    }
+
+    /// The side of the toolbar the message is on, or nil for the side that faces the edge the
+    /// toolbar is at. A side the toolbar has no message on where it is now, the left of one
+    /// that lies, is as good as nil: `shownToolbarMessageSide`.
+    @Published var toolbarMessageSide: FigmaToolbarPosition? {
+        didSet { if toolbarMessageSide != oldValue { scheduleSave() } }
+    }
+
+    /// The side of the toolbar the message is on, where the toolbar is now: over or under one
+    /// that lies, left or right of one that stands.
+    var shownToolbarMessageSide: FigmaToolbarPosition {
+        guard let side = toolbarMessageSide, side.stands == toolbarPosition.stands else { return toolbarPosition }
+        return side
+    }
+
+    /// As many items as the proxy lets through: past it, it takes the toolbar for Figma's own.
+    nonisolated static let toolbarLimit = 64
+
+    /// The size of the body text of Figma's interface, in points.
+    nonisolated static let figmaTextSize = 11
+    /// The sizes it can be given, which are as many as the proxy lets through. Past them
+    /// Figma's rows cut their text short.
+    nonisolated static let textSizes = 12...16
+
+    /// The sizes the cursors can be given, which are those the proxy lets through: at the
+    /// largest, a pixel of Figma's picture of a cursor is a pixel of a 2x display.
+    nonisolated static let cursorSizes = [1.5, 2, 2.5, 3, 3.5, 4]
+
+    nonisolated static let defaultToolbarMessage = "Modded by Figmod  /  figmod.dev"
+    /// As many characters as the proxy lets through.
+    nonisolated static let toolbarMessageLimit = 80
+
+    private var pendingSave: Task<Void, Never>?
+
+    /// A missing or unreadable file, or a value that is not valid, means the default. So does
+    /// the custom theme without its colour.
+    init() {
+        let stored = (try? Data(contentsOf: Self.fileURL))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        let color = { (key: String) in
+            (stored?[key] as? String)
+                .flatMap { $0.wholeMatch(of: /#[0-9a-fA-F]{6}/) }
+                .map { $0.output.lowercased() }
+        }
+        let theme = (stored?["theme"] as? String).flatMap(FigmaTheme.init) ?? .standard
+        let themeColor = color("themeColor")
+        self.theme = theme == .custom && themeColor == nil ? .standard : theme
+        self.themeColor = themeColor
+        accent = color("accent")
+
+        // Each item once, and the two Figma pins where it pins them.
+        var shown: [FigmaToolbarItem] = []
+        for item in (stored?["toolbar"] as? [String])?.compactMap(FigmaToolbarItem.init) ?? FigmaToolbarItem.stock
+        where !shown.contains(item) && item != .move && item != .modes {
+            shown.append(item)
+        }
+        let named = stored?["toolbar"] as? [String]
+        if named?.contains(FigmaToolbarItem.move.rawValue) ?? true { shown.insert(.move, at: 0) }
+        if named?.contains(FigmaToolbarItem.modes.rawValue) ?? true { shown.append(.modes) }
+        toolbar = shown
+        toolbarWithoutMenus = Set(
+            ((stored?["toolbarWithoutMenus"] as? [String]) ?? []).compactMap(FigmaToolbarItem.init).filter(\.hasMenu)
+        )
+        toolbarWithoutModes = Set(((stored?["toolbarWithoutModes"] as? [String]) ?? []).compactMap(FigmaToolbarMode.init))
+        shortcuts = ((stored?["shortcuts"] as? [String: Any]) ?? [:]).compactMapValues { value in
+            if value is NSNull { return .off }
+            return (value as? String).flatMap(FigmaShortcut.init(text:)).map(ShortcutChange.to)
+        }
+        let layout = stored?["keyboardLayout"] as? String
+        keyboardLayout = FigmaShortcutCatalog.shared.layouts.contains { $0.id == layout } ? layout : nil
+        textSize = (stored?["textSize"] as? Int).flatMap { Self.textSizes.contains($0) ? $0 : nil }
+        isTextBold = stored?["boldText"] as? Bool ?? false
+        cursorSize = (stored?["cursorSize"] as? Double).flatMap { Self.cursorSizes.contains($0) ? $0 : nil }
+        cursorFill = color("cursorFill")
+        cursorOutline = color("cursorOutline")
+        usesSystemCursors = stored?["systemCursors"] as? Bool ?? false
+        overridesSelectionColor = stored?["overrideSelectionColor"] as? Bool ?? false
+        selectionColor = color("selectionColor") ?? Self.figmaBlue
+        hidesSelection = stored?["hideSelection"] as? Bool ?? false
+        overridesGuideColor = stored?["overrideGuideColor"] as? Bool ?? false
+        guideColor = color("guideColor") ?? Self.figmaBlue
+        hidesAI = stored?["hideAI"] as? Bool ?? false
+        reloads = stored?["reloads"] as? Int ?? 0
+        hiddenAIFeatures = Set(((stored?["withoutAI"] as? [String]) ?? []).compactMap(FigmaAIFeature.init))
+        toolbarPosition = (stored?["toolbarPosition"] as? String).flatMap(FigmaToolbarPosition.init) ?? .bottom
+        isToolbarDocked = stored?["toolbarDocked"] as? Bool ?? false
+        toolbarSpansEdge = stored?["toolbarSpansEdge"] as? Bool ?? true
+        toolbarRespectsRulers = stored?["toolbarRespectsRulers"] as? Bool ?? true
+        showsToolbarMessage = stored?["showToolbarMessage"] as? Bool ?? false
+        toolbarMessage = stored?["toolbarMessage"] as? String ?? Self.defaultToolbarMessage
+        toolbarMessageSide = (stored?["toolbarMessagePosition"] as? String).flatMap(FigmaToolbarPosition.init)
+        loadedCanvasColor = canvasColor
+    }
+
+    /// The colour panel reports every step of a drag. The first change schedules one write a
+    /// moment later, which takes whatever the values are by then.
+    /// The colour the canvas draws a selection in, where it is not Figma's own: the
+    /// selection's while it has one, and the accent otherwise.
+    private var canvasColor: String? {
+        overridesSelectionColor ? selectionColor : accent
+    }
+
+    /// That colour as it was when Figma's files were last loaded. Figma's engine keeps a few
+    /// of its colours from the first time it draws with them, so one changed since is in all
+    /// of the canvas only once they load again.
+    @Published private var loadedCanvasColor: String?
+
+    var needsReload: Bool {
+        canvasColor != loadedCanvasColor
+    }
+
+    /// Figma's files have loaded with the settings as they are.
+    func figmaDidLoad() {
+        loadedCanvasColor = canvasColor
+    }
+
+    /// Have Figma's open files load again.
+    func reloadFigma() {
+        reloads += 1
+        figmaDidLoad()
+    }
+
+    private func scheduleSave() {
+        changes.send()
+        guard pendingSave == nil else { return }
+        pendingSave = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            self?.save()
+        }
+    }
+
+    /// Write a change that is still waiting. On quit, which would otherwise lose it.
+    func flush() {
+        guard let pendingSave else { return }
+        pendingSave.cancel()
+        save()
+    }
+
+    private func save() {
+        pendingSave = nil
+        let json: [String: Any] = [
+            "theme": theme.rawValue,
+            "themeColor": themeColor ?? NSNull(),
+            "accent": accent ?? NSNull(),
+            // Figma's own arrangement is none of ours.
+            "toolbar": toolbar == FigmaToolbarItem.stock ? NSNull() : toolbar.map(\.rawValue),
+            "toolbarWithoutMenus": FigmaToolbarItem.fixed.filter(toolbarWithoutMenus.contains).map(\.rawValue),
+            "toolbarWithoutModes": FigmaToolbarMode.allCases.filter(toolbarWithoutModes.contains).map(\.rawValue),
+            "shortcuts": shortcuts.mapValues { change -> Any in
+                if case .to(let shortcut) = change { shortcut.text } else { NSNull() }
+            },
+            "keyboardLayout": keyboardLayout ?? NSNull(),
+            "textSize": textSize ?? NSNull(),
+            "boldText": isTextBold,
+            "cursorSize": cursorSize ?? NSNull(),
+            "cursorFill": cursorFill ?? NSNull(),
+            "cursorOutline": cursorOutline ?? NSNull(),
+            "systemCursors": usesSystemCursors,
+            "overrideSelectionColor": overridesSelectionColor,
+            "selectionColor": selectionColor,
+            "hideSelection": hidesSelection,
+            "overrideGuideColor": overridesGuideColor,
+            "guideColor": guideColor,
+            "hideAI": hidesAI,
+            "reloads": reloads,
+            "withoutAI": FigmaAIFeature.allCases.filter(hiddenAIFeatures.contains).map(\.rawValue),
+            "toolbarPosition": toolbarPosition.rawValue,
+            "toolbarDocked": isToolbarDocked,
+            "toolbarSpansEdge": toolbarSpansEdge,
+            "toolbarRespectsRulers": toolbarRespectsRulers,
+            "showToolbarMessage": showsToolbarMessage,
+            "toolbarMessage": toolbarMessage,
+            "toolbarMessagePosition": toolbarMessageSide?.rawValue ?? NSNull(),
+        ]
+        do {
+            try JSONSerialization.data(withJSONObject: json).write(to: Self.fileURL, options: .atomic)
+        } catch {
+            NSLog("Figmod: Saving settings failed: \(error)")
+        }
+    }
+}

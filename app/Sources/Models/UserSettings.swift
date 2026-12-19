@@ -1,0 +1,29 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+/// App-level preferences, persisted in `UserDefaults`.
+@MainActor
+final class UserSettings: ObservableObject {
+    /// Read from the system, which the user can also change in Login Items.
+    var launchAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            objectWillChange.send()
+            do {
+                if newValue {
+                    try SMAppService.mainApp.register()
+                } else {
+                    try SMAppService.mainApp.unregister()
+                }
+            } catch {
+                NSLog("Figmod: Launch at login failed: \(error)")
+            }
+        }
+    }
+
+    @AppStorage("showInMenuBar") var showInMenuBar: Bool = true
+
+    /// Whether opening the app enables Figmod, which relaunches Figma.
+    static let enableAtLaunchKey = "enableAtLaunch"
+}

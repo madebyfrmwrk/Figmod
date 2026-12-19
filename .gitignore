@@ -1,8 +1,13 @@
 # macOS
 .DS_Store
 
-# The Mac app is kept out of this repository
-app/
+# The Mac app: what is built or fetched, the project XcodeGen writes from project.yml, and
+# the signing team of whoever is building
+app/build/
+app/Vendor/
+app/Figmod.xcodeproj/
+app/Local.xcconfig
+xcuserdata/
 
 # Node
 node_modules/

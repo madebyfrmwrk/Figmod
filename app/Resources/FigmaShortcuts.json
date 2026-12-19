@@ -1,0 +1,5075 @@
+{
+ "sections": [
+  {
+   "name": "Tools",
+   "rows": [
+    {
+     "action": "set-tool-default",
+     "name": "Move tool"
+    },
+    {
+     "action": "set-tool-frame",
+     "name": "Frame tool"
+    },
+    {
+     "action": "set-tool-pen",
+     "name": "Pen tool"
+    },
+    {
+     "action": "set-tool-sticky",
+     "name": "Sticky note"
+    },
+    {
+     "action": "set-tool-pencil",
+     "name": "Pencil tool"
+    },
+    {
+     "action": "set-tool-type",
+     "name": "Text tool"
+    },
+    {
+     "action": "set-tool-rectangle",
+     "name": "Rectangle tool"
+    },
+    {
+     "action": "set-tool-ellipse",
+     "name": "Ellipse tool"
+    },
+    {
+     "action": "set-tool-line",
+     "name": "Line tool"
+    },
+    {
+     "action": "set-tool-arrow",
+     "name": "Arrow tool"
+    },
+    {
+     "action": "set-tool-comments",
+     "name": "View comments"
+    },
+    {
+     "action": "set-tool-annotate",
+     "name": "Annotation tool"
+    },
+    {
+     "action": "toggle-dropper",
+     "name": "Pick color"
+    },
+    {
+     "action": "set-tool-slice",
+     "name": "Slice tool"
+    },
+    {
+     "action": "toggle-menu",
+     "name": "Actions…"
+    }
+   ]
+  },
+  {
+   "name": "View",
+   "rows": [
+    {
+     "action": "toggle-ui",
+     "name": "Show/Hide UI"
+    },
+    {
+     "action": "toggle-multiplayer-cursors",
+     "name": "Multiplayer cursors"
+    },
+    {
+     "action": "toggle-rulers",
+     "name": "Rulers"
+    },
+    {
+     "action": "toggle-outlines",
+     "name": "Show outlines"
+    },
+    {
+     "action": "toggle-pixel-preview",
+     "name": "Pixel preview"
+    },
+    {
+     "action": "toggle-shown-layout-grids",
+     "name": "Layout guides"
+    },
+    {
+     "action": "toggle-grid",
+     "name": "Pixel grid"
+    },
+    {
+     "action": "toggle-layers",
+     "name": "Open layers panel"
+    },
+    {
+     "action": "toggle-publish",
+     "name": "Show assets"
+    },
+    {
+     "action": "toggle-library",
+     "name": "Team library"
+    },
+    {
+     "action": "show-design-panel",
+     "name": "Open design panel"
+    },
+    {
+     "action": "show-prototype-panel",
+     "name": "Open prototype panel"
+    }
+   ]
+  },
+  {
+   "name": "Zoom",
+   "rows": [
+    {
+     "action": "zoom-in",
+     "name": "Zoom in"
+    },
+    {
+     "action": "zoom-out",
+     "name": "Zoom out"
+    },
+    {
+     "action": "zoom-reset",
+     "name": "Zoom to 100%"
+    },
+    {
+     "action": "zoom-to-fit",
+     "name": "Zoom to fit"
+    },
+    {
+     "action": "zoom-to-selection",
+     "name": "Zoom to selection"
+    },
+    {
+     "action": "next-artboard",
+     "name": "Zoom to next frame"
+    },
+    {
+     "action": "previous-artboard",
+     "name": "Zoom to previous frame"
+    },
+    {
+     "action": "page-previous",
+     "name": "Previous page"
+    },
+    {
+     "action": "page-next",
+     "name": "Next page"
+    },
+    {
+     "action": "previous-artboard-same-zoom",
+     "name": "Find previous frame"
+    },
+    {
+     "action": "next-artboard-same-zoom",
+     "name": "Find next frame"
+    }
+   ]
+  },
+  {
+   "name": "Text",
+   "rows": [
+    {
+     "action": "toggle-bold",
+     "name": "Bold"
+    },
+    {
+     "action": "text-toggle-italic",
+     "name": "Italic"
+    },
+    {
+     "action": "text-toggle-underline",
+     "name": "Underline"
+    },
+    {
+     "action": "text-edit-hyperlink",
+     "name": "Create link"
+    },
+    {
+     "action": "text-toggle-strikethrough",
+     "name": "Strikethrough"
+    },
+    {
+     "action": "text-toggle-unordered-list",
+     "name": "Bulleted list"
+    },
+    {
+     "action": "text-toggle-ordered-list",
+     "name": "Numbered list"
+    },
+    {
+     "action": "text-align-left",
+     "name": "Text align left"
+    },
+    {
+     "action": "text-align-center",
+     "name": "Text align center"
+    },
+    {
+     "action": "text-align-right",
+     "name": "Text align right"
+    },
+    {
+     "action": "text-align-justified",
+     "name": "Text align justified"
+    },
+    {
+     "action": "text-font-size-decrease",
+     "name": "Decrease font size"
+    },
+    {
+     "action": "text-font-size-increase",
+     "name": "Increase font size"
+    },
+    {
+     "action": "text-bold-decrease",
+     "name": "Decrease font weight"
+    },
+    {
+     "action": "text-bold-increase",
+     "name": "Increase font weight"
+    },
+    {
+     "action": "text-letter-spacing-decrease",
+     "name": "Decrease letter spacing"
+    },
+    {
+     "action": "text-letter-spacing-increase",
+     "name": "Increase letter spacing"
+    },
+    {
+     "action": "text-line-height-decrease",
+     "name": "Decrease line height"
+    },
+    {
+     "action": "text-line-height-increase",
+     "name": "Increase line height"
+    }
+   ]
+  },
+  {
+   "name": "Shape",
+   "rows": [
+    {
+     "action": "set-tool-paint-bucket",
+     "name": "Paint"
+    },
+    {
+     "action": "remove-fill",
+     "name": "Remove fill"
+    },
+    {
+     "action": "remove-stroke",
+     "name": "Remove stroke"
+    },
+    {
+     "action": "swap-fill-and-stroke",
+     "name": "Swap fill and stroke"
+    },
+    {
+     "action": "outline-stroke",
+     "name": "Outline stroke"
+    },
+    {
+     "action": "flatten-selection",
+     "name": "Flatten"
+    },
+    {
+     "action": "join-selection",
+     "name": "Join selection"
+    },
+    {
+     "action": "smooth-join-selection",
+     "name": "Smooth join selection"
+    },
+    {
+     "action": "delete-and-heal-selection",
+     "name": "Delete and heal selection"
+    }
+   ]
+  },
+  {
+   "name": "Selection",
+   "rows": [
+    {
+     "action": "select-all",
+     "name": "Select all"
+    },
+    {
+     "action": "select-inverse",
+     "name": "Select inverse"
+    },
+    {
+     "action": "select-child",
+     "name": "Select children"
+    },
+    {
+     "action": "select-parent",
+     "name": "Select parent"
+    },
+    {
+     "action": "select-next-sibling",
+     "name": "Select next sibling"
+    },
+    {
+     "action": "select-previous-sibling",
+     "name": "Select previous sibling"
+    },
+    {
+     "action": "select-matching",
+     "name": "Select matching layers"
+    },
+    {
+     "action": "group-selection",
+     "name": "Group selection"
+    },
+    {
+     "action": "ungroup-selection",
+     "name": "Ungroup selection"
+    },
+    {
+     "action": "frame-selection",
+     "name": "Frame selection"
+    },
+    {
+     "action": "toggle-shown-for-selected-nodes",
+     "name": "Show/Hide selection"
+    },
+    {
+     "action": "toggle-locked-for-selected-nodes",
+     "name": "Lock/Unlock selection"
+    }
+   ]
+  },
+  {
+   "name": "Edit",
+   "rows": [
+    {
+     "action": "paste-to-replace",
+     "name": "Paste to replace"
+    },
+    {
+     "action": "paste-over-selection",
+     "name": "Paste over selection"
+    },
+    {
+     "action": "duplicate-in-place",
+     "name": "Duplicate"
+    },
+    {
+     "action": "rename-selection",
+     "name": "Rename selection"
+    },
+    {
+     "action": "export-selected-exportables",
+     "name": "Export"
+    },
+    {
+     "action": "canvas-search",
+     "name": "Find"
+    },
+    {
+     "action": "copy-as-png",
+     "name": "Copy as PNG"
+    },
+    {
+     "action": "copy-properties",
+     "name": "Copy properties"
+    },
+    {
+     "action": "paste-properties",
+     "name": "Paste properties"
+    }
+   ]
+  },
+  {
+   "name": "Transform",
+   "rows": [
+    {
+     "action": "flip-horizontal",
+     "name": "Flip horizontal"
+    },
+    {
+     "action": "flip-vertical",
+     "name": "Flip vertical"
+    },
+    {
+     "action": "mask-selection",
+     "name": "Use as mask"
+    },
+    {
+     "action": "place",
+     "name": "Place image/video…"
+    },
+    {
+     "action": "set-opacity-1",
+     "name": "Set opacity to 10%"
+    },
+    {
+     "action": "set-opacity-5",
+     "name": "Set opacity to 50%"
+    },
+    {
+     "action": "set-opacity-0",
+     "name": "Set opacity to 100%"
+    }
+   ]
+  },
+  {
+   "name": "Arrange",
+   "rows": [
+    {
+     "action": "bring-forward",
+     "name": "Bring forward"
+    },
+    {
+     "action": "send-backward",
+     "name": "Send backward"
+    },
+    {
+     "action": "bring-to-front",
+     "name": "Bring to front"
+    },
+    {
+     "action": "send-to-back",
+     "name": "Send to back"
+    },
+    {
+     "action": "align-left",
+     "name": "Align left"
+    },
+    {
+     "action": "align-right",
+     "name": "Align right"
+    },
+    {
+     "action": "align-top",
+     "name": "Align top"
+    },
+    {
+     "action": "align-bottom",
+     "name": "Align bottom"
+    },
+    {
+     "action": "align-horizontal-center",
+     "name": "Align horizontal centers"
+    },
+    {
+     "action": "align-vertical-center",
+     "name": "Align vertical centers"
+    },
+    {
+     "action": "distribute-horizontal-spacing",
+     "name": "Distribute horizontal spacing"
+    },
+    {
+     "action": "distribute-vertical-spacing",
+     "name": "Distribute vertical spacing"
+    },
+    {
+     "action": "tidy-up",
+     "name": "Tidy up"
+    },
+    {
+     "action": "stack-selection",
+     "name": "Add auto layout"
+    },
+    {
+     "action": "unstack-selection",
+     "name": "Remove auto layout"
+    },
+    {
+     "action": "run-multi-stack-auto-layout",
+     "name": "Suggest auto layout"
+    }
+   ]
+  },
+  {
+   "name": "Components",
+   "rows": [
+    {
+     "action": "create-symbol",
+     "name": "Create component"
+    },
+    {
+     "action": "detach-instance",
+     "name": "Detach instance"
+    },
+    {
+     "action": "convert-to-slot",
+     "name": "Convert to slot"
+    },
+    {
+     "action": "component-insert",
+     "name": "Component search"
+    }
+   ]
+  }
+ ],
+ "layouts": [
+  {
+   "id": "US_QWERTY",
+   "name": "U.S. QWERTY"
+  },
+  {
+   "id": "DVORAK",
+   "name": "U.S. Dvorak"
+  },
+  {
+   "id": "GERMAN",
+   "name": "German"
+  },
+  {
+   "id": "FRENCH_AZERTY",
+   "name": "French"
+  },
+  {
+   "id": "HIRAGANA_KANA",
+   "name": "Japanese"
+  },
+  {
+   "id": "UK_MAC",
+   "name": "U.K. (Mac)"
+  },
+  {
+   "id": "UK_PC",
+   "name": "U.K. (PC)"
+  },
+  {
+   "id": "SWEDISH",
+   "name": "Swedish"
+  },
+  {
+   "id": "FINNISH",
+   "name": "Finnish"
+  },
+  {
+   "id": "DANISH",
+   "name": "Danish"
+  },
+  {
+   "id": "NORWEGIAN",
+   "name": "Norwegian"
+  },
+  {
+   "id": "ITALIAN",
+   "name": "Italian"
+  },
+  {
+   "id": "SPANISH",
+   "name": "Spanish"
+  },
+  {
+   "id": "SPANISH_LATAM",
+   "name": "Spanish (Latin America)"
+  },
+  {
+   "id": "CHINESE",
+   "name": "Chinese"
+  },
+  {
+   "id": "PORTUGUESE",
+   "name": "Portuguese"
+  },
+  {
+   "id": "KOREAN",
+   "name": "Korean"
+  }
+ ],
+ "defaults": {
+  "US_QWERTY": {
+   "live-boolean-xor": [
+    [
+     "Alt+Shift+E",
+     "⌥⇧E"
+    ]
+   ],
+   "set-tool-measure": [
+    [
+     "Shift+M",
+     "⇧M"
+    ]
+   ],
+   "previous-artboard-same-zoom": [
+    [
+     "Home",
+     "Home"
+    ]
+   ],
+   "extend-text-selection-backward": [
+    [
+     "Shift+Left",
+     "⇧←"
+    ],
+    [
+     "Control+Shift+Left",
+     "⌃⇧←"
+    ],
+    [
+     "Control+Shift+B",
+     "⌃⇧B"
+    ]
+   ],
+   "set-tool-default": [
+    [
+     "V",
+     "V"
+    ]
+   ],
+   "live-boolean-subtract": [
+    [
+     "Alt+Shift+S",
+     "⌥⇧S"
+    ]
+   ],
+   "toggle-inline-preview": [
+    [
+     "Shift+Space",
+     "⇧Space"
+    ]
+   ],
+   "live-boolean-union": [
+    [
+     "Alt+Shift+U",
+     "⌥⇧U"
+    ]
+   ],
+   "next-artboard-same-zoom": [
+    [
+     "End",
+     "End"
+    ]
+   ],
+   "focus-mode-component-set-toggle": [
+    [
+     "Q",
+     "Q"
+    ]
+   ],
+   "tidy-up": [
+    [
+     "Control+Alt+T",
+     "⌃⌥T"
+    ]
+   ],
+   "set-tool-sticky": [
+    [
+     "S",
+     "S"
+    ]
+   ],
+   "toggle-show-annotations": [
+    [
+     "Shift+Y",
+     "⇧Y"
+    ]
+   ],
+   "select-all": [
+    [
+     "Meta+A",
+     "⌘A"
+    ]
+   ],
+   "toggle-publish": [
+    [
+     "Alt+2",
+     "⌥2"
+    ]
+   ],
+   "set-tool-arrow": [
+    [
+     "Shift+L",
+     "⇧L"
+    ]
+   ],
+   "plugins-run-last": [
+    [
+     "Meta+Alt+P",
+     "⌥⌘P"
+    ]
+   ],
+   "show-prototype-panel": [
+    [
+     "Alt+9",
+     "⌥9"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Alt+.",
+     "⌥>"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Alt+,",
+     "⌥<"
+    ]
+   ],
+   "align-top": [
+    [
+     "Alt+W",
+     "⌥W"
+    ],
+    [
+     "Meta+Control+Up",
+     "⌃⌘↑"
+    ]
+   ],
+   "set-tool-code-component": [
+    [
+     "B",
+     "B"
+    ]
+   ],
+   "set-tool-type": [
+    [
+     "T",
+     "T"
+    ]
+   ],
+   "set-tool-cut": [
+    [
+     "X",
+     "X"
+    ]
+   ],
+   "text-align-center": [
+    [
+     "Meta+Alt+T",
+     "⌥⌘T"
+    ]
+   ],
+   "set-tool-ellipse": [
+    [
+     "O",
+     "O"
+    ]
+   ],
+   "page-next": [
+    [
+     "Page Down",
+     "Page Down"
+    ]
+   ],
+   "start-chat": [
+    [
+     "/",
+     "/"
+    ]
+   ],
+   "next-artboard": [
+    [
+     "N",
+     "N"
+    ]
+   ],
+   "previous-artboard": [
+    [
+     "Shift+N",
+     "⇧N"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+.",
+     "⇧⌘>"
+    ]
+   ],
+   "text-toggle-ordered-list": [
+    [
+     "Meta+Shift+7",
+     "⇧⌘7"
+    ]
+   ],
+   "start-ai-assistant": [
+    [
+     "Meta+Enter",
+     "⌘↩"
+    ]
+   ],
+   "text-toggle-italic": [
+    [
+     "Meta+I",
+     "⌘I"
+    ]
+   ],
+   "escape": [
+    [
+     "Escape",
+     "⎋"
+    ]
+   ],
+   "find-symbol": [
+    [
+     "Meta+Control+Alt+K",
+     "⌃⌥⌘K"
+    ]
+   ],
+   "set-tool-spec": [
+    [
+     "D",
+     "D"
+    ]
+   ],
+   "toggle-dropper": [
+    [
+     "Control+C",
+     "⌃C"
+    ],
+    [
+     "I",
+     "I"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Alt+Shift+.",
+     "⌥⇧>"
+    ]
+   ],
+   "text-align-left": [
+    [
+     "Meta+Alt+L",
+     "⌥⌘L"
+    ]
+   ],
+   "toggle-pixel-preview": [
+    [
+     "Meta+Shift+P",
+     "⇧⌘P"
+    ],
+    [
+     "Control+P",
+     "⌃P"
+    ],
+    [
+     "Meta+Alt+Y",
+     "⌥⌘Y"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+'",
+     "⇧′"
+    ],
+    [
+     "Meta+'",
+     "⌘′"
+    ]
+   ],
+   "text-delete-selection-or-next-character": [
+    [
+     "Control+D",
+     "⌃D"
+    ]
+   ],
+   "toggle-layers": [
+    [
+     "Alt+1",
+     "⌥1"
+    ]
+   ],
+   "set-tool-paint-bucket": [
+    [
+     "Shift+B",
+     "⇧B"
+    ]
+   ],
+   "toggle-recording-interactions": [
+    [
+     "Meta+Control+Alt+R",
+     "⌃⌥⌘R"
+    ]
+   ],
+   "mode-quick-toggle-next": [
+    [
+     "Alt+Tab",
+     "⌥⇥"
+    ]
+   ],
+   "canvas-search-next": [
+    [
+     "Shift+Meta+F",
+     "⇧⌘F"
+    ]
+   ],
+   "resize-to-fit": [
+    [
+     "Shift+Meta+Alt+R",
+     "⌥⇧⌘R"
+    ]
+   ],
+   "set-tool-pen": [
+    [
+     "P",
+     "P"
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "distribute-horizontal-spacing": [
+    [
+     "Control+Alt+H",
+     "⌃⌥H"
+    ],
+    [
+     "Meta+Control+Alt+H",
+     "⌃⌥⌘H"
+    ]
+   ],
+   "mask-selection": [
+    [
+     "Meta+Control+M",
+     "⌃⌘M"
+    ]
+   ],
+   "select-parent": [
+    [
+     "\\",
+     "\\"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "bring-forward": [
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "toggle-prototyping-info": [
+    [
+     "Shift+E",
+     "⇧E"
+    ]
+   ],
+   "copy-properties": [
+    [
+     "Meta+Alt+C",
+     "⌥⌘C"
+    ]
+   ],
+   "unlock-all": [
+    [
+     "Meta+Shift+Alt+L",
+     "⌥⇧⌘L"
+    ]
+   ],
+   "extend-text-selection-start": [
+    [
+     "Control+Shift+A",
+     "⌃⇧A"
+    ]
+   ],
+   "toggle-snapping-to-pixels": [
+    [
+     "Meta+Shift+'",
+     "⇧⌘′"
+    ]
+   ],
+   "align-bottom": [
+    [
+     "Alt+S",
+     "⌥S"
+    ],
+    [
+     "Meta+Control+Down",
+     "⌃⌘↓"
+    ]
+   ],
+   "group-selection": [
+    [
+     "Meta+G",
+     "⌘G"
+    ]
+   ],
+   "extend-text-selection-end": [
+    [
+     "Control+Shift+E",
+     "⌃⇧E"
+    ]
+   ],
+   "set-tool-comments": [
+    [
+     "C",
+     "C"
+    ]
+   ],
+   "toggle-bold": [
+    [
+     "Meta+B",
+     "⌘B"
+    ]
+   ],
+   "page-previous": [
+    [
+     "Page Up",
+     "Page Up"
+    ]
+   ],
+   "move-text-selection-end": [
+    [
+     "Control+E",
+     "⌃E"
+    ]
+   ],
+   "smooth-join-selection": [
+    [
+     "Meta+Shift+J",
+     "⇧⌘J"
+    ]
+   ],
+   "flatten-selection": [
+    [
+     "Alt+Shift+F",
+     "⌥⇧F"
+    ],
+    [
+     "Meta+E",
+     "⌘E"
+    ]
+   ],
+   "stack-selection": [
+    [
+     "Shift+A",
+     "⇧A"
+    ]
+   ],
+   "set-tool-rectangle": [
+    [
+     "R",
+     "R"
+    ]
+   ],
+   "undo": [
+    [
+     "Meta+Z",
+     "⌘Z"
+    ]
+   ],
+   "set-tool-section": [
+    [
+     "Shift+S",
+     "⇧S"
+    ]
+   ],
+   "component-insert": [
+    [
+     "Shift+I",
+     "⇧I"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "place": [
+    [
+     "Meta+Shift+K",
+     "⇧⌘K"
+    ]
+   ],
+   "show-rotation-origin": [
+    [
+     "Alt+R",
+     "⌥R"
+    ]
+   ],
+   "select-previous-sibling": [
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "live-boolean-intersect": [
+    [
+     "Alt+Shift+I",
+     "⌥⇧I"
+    ]
+   ],
+   "toggle-rulers": [
+    [
+     "Shift+R",
+     "⇧R"
+    ]
+   ],
+   "toggle-recording": [
+    [
+     "Shift+K",
+     "⇧K"
+    ]
+   ],
+   "text-toggle-unordered-list": [
+    [
+     "Meta+Shift+8",
+     "⇧⌘8"
+    ]
+   ],
+   "copy-link": [
+    [
+     "Meta+L",
+     "⌘L"
+    ]
+   ],
+   "ungroup-selection": [
+    [
+     "Meta+Backspace",
+     "⌘⌫"
+    ],
+    [
+     "Meta+Shift+G",
+     "⇧⌘G"
+    ]
+   ],
+   "set-opacity-7": [
+    [
+     "7",
+     "7"
+    ],
+    [
+     "Num 7",
+     "Num 7"
+    ]
+   ],
+   "set-tool-shape-builder": [
+    [
+     "M",
+     "M"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+/",
+     "⌥/"
+    ]
+   ],
+   "select-matching": [
+    [
+     "Meta+Alt+A",
+     "⌥⌘A"
+    ]
+   ],
+   "paste-properties": [
+    [
+     "Meta+Alt+V",
+     "⌥⌘V"
+    ]
+   ],
+   "rename-selection": [
+    [
+     "Meta+R",
+     "⌘R"
+    ]
+   ],
+   "move-text-selection-backward": [
+    [
+     "Left",
+     "←"
+    ],
+    [
+     "Control+B",
+     "⌃B"
+    ]
+   ],
+   "flip-vertical": [
+    [
+     "Shift+V",
+     "⇧V"
+    ]
+   ],
+   "present-as-prototype": [
+    [
+     "Meta+Alt+Enter",
+     "⌥⌘↩"
+    ]
+   ],
+   "toggle-shown-layout-grids": [
+    [
+     "Shift+G",
+     "⇧G"
+    ],
+    [
+     "Control+G",
+     "⌃G"
+    ],
+    [
+     "Control+Shift+4",
+     "⌃⇧4"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "select-inverse": [
+    [
+     "Shift+Meta+A",
+     "⇧⌘A"
+    ]
+   ],
+   "move-text-selection-forward": [
+    [
+     "Right",
+     "→"
+    ],
+    [
+     "Control+F",
+     "⌃F"
+    ]
+   ],
+   "flip-horizontal": [
+    [
+     "Shift+H",
+     "⇧H"
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+,",
+     "⌥⌘<"
+    ]
+   ],
+   "duplicate-in-place": [
+    [
+     "Meta+D",
+     "⌘D"
+    ]
+   ],
+   "toggle-preferences": [
+    [
+     "Meta+,",
+     "⌘,"
+    ]
+   ],
+   "paste-to-replace": [
+    [
+     "Meta+Shift+R",
+     "⇧⌘R"
+    ],
+    [
+     "Meta+Shift+Alt+V",
+     "⌥⇧⌘V"
+    ]
+   ],
+   "select-next-sibling": [
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-delete-selection-or-end": [
+    [
+     "Control+K",
+     "⌃K"
+    ]
+   ],
+   "set-opacity-3": [
+    [
+     "3",
+     "3"
+    ],
+    [
+     "Num 3",
+     "Num 3"
+    ]
+   ],
+   "delete-selection": [
+    [
+     "Backspace",
+     "⌫"
+    ],
+    [
+     "Delete",
+     "⌦"
+    ]
+   ],
+   "create-section-from-selection": [
+    [
+     "Meta+S",
+     "⌘S"
+    ]
+   ],
+   "zoom-to-fit": [
+    [
+     "Shift+1",
+     "⇧1"
+    ],
+    [
+     "Shift+9",
+     "⇧9"
+    ]
+   ],
+   "align-vertical-center": [
+    [
+     "Alt+V",
+     "⌥V"
+    ],
+    [
+     "Meta+Control+Alt+Up",
+     "⌃⌥⌘↑"
+    ],
+    [
+     "Meta+Control+Alt+Down",
+     "⌃⌥⌘↓"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+.",
+     "⌥⌘>"
+    ]
+   ],
+   "set-tool-annotate": [
+    [
+     "Y",
+     "Y"
+    ],
+    [
+     "Shift+T",
+     "⇧T"
+    ]
+   ],
+   "export-selected-exportables": [
+    [
+     "Meta+Shift+E",
+     "⇧⌘E"
+    ]
+   ],
+   "unstack-selection": [
+    [
+     "Shift+Alt+A",
+     "⌥⇧A"
+    ]
+   ],
+   "extend-text-selection-forward": [
+    [
+     "Shift+Right",
+     "⇧→"
+    ],
+    [
+     "Control+Shift+Right",
+     "⌃⇧→"
+    ],
+    [
+     "Control+Shift+F",
+     "⌃⇧F"
+    ]
+   ],
+   "text-align-right": [
+    [
+     "Meta+Alt+R",
+     "⌥⌘R"
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta+Shift+=",
+     "⌘+"
+    ],
+    [
+     "Meta+=",
+     "⌘="
+    ],
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Shift+=",
+     "+"
+    ],
+    [
+     "=",
+     "+"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ],
+   "swap-fill-and-stroke": [
+    [
+     "Shift+X",
+     "⇧X"
+    ]
+   ],
+   "text-align-justified": [
+    [
+     "Meta+Alt+J",
+     "⌥⌘J"
+    ]
+   ],
+   "set-tool-frame": [
+    [
+     "F",
+     "F"
+    ],
+    [
+     "A",
+     "A"
+    ]
+   ],
+   "set-tool-hand": [
+    [
+     "H",
+     "H"
+    ]
+   ],
+   "detach-instance": [
+    [
+     "Meta+Alt+B",
+     "⌥⌘B"
+    ]
+   ],
+   "set-opacity-8": [
+    [
+     "8",
+     "8"
+    ],
+    [
+     "Num 8",
+     "Num 8"
+    ]
+   ],
+   "set-opacity-2": [
+    [
+     "2",
+     "2"
+    ],
+    [
+     "Num 2",
+     "Num 2"
+    ]
+   ],
+   "open-shortcuts": [
+    [
+     "Control+Shift+/",
+     "⌃⇧?"
+    ]
+   ],
+   "align-right": [
+    [
+     "Alt+D",
+     "⌥D"
+    ],
+    [
+     "Meta+Control+Right",
+     "⌃⌘→"
+    ]
+   ],
+   "set-opacity-4": [
+    [
+     "4",
+     "4"
+    ],
+    [
+     "Num 4",
+     "Num 4"
+    ]
+   ],
+   "collapse-layers": [
+    [
+     "Alt+L",
+     "⌥L"
+    ]
+   ],
+   "move-text-selection-start": [
+    [
+     "Control+A",
+     "⌃A"
+    ]
+   ],
+   "zoom-to-selection": [
+    [
+     "Shift+2",
+     "⇧2"
+    ]
+   ],
+   "create-savepoint": [
+    [
+     "Meta+Alt+S",
+     "⌥⌘S"
+    ]
+   ],
+   "join-selection": [
+    [
+     "Meta+J",
+     "⌘J"
+    ]
+   ],
+   "align-horizontal-center": [
+    [
+     "Alt+H",
+     "⌥H"
+    ],
+    [
+     "Meta+Control+Alt+Left",
+     "⌃⌥⌘←"
+    ],
+    [
+     "Meta+Control+Alt+Right",
+     "⌃⌥⌘→"
+    ]
+   ],
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ],
+    [
+     "Shift+\\",
+     "⇧\\"
+    ],
+    [
+     "Shift+.",
+     "⇧."
+    ]
+   ],
+   "toggle-shown-for-selected-nodes": [
+    [
+     "Meta+Shift+H",
+     "⇧⌘H"
+    ]
+   ],
+   "zoom-out": [
+    [
+     "Meta+-",
+     "⌘–"
+    ],
+    [
+     "Meta+Shift+-",
+     "⇧⌘–"
+    ],
+    [
+     "Meta+Num -",
+     "⌘Num -"
+    ],
+    [
+     "-",
+     "–"
+    ],
+    [
+     "Shift+-",
+     "⇧–"
+    ],
+    [
+     "Num -",
+     "Num -"
+    ]
+   ],
+   "set-opacity-1": [
+    [
+     "1",
+     "1"
+    ],
+    [
+     "Num 1",
+     "Num 1"
+    ]
+   ],
+   "redo": [
+    [
+     "Meta+Shift+Z",
+     "⇧⌘Z"
+    ]
+   ],
+   "set-tool-vector-eraser": [
+    [
+     "Shift+E",
+     "⇧E"
+    ]
+   ],
+   "text-edit-hyperlink": [
+    [
+     "Meta+Shift+U",
+     "⇧⌘U"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "paste-over-selection": [
+    [
+     "Meta+Shift+V",
+     "⇧⌘V"
+    ]
+   ],
+   "toggle-perf-hud": [
+    [
+     "Meta+Control+Alt+0",
+     "⌃⌥⌘0"
+    ]
+   ],
+   "zoom-reset": [
+    [
+     "Meta+0",
+     "⌘0"
+    ],
+    [
+     "Shift+0",
+     "⇧0"
+    ]
+   ],
+   "focus-next-area": [
+    [
+     "F6",
+     "F6"
+    ]
+   ],
+   "canvas-search": [
+    [
+     "Meta+F",
+     "⌘F"
+    ]
+   ],
+   "text-toggle-strikethrough": [
+    [
+     "Meta+Shift+X",
+     "⇧⌘X"
+    ]
+   ],
+   "show-design-panel": [
+    [
+     "Alt+8",
+     "⌥8"
+    ]
+   ],
+   "select-child": [
+    [
+     "Enter",
+     "↩"
+    ]
+   ],
+   "toggle-library": [
+    [
+     "Alt+3",
+     "⌥3"
+    ]
+   ],
+   "mode-quick-toggle-previous": [
+    [
+     "Alt+Shift+Tab",
+     "⌥⇧⇥"
+    ]
+   ],
+   "toggle-show-comments": [
+    [
+     "Shift+C",
+     "⇧C"
+    ]
+   ],
+   "focus-previous-area": [
+    [
+     "Shift+F6",
+     "⇧F6"
+    ]
+   ],
+   "enter-inspect-mode": [
+    [
+     "Shift+D",
+     "⇧D"
+    ]
+   ],
+   "set-opacity-0": [
+    [
+     "0",
+     "0"
+    ],
+    [
+     "Num 0",
+     "Num 0"
+    ]
+   ],
+   "set-tool-var-width-point": [
+    [
+     "Shift+W",
+     "⇧W"
+    ]
+   ],
+   "canvas-search-prev": [
+    [
+     "Shift+Meta+D",
+     "⇧⌘D"
+    ]
+   ],
+   "toggle-fake-mp-activity": [
+    [
+     "Meta+Control+Alt+m",
+     "⌃⌥⌘m"
+    ]
+   ],
+   "create-symbol": [
+    [
+     "Meta+Alt+K",
+     "⌥⌘K"
+    ]
+   ],
+   "toggle-locked-for-selected-nodes": [
+    [
+     "Meta+Shift+L",
+     "⇧⌘L"
+    ]
+   ],
+   "set-tool-slice": [
+    [
+     "Control+Shift+S",
+     "⌃⇧S"
+    ]
+   ],
+   "set-tool-keyboard-select": [
+    [
+     "Alt+Space",
+     "⌥Space"
+    ]
+   ],
+   "run-multi-stack-auto-layout": [
+    [
+     "Shift+Control+A",
+     "⌃⇧A"
+    ]
+   ],
+   "convert-to-slot": [
+    [
+     "Meta+Shift+S",
+     "⇧⌘S"
+    ]
+   ],
+   "outline-stroke": [
+    [
+     "Meta+Alt+O",
+     "⌥⌘O"
+    ]
+   ],
+   "text-toggle-underline": [
+    [
+     "Meta+U",
+     "⌘U"
+    ]
+   ],
+   "set-tool-line": [
+    [
+     "L",
+     "L"
+    ]
+   ],
+   "set-opacity-5": [
+    [
+     "5",
+     "5"
+    ],
+    [
+     "Num 5",
+     "Num 5"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+/",
+     "⇧/"
+    ]
+   ],
+   "frame-selection": [
+    [
+     "Meta+Alt+G",
+     "⌥⌘G"
+    ]
+   ],
+   "set-tool-pencil": [
+    [
+     "Shift+P",
+     "⇧P"
+    ]
+   ],
+   "debug-selection": [
+    [
+     "Meta+Control+Alt+I",
+     "⌃⌥⌘I"
+    ]
+   ],
+   "set-opacity-6": [
+    [
+     "6",
+     "6"
+    ],
+    [
+     "Num 6",
+     "Num 6"
+    ]
+   ],
+   "distribute-vertical-spacing": [
+    [
+     "Control+Alt+V",
+     "⌃⌥V"
+    ],
+    [
+     "Meta+Control+Alt+V",
+     "⌃⌥⌘V"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+,",
+     "⇧⌘<"
+    ]
+   ],
+   "align-left": [
+    [
+     "Alt+A",
+     "⌥A"
+    ],
+    [
+     "Meta+Control+Left",
+     "⌃⌘←"
+    ]
+   ],
+   "copy-as-png": [
+    [
+     "Meta+Shift+C",
+     "⇧⌘C"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Alt+Shift+,",
+     "⌥⇧<"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "set-tool-scale": [
+    [
+     "K",
+     "K"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+K",
+     "⌘K"
+    ],
+    [
+     "Meta+/",
+     "⌘/"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "delete-and-heal-selection": [
+    [
+     "Shift+Backspace",
+     "⇧⌫"
+    ],
+    [
+     "Shift+Delete",
+     "⇧⌦"
+    ]
+   ],
+   "toggle-outlines": [
+    [
+     "Meta+Shift+O",
+     "⇧⌘O"
+    ],
+    [
+     "Meta+Y",
+     "⌘Y"
+    ],
+    [
+     "Control+Shift+3",
+     "⌃⇧3"
+    ]
+   ],
+   "set-opacity-9": [
+    [
+     "9",
+     "9"
+    ],
+    [
+     "Num 9",
+     "Num 9"
+    ]
+   ]
+  },
+  "DVORAK": {
+   "toggle-preferences": null
+  },
+  "GERMAN": {
+   "bring-forward": [
+    [
+     "Meta+Ä",
+     "⌘Ä"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "Ä",
+     "Ä"
+    ],
+    [
+     "Meta+Alt+Ä",
+     "⌥⌘Ä"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "open-shortcuts": [
+    [
+     "Control+Shift+,",
+     "⌃⇧,"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+,",
+     "⌥,"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+,",
+     "⇧,"
+    ]
+   ],
+   "select-parent": [
+    [
+     "#",
+     "#"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+Ö",
+     "⌘Ö"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "Ö",
+     "Ö"
+    ],
+    [
+     "Meta+Alt+Ö",
+     "⌥⌘Ö"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     ",",
+     ","
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+ẞ",
+     "⌥⌘ẞ"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+´",
+     "⌥⌘´"
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+Ö",
+     "⌘Ö"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+ẞ",
+     "⇧⌘ẞ"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+´",
+     "⇧⌘´"
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+Ä",
+     "⌘Ä"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Alt+ẞ",
+     "⌥ẞ"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Alt+´",
+     "⌥´"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Shift+Alt+ẞ",
+     "⌥⇧ẞ"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Shift+Alt+´",
+     "⌥⇧´"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+#",
+     "⇧#"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+,",
+     "⌘,"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+^",
+     "⌥⌘^"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+^",
+     "⇧⌘^"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-snapping-to-pixels": [
+    [
+     "Meta+Shift+#",
+     "⇧⌘#"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "^",
+     "^"
+    ],
+    [
+     "Meta+^",
+     "⌘^"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "FRENCH_AZERTY": {
+   "bring-forward": [
+    [
+     "Meta+$",
+     "⌘$"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "$",
+     "$"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+:",
+     "⌥:"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+:",
+     "⇧:"
+    ]
+   ],
+   "select-parent": [
+    [
+     "`",
+     "`"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+^",
+     "⌘^"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "^",
+     "^"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     ":",
+     ":"
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+,",
+     "⌥⌘,"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+;",
+     "⌥⌘;"
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+^",
+     "⌘^"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+,",
+     "⇧⌘,"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+;",
+     "⇧⌘;"
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+$",
+     "⌘$"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Alt+,",
+     "⌥,"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Alt+;",
+     "⌥;"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Shift+Alt+,",
+     "⌥⇧,"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Shift+Alt+;",
+     "⌥⇧;"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Meta+`",
+     "⌘`"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+:",
+     "⌘:"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+@",
+     "⌥⌘@"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+@",
+     "⇧⌘@"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-snapping-to-pixels": [
+    [
+     "Meta+Shift+`",
+     "⇧⌘`"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "@",
+     "@"
+    ],
+    [
+     "Meta+@",
+     "⌘@"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ]
+  },
+  "HIRAGANA_KANA": {
+   "select-parent": [
+    [
+     "¥",
+     "¥"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Meta+,",
+     "⌘<"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Meta+.",
+     "⌘>"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Meta+Shift+Alt+,",
+     "⌥⇧⌘<"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Meta+Shift+Alt+.",
+     "⌥⇧⌘>"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+¥",
+     "⇧¥"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+@",
+     "⌥⌘@"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+@",
+     "⇧⌘@"
+    ],
+    [
+     "Meta+Shift+2",
+     "⇧⌘2"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-snapping-to-pixels": [
+    [
+     "Meta+Shift+¥",
+     "⇧⌘¥"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "@",
+     "@"
+    ],
+    [
+     "Meta+@",
+     "⌘@"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta+;",
+     "⌘+"
+    ],
+    [
+     "Meta+^",
+     "⌘^"
+    ],
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     ";",
+     "+"
+    ],
+    [
+     "^",
+     "^"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "UK_MAC": {
+   "toggle-grid": [
+    [
+     "Shift+'",
+     "⇧′"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+§",
+     "⌥⌘§"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+§",
+     "⇧⌘§"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "§",
+     "§"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta+Shift+=",
+     "⌘+"
+    ],
+    [
+     "Meta+=",
+     "⌘="
+    ],
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "UK_PC": {
+   "select-parent": [
+    [
+     "#",
+     "#"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+'",
+     "⇧′"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+`",
+     "⌥⌘`"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+`",
+     "⇧⌘`"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "`",
+     "`"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta+Shift+=",
+     "⌘+"
+    ],
+    [
+     "Meta+=",
+     "⌘="
+    ],
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "SWEDISH": {
+   "bring-forward": [
+    [
+     "Meta+Ä",
+     "⌘Ä"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "Ä",
+     "Ä"
+    ],
+    [
+     "Meta+Alt+Ä",
+     "⌥⌘Ä"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+Å",
+     "⌥Å"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+Å",
+     "⇧Å"
+    ]
+   ],
+   "select-parent": [
+    [
+     "'",
+     "′"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+Ö",
+     "⌘Ö"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "Ö",
+     "Ö"
+    ],
+    [
+     "Meta+Alt+Ö",
+     "⌥⌘Ö"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     "Å",
+     "Å"
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+,",
+     "⌥⌘,"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+.",
+     "⌥⌘."
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+Ö",
+     "⌘Ö"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+,",
+     "⇧⌘,"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+.",
+     "⇧⌘."
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+Ä",
+     "⌘Ä"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Shift+Alt+,",
+     "⌥⇧,"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Shift+Alt+.",
+     "⌥⇧."
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Meta+Shift+Alt+,",
+     "⌥⇧⌘,"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Meta+Shift+Alt+.",
+     "⌥⇧⌘."
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+'",
+     "⇧′"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+Å",
+     "⌘Å"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+§",
+     "⌥⌘§"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+§",
+     "⇧⌘§"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "§",
+     "§"
+    ],
+    [
+     "Meta+§",
+     "⌘§"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "FINNISH": {
+   "bring-forward": [
+    [
+     "Meta+Ä",
+     "⌘Ä"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "Ä",
+     "Ä"
+    ],
+    [
+     "Meta+Alt+Ä",
+     "⌥⌘Ä"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+Å",
+     "⌥Å"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+Å",
+     "⇧Å"
+    ]
+   ],
+   "select-parent": [
+    [
+     "'",
+     "′"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+Ö",
+     "⌘Ö"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "Ö",
+     "Ö"
+    ],
+    [
+     "Meta+Alt+Ö",
+     "⌥⌘Ö"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     "Å",
+     "Å"
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+,",
+     "⌥⌘,"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+.",
+     "⌥⌘."
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+Ö",
+     "⌘Ö"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+,",
+     "⇧⌘,"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+.",
+     "⇧⌘."
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+Ä",
+     "⌘Ä"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Shift+Alt+,",
+     "⌥⇧,"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Shift+Alt+.",
+     "⌥⇧."
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Meta+Shift+Alt+,",
+     "⌥⇧⌘,"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Meta+Shift+Alt+.",
+     "⌥⇧⌘."
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+'",
+     "⇧′"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+Å",
+     "⌘Å"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+§",
+     "⌥⌘§"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+§",
+     "⇧⌘§"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "§",
+     "§"
+    ],
+    [
+     "Meta+§",
+     "⌘§"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "DANISH": {
+   "bring-forward": [
+    [
+     "Meta+Ø",
+     "⌘Ø"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "Ø",
+     "Ø"
+    ],
+    [
+     "Meta+Alt+Ø",
+     "⌥⌘Ø"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+,",
+     "⌥,"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+,",
+     "⇧,"
+    ]
+   ],
+   "select-parent": [
+    [
+     "'",
+     "′"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+Æ",
+     "⌘Æ"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "Æ",
+     "Æ"
+    ],
+    [
+     "Meta+Alt+Æ",
+     "⌥⌘Æ"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     ",",
+     ","
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+Å",
+     "⌥⌘Å"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+¨",
+     "⌥⌘¨"
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+Æ",
+     "⌘Æ"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+Å",
+     "⇧⌘Å"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+¨",
+     "⇧⌘¨"
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+Ø",
+     "⌘Ø"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Alt+Å",
+     "⌥Å"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Alt+¨",
+     "⌥¨"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Shift+Alt+Å",
+     "⌥⇧Å"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Shift+Alt+¨",
+     "⌥⇧¨"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+'",
+     "⇧′"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+,",
+     "⌘,"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+$",
+     "⌥⌘$"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+$",
+     "⇧⌘$"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "$",
+     "$"
+    ],
+    [
+     "Meta+$",
+     "⌘$"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "NORWEGIAN": {
+   "bring-forward": [
+    [
+     "Meta+Æ",
+     "⌘Æ"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "Æ",
+     "Æ"
+    ],
+    [
+     "Meta+Alt+Æ",
+     "⌥⌘Æ"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "open-shortcuts": [
+    [
+     "Control+Shift+,",
+     "⌃⇧,"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+,",
+     "⌥,"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+,",
+     "⇧,"
+    ]
+   ],
+   "select-parent": [
+    [
+     "@",
+     "@"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+Ø",
+     "⌘Ø"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "Ø",
+     "Ø"
+    ],
+    [
+     "Meta+Alt+Ø",
+     "⌥⌘Ø"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     ",",
+     ","
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+Å",
+     "⌥⌘Å"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+¨",
+     "⌥⌘¨"
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+Ø",
+     "⌘Ø"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+Å",
+     "⇧⌘Å"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+¨",
+     "⇧⌘¨"
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+Æ",
+     "⌘Æ"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Shift+Alt+Å",
+     "⌥⇧Å"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Shift+Alt+¨",
+     "⌥⇧¨"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Meta+Shift+Alt+Å",
+     "⌥⇧⌘Å"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Meta+Shift+Alt+¨",
+     "⌥⇧⌘¨"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+@",
+     "⇧@"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+,",
+     "⌘,"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+'",
+     "⌥⌘′"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+'",
+     "⇧⌘′"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-snapping-to-pixels": [
+    [
+     "Meta+Shift+@",
+     "⇧⌘@"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "'",
+     "′"
+    ],
+    [
+     "Meta+'",
+     "⌘′"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "ITALIAN": {
+   "bring-forward": [
+    [
+     "Meta+À",
+     "⌘À"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "À",
+     "À"
+    ],
+    [
+     "Meta+Alt+À",
+     "⌥⌘À"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+,",
+     "⌥,"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+,",
+     "⇧,"
+    ]
+   ],
+   "select-parent": [
+    [
+     "Ù",
+     "Ù"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+Ò",
+     "⌘Ò"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "Ò",
+     "Ò"
+    ],
+    [
+     "Meta+Alt+Ò",
+     "⌥⌘Ò"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     ",",
+     ","
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+'",
+     "⌥⌘′"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+Ì",
+     "⌥⌘Ì"
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+Ò",
+     "⌘Ò"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+'",
+     "⇧⌘′"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+Ì",
+     "⇧⌘Ì"
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+À",
+     "⌘À"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Alt+'",
+     "⌥′"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Alt+Ì",
+     "⌥Ì"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Shift+Alt+'",
+     "⌥⇧′"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Shift+Alt+Ì",
+     "⌥⇧Ì"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+Ù",
+     "⇧Ù"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+,",
+     "⌘,"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-snapping-to-pixels": [
+    [
+     "Meta+Shift+Ù",
+     "⇧⌘Ù"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "\\",
+     "\\"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "SPANISH": {
+   "bring-forward": [
+    [
+     "Meta+Ç",
+     "⌘Ç"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "Ç",
+     "Ç"
+    ],
+    [
+     "Meta+Alt+Ç",
+     "⌥⌘Ç"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+,",
+     "⌥,"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+,",
+     "⇧,"
+    ]
+   ],
+   "select-parent": [
+    [
+     "`",
+     "`"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+Ñ",
+     "⌘Ñ"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "Ñ",
+     "Ñ"
+    ],
+    [
+     "Meta+Alt+Ñ",
+     "⌥⌘Ñ"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     ",",
+     ","
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+'",
+     "⌥⌘′"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+¡",
+     "⌥⌘¡"
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+Ñ",
+     "⌘Ñ"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+'",
+     "⇧⌘′"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+¡",
+     "⇧⌘¡"
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+Ç",
+     "⌘Ç"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Alt+'",
+     "⌥′"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Alt+¡",
+     "⌥¡"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Shift+Alt+'",
+     "⌥⇧′"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Shift+Alt+¡",
+     "⌥⇧¡"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+`",
+     "⇧`"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+,",
+     "⌘,"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+º",
+     "⌥⌘º"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+º",
+     "⇧⌘º"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-snapping-to-pixels": [
+    [
+     "Meta+Shift+`",
+     "⇧⌘`"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "º",
+     "º"
+    ],
+    [
+     "Meta+º",
+     "⌘º"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "SPANISH_LATAM": {
+   "bring-forward": [
+    [
+     "Meta+}",
+     "⌘}"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "}",
+     "}"
+    ],
+    [
+     "Meta+Alt+}",
+     "⌥⌘}"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+,",
+     "⌥,"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+,",
+     "⇧,"
+    ]
+   ],
+   "select-parent": [
+    [
+     "´",
+     "´"
+    ],
+    [
+     "Shift+Enter",
+     "⇧↩"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+{",
+     "⌘{"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "{",
+     "{"
+    ],
+    [
+     "Meta+Alt+{",
+     "⌥⌘{"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     ",",
+     ","
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+'",
+     "⌥⌘′"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+¿",
+     "⌥⌘¿"
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+{",
+     "⌘{"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+'",
+     "⇧⌘′"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+¿",
+     "⇧⌘¿"
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+}",
+     "⌘}"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Alt+'",
+     "⌥′"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Alt+¿",
+     "⌥¿"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Shift+Alt+'",
+     "⌥⇧′"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Shift+Alt+¿",
+     "⌥⇧¿"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+´",
+     "⇧´"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+,",
+     "⌘,"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+|",
+     "⌥⌘|"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+|",
+     "⇧⌘|"
+    ],
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-snapping-to-pixels": [
+    [
+     "Meta+Shift+´",
+     "⇧⌘´"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "|",
+     "|"
+    ],
+    [
+     "Meta+|",
+     "⌘|"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "CHINESE": {
+   "toggle-dropper": [
+    [
+     "Control+C",
+     "��C"
+    ],
+    [
+     "I",
+     "I"
+    ]
+   ]
+  },
+  "PORTUGUESE": {
+   "bring-forward": [
+    [
+     "Meta+~",
+     "⌘~"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Meta+Alt+Up",
+     "⌥⌘↑"
+    ]
+   ],
+   "bring-to-front": [
+    [
+     "~",
+     "~"
+    ],
+    [
+     "Meta+Alt+~",
+     "⌥⌘~"
+    ],
+    [
+     "]",
+     "]"
+    ],
+    [
+     "Meta+Alt+]",
+     "⌥⌘]"
+    ]
+   ],
+   "remove-fill": [
+    [
+     "Alt+,",
+     "⌥,"
+    ]
+   ],
+   "remove-stroke": [
+    [
+     "Shift+,",
+     "⇧,"
+    ]
+   ],
+   "send-backward": [
+    [
+     "Meta+Ç",
+     "⌘Ç"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Meta+Alt+Down",
+     "⌥⌘↓"
+    ]
+   ],
+   "send-to-back": [
+    [
+     "Ç",
+     "Ç"
+    ],
+    [
+     "Meta+Alt+Ç",
+     "⌥⌘Ç"
+    ],
+    [
+     "[",
+     "["
+    ],
+    [
+     "Meta+Alt+[",
+     "⌥⌘["
+    ]
+   ],
+   "start-chat": [
+    [
+     ",",
+     ","
+    ]
+   ],
+   "text-bold-decrease": [
+    [
+     "Meta+Alt+º",
+     "⌥⌘º"
+    ]
+   ],
+   "text-bold-increase": [
+    [
+     "Meta+Alt+´",
+     "⌥⌘´"
+    ]
+   ],
+   "text-dedent-list": [
+    [
+     "Meta+Ç",
+     "⌘Ç"
+    ],
+    [
+     "Meta+[",
+     "⌘["
+    ],
+    [
+     "Alt+Meta+[",
+     "⌥⌘["
+    ],
+    [
+     "Control+Meta+[",
+     "⌃⌘["
+    ],
+    [
+     "Shift+Meta+[",
+     "⇧⌘["
+    ],
+    [
+     "Shift+Tab",
+     "⇧⇥"
+    ]
+   ],
+   "text-font-size-decrease": [
+    [
+     "Meta+Shift+º",
+     "⇧⌘º"
+    ]
+   ],
+   "text-font-size-increase": [
+    [
+     "Meta+Shift+´",
+     "⇧⌘´"
+    ]
+   ],
+   "text-indent-list": [
+    [
+     "Meta+~",
+     "⌘~"
+    ],
+    [
+     "Meta+]",
+     "⌘]"
+    ],
+    [
+     "Alt+Meta+]",
+     "⌥⌘]"
+    ],
+    [
+     "Control+Meta+]",
+     "⌃⌘]"
+    ],
+    [
+     "Shift+Meta+]",
+     "⇧⌘]"
+    ],
+    [
+     "Tab",
+     "⇥"
+    ]
+   ],
+   "text-letter-spacing-decrease": [
+    [
+     "Alt+º",
+     "⌥º"
+    ]
+   ],
+   "text-letter-spacing-increase": [
+    [
+     "Alt+´",
+     "⌥´"
+    ]
+   ],
+   "text-line-height-decrease": [
+    [
+     "Shift+Alt+º",
+     "⌥⇧º"
+    ]
+   ],
+   "text-line-height-increase": [
+    [
+     "Shift+Alt+´",
+     "⌥⇧´"
+    ]
+   ],
+   "toggle-grid": [
+    [
+     "Shift+\\",
+     "⇧\\"
+    ]
+   ],
+   "toggle-menu": [
+    [
+     "Meta+,",
+     "⌘,"
+    ],
+    [
+     "Meta+P",
+     "⌘P"
+    ]
+   ],
+   "toggle-multiplayer-cursors": [
+    [
+     "Meta+Alt+§",
+     "⌥⌘§"
+    ],
+    [
+     "Meta+Alt+\\",
+     "⌥⌘\\"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+§",
+     "⇧⌘§"
+    ]
+   ],
+   "toggle-snapping-to-pixels": [
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "§",
+     "§"
+    ],
+    [
+     "Meta+§",
+     "⌘§"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ],
+   "zoom-in": [
+    [
+     "Meta++",
+     "⌘+"
+    ],
+    [
+     "Meta+Num +",
+     "⌘Num +"
+    ],
+    [
+     "Num +",
+     "Num +"
+    ],
+    [
+     "+",
+     "+"
+    ]
+   ]
+  },
+  "KOREAN": {
+   "toggle-grid": [
+    [
+     "Shift+'",
+     "⇧′"
+    ]
+   ],
+   "toggle-preferences": null,
+   "toggle-sidebar": [
+    [
+     "Meta+Shift+\\",
+     "⇧⌘\\"
+    ]
+   ],
+   "toggle-ui": [
+    [
+     "₩",
+     "₩"
+    ],
+    [
+     "Meta+\\",
+     "⌘\\"
+    ],
+    [
+     "Meta+.",
+     "⌘."
+    ]
+   ]
+  }
+ },
+ "inputSources": [
+  {
+   "prefix": "com.apple.keylayout.German",
+   "layout": "GERMAN"
+  },
+  {
+   "prefix": "com.apple.keylayout.ABC-QWERTZ",
+   "layout": "GERMAN"
+  },
+  {
+   "prefix": "com.apple.keylayout.German-DIN-2137",
+   "layout": "GERMAN"
+  },
+  {
+   "prefix": "com.apple.keylayout.French",
+   "layout": "FRENCH_AZERTY"
+  },
+  {
+   "prefix": "com.apple.keylayout.ABC-AZERTY",
+   "layout": "FRENCH_AZERTY"
+  },
+  {
+   "prefix": "com.apple.keylayout.French-numerical",
+   "layout": "FRENCH_AZERTY"
+  },
+  {
+   "prefix": "com.apple.keylayout.French-PC",
+   "layout": "FRENCH_AZERTY"
+  },
+  {
+   "prefix": "com.apple.keylayout.Swedish-Pro",
+   "layout": "SWEDISH"
+  },
+  {
+   "prefix": "com.apple.keylayout.Swedish",
+   "layout": "SWEDISH"
+  },
+  {
+   "prefix": "com.apple.keylayout.Finnish",
+   "layout": "FINNISH"
+  },
+  {
+   "prefix": "com.apple.keylayout.Norwegian",
+   "layout": "NORWEGIAN"
+  },
+  {
+   "prefix": "com.apple.keylayout.Danish",
+   "layout": "DANISH"
+  },
+  {
+   "prefix": "com.apple.keylayout.Italian-Pro",
+   "layout": "ITALIAN"
+  },
+  {
+   "prefix": "com.apple.keylayout.Italian",
+   "layout": "ITALIAN"
+  },
+  {
+   "prefix": "com.apple.keylayout.Spanish-ISO",
+   "layout": "SPANISH"
+  },
+  {
+   "prefix": "com.apple.keylayout.Spanish",
+   "layout": "SPANISH"
+  },
+  {
+   "prefix": "com.apple.keylayout.LatinAmerican",
+   "layout": "SPANISH_LATAM"
+  },
+  {
+   "prefix": "com.apple.inputmethod.Kotoeri",
+   "layout": "HIRAGANA_KANA"
+  },
+  {
+   "prefix": "com.google.inputmethod.Japanese",
+   "layout": "HIRAGANA_KANA"
+  },
+  {
+   "prefix": "com.apple.keylayout.US",
+   "layout": "US_QWERTY"
+  },
+  {
+   "prefix": "com.apple.keylayout.British",
+   "layout": "UK_MAC"
+  },
+  {
+   "prefix": "com.apple.keylayout.Canadian",
+   "layout": "UK_MAC"
+  },
+  {
+   "prefix": "com.baidu.inputmethod.BaiduIM",
+   "layout": "CHINESE"
+  },
+  {
+   "prefix": "com.apple.inputmethod.SCIM.ITABC",
+   "layout": "CHINESE"
+  },
+  {
+   "prefix": "com.apple.inputmethod.SCIM.Shuangpin",
+   "layout": "CHINESE"
+  },
+  {
+   "prefix": "com.apple.keylayout.Portuguese",
+   "layout": "PORTUGUESE"
+  },
+  {
+   "prefix": "com.apple.inputmethod.Korean",
+   "layout": "KOREAN"
+  }
+ ]
+}

@@ -9,7 +9,7 @@ shell that loads its interface from figma.com; Figmod runs a local proxy that in
 stylesheet and a script into those pages. Nothing in `Figma.app` is modified: no bundle
 patching, no re-signing. That is a hard rule from the owner, not a preference.
 
-Remote: `https://github.com/madebyfrmwrk/Figmod` (private).
+Remote: `https://github.com/madebyfrmwrk/Figmod`. It is open source, under the MIT License.
 
 ```
 proxy/figmod-proxy.js    the injecting proxy (plain Node, no dependencies)
@@ -20,8 +20,7 @@ payload/figmod-tools.js  the toolbar's tools and actions: where Figma keeps each
 payload/figmod-cursors.js  Figma’s cursors as its engine holds them: shapes, not pictures
 scripts/dev.sh           start/stop the proxy and relaunch Figma through it
 assets/                  README banner and logo artwork
-app/                     the Mac app (Swift 6, SwiftUI, XcodeGen). Local only: it is in
-                         .gitignore and is not part of this repository
+app/                     the Mac app (Swift 6, SwiftUI, XcodeGen)
 ```
 
 There is no build step and no test suite for the proxy and payload. Check changes with
@@ -419,10 +418,12 @@ There is no build step and no test suite for the proxy and payload. Check change
   comparing colours; greys are unaffected.
 - Stop only processes you started, by PID. Never `pkill` by name.
 
-## The Mac app (local only)
+## The Mac app
 
-`app/` is not in the repository. Build it with
+Build it with
 `cd app && xcodegen generate && xcodebuild -project Figmod.xcodeproj -scheme Figmod -derivedDataPath build build`.
+The Xcode project is written by XcodeGen from `project.yml` and is not in the repository, and
+neither are `app/build/` and `app/Vendor/`.
 It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing either.
 
 - **Figma is started through `figmod-launch`** (`app/Launcher`, a tool beside the app’s
@@ -559,4 +560,6 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - **User-facing text uses the typographic apostrophe ’ (U+2019), not the straight one.** That is
   app strings, command-line output, README and docs prose. The straight ' stays where it is
   syntax or typed literally.
-- Never commit `proxy/cert/` or anything under `app/`.
+- Never commit `proxy/cert/`, `app/build/`, `app/Vendor/` or `app/Local.xcconfig`. The last
+  holds the signing team of whoever is building, which `app/Support/Signing.xcconfig` reads
+  if it is there; without it the app is signed to run on that Mac alone.

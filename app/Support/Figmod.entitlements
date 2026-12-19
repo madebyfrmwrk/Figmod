@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!--
+      Deliberately NOT sandboxed. Figmod spawns a local Node proxy, launches Figma with
+      proxy flags, and writes a cert into Application Support. The App Sandbox would forbid
+      all of that. Distributed directly (notarized), not via the Mac App Store.
+    -->
+</dict>
+</plist>

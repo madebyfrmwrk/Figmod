@@ -1,0 +1,60 @@
+name: Figmod
+options:
+  bundleIdPrefix: com.frmwrk
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "26.0"
+  generateEmptyDirectories: true
+# Signing is in an xcconfig, so that a team's ID is not in the repository.
+configFiles:
+  Debug: Support/Signing.xcconfig
+  Release: Support/Signing.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ENABLE_HARDENED_RUNTIME: YES
+    SWIFT_EMIT_LOC_STRINGS: NO
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  Figmod:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+      - path: Resources
+      # Node.js, which runs the proxy: fetched by scripts/fetch-node.sh and shipped as the
+      # Node.js project signed it, beside the app's own executable.
+      - path: Vendor/node
+        buildPhase:
+          copyFiles:
+            destination: executables
+      # The injecting proxy + mod payload are bundled so the app can spawn them.
+      - path: ../proxy/figmod-proxy.js
+        buildPhase: resources
+      - path: ../payload
+        type: folder
+        buildPhase: resources
+    dependencies:
+      # Starts Figma for the proxy as a program that answers for itself, beside the app's own
+      # executable.
+      - target: FigmodLaunch
+        embed: true
+        copy:
+          destination: executables
+    settings:
+      base:
+        INFOPLIST_FILE: Support/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Support/Figmod.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.frmwrk.Figmod
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_NAME: Figmod
+  FigmodLaunch:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Launcher
+    settings:
+      base:
+        PRODUCT_NAME: figmod-launch
+        PRODUCT_BUNDLE_IDENTIFIER: com.frmwrk.Figmod.launch

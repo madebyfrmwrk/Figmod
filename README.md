@@ -3,15 +3,17 @@
 </p>
 
 <p align="center">
-  A UI and UX client mod for the Figma desktop app.
+  An open-source UI and UX client mod for the Figma desktop app on Mac.
 </p>
 
 <p align="center">
   <a href="#about">About</a> &middot;
   <a href="#what-it-does">What it does</a> &middot;
-  <a href="#run-it">Run it</a> &middot;
+  <a href="#install">Install</a> &middot;
+  <a href="#build-the-app">Build</a> &middot;
   <a href="#how-it-works">How it works</a> &middot;
   <a href="#limits">Limits</a> &middot;
+  <a href="#contributing">Contributing</a> &middot;
   <a href="#license">License</a>
 </p>
 
@@ -19,7 +21,7 @@
 
 Figma’s desktop app is an Electron shell that loads its interface from figma.com. Figmod sits between the two as a local proxy and adds its own stylesheet and script to the pages Figma loads. Nothing in `Figma.app` is modified, so there is no re-signing and no re-login, and it keeps working across Figma updates.
 
-This repository holds the proxy and the payload it injects. The Mac app that runs them and provides the settings window is not part of it.
+This repository holds all of it: the proxy, the payload it injects, and the Mac app that runs them and provides the settings window.
 
 ## What it does
 
@@ -35,9 +37,27 @@ This repository holds the proxy and the payload it injects. The Mac app that run
 - **AI features.** Figma’s AI features can be hidden, all of them or one by one: Agents and its mark beside a selection, the suggestions of AI tools, the image and text tools, Rename layers, Add interactions, visual search, Figma Make and the MCP section.
 - **Live changes.** A change to the settings file reaches an open Figma in about a second, without a reload.
 
-## Run it
+## Install
 
-Requires macOS, Node.js, OpenSSL and the Figma desktop app.
+Get the Mac app from [figmod.dev](https://figmod.dev). It needs macOS Sonoma or later and the Figma desktop app, and nothing else: Node.js is inside it.
+
+## Build the app
+
+The app is in `app/`: Swift 6 and SwiftUI, with its Xcode project written by [XcodeGen](https://github.com/yonaskolb/XcodeGen) from `app/project.yml`. It needs Xcode 26 and XcodeGen.
+
+```bash
+cd app
+scripts/fetch-node.sh    # once: downloads the pinned Node.js builds into app/Vendor and checks them
+xcodegen generate
+xcodebuild -project Figmod.xcodeproj -scheme Figmod -derivedDataPath build build
+open build/Build/Products/Debug/Figmod.app
+```
+
+With no signing team the app is signed to run on your Mac alone, which is all a build from source needs. To sign it with a team of your own, see `app/Support/Signing.xcconfig`. The app bundles `proxy/figmod-proxy.js` and `payload/`, so build again after changing either.
+
+## Run the proxy by itself
+
+The proxy and the payload run without the app, which is the quickest way to work on them. That needs macOS, Node.js, OpenSSL and the Figma desktop app.
 
 ```bash
 scripts/dev.sh start   # start the proxy and relaunch Figma through it
@@ -113,8 +133,22 @@ Figma.app ──CONNECT──▶ figmod-proxy ──TLS──▶ figma.com
 - An AI feature that is hidden is not shown; it is not turned off for the account. What is hidden is where Figma offers it in the design editor: the Agents button of the left rail, the rows of the Actions panel, a layer’s menu, the MCP section, the image tools it stands over the toolbar for a selected image and their More menu, the Prototype tab’s button, and in the main menu the AI switches of Preferences, Build this with code and, once every feature is hidden, AI balance. The Agents panel itself, where it is already open, stays, and so does a shortcut: with an image selected Q still starts Select area. A row hidden in the Actions panel, or an item hidden in a menu, is still in Figma’s list for the keyboard: the arrow keys stop on it, and Enter runs it where it is the first. The file browser, FigJam, Slides and Dev Mode have not been looked at.
 - Modifying a client may be against Figma’s terms. Use Figmod at your own risk.
 
+## Contributing
+
+Issues and pull requests are welcome. Before you open a pull request:
+
+- **Nothing in `Figma.app` is ever modified.** No patching of its bundle and no re-signing. Figmod works from outside, and a change that cannot does not belong in it.
+- **Try it against Figma.** There is no test suite for the proxy and the payload. Check a script with `node --check`, then run it; the app is checked by building it.
+- **Read `CLAUDE.md`.** It records how each feature reaches into Figma, what was tried and thrown out, and how to work against a live Figma without touching the file that is open in it.
+
+A security problem is reported in private: see [SECURITY.md](SECURITY.md).
+
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE), for Figmod’s own code and artwork.
+
+Some of what is here is Figma’s and not Figmod’s to license: Figma’s icons, in `payload/figmod-tools.js` and `app/Resources/Assets.xcassets`, the shapes of its cursors, in `payload/figmod-cursors.js`, and the names of its actions and shortcuts, in `app/Resources/FigmaShortcuts.json`. They are here so that Figmod can draw and name Figma’s own controls as Figma does, and they remain Figma’s.
+
+The app runs the proxy on [Node.js](https://nodejs.org), which is downloaded when the app is built and is under its own license.
 
 Figma is a trademark of Figma, Inc. Figmod is not affiliated with or endorsed by Figma, Inc.

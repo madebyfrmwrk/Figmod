@@ -1,0 +1,182 @@
+import AppKit
+import Combine
+import SwiftUI
+
+/// The main window and the menu-bar item both show what Figmod is doing to Figma and offer to
+/// enable or disable it. Launching the app changes nothing in Figma unless the user has asked
+/// it to enable at launch. The first launch shows the welcome screen over a backdrop.
+@MainActor
+final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
+    private let userSettings = UserSettings()
+    private let controller = FigmodController()
+    private var statusItem: NSStatusItem?
+    private var statusObserver: AnyCancellable?
+    private let interfaceSettings = InterfaceSettings()
+    private lazy var mainWindow = MainWindowController(
+        userSettings: userSettings,
+        interfaceSettings: interfaceSettings,
+        controller: controller
+    )
+    private var defaultsObserver: Any?
+    private var changeObserver: AnyCancellable?
+    private var loadObserver: AnyCancellable?
+    private var isAsking = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Close the blank window the Settings scene opens at launch.
+        NSApp.windows.forEach { $0.orderOut(nil) }
+
+        if showInMenuBar {
+            setupStatusItem()
+        }
+
+        // The menu-bar visibility preference is an @AppStorage flag in the UI; watch defaults
+        // so toggling it there adds or removes the status item.
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.updateStatusItemVisibility() }
+        }
+
+        // A change is made to be seen: in Figma, which is brought up behind the window, or not
+        // at all while Figmod is disabled, which the user is told.
+        changeObserver = interfaceSettings.changes.sink { [weak self] in
+            guard let self else { return }
+            switch controller.status {
+            case .modded: mainWindow.revealFigma()
+            case .stock, .failed: ToastWindow.show(message: "Enable Figmod to see your changes", icon: "info.circle")
+            case .starting, .waiting, .restoring: break
+            }
+        }
+
+        // Figma started through Figmod has loaded its files with the settings as they are.
+        loadObserver = controller.$status.sink { [weak self] status in
+            if status == .modded { self?.interfaceSettings.figmaDidLoad() }
+        }
+
+        controller.confirmRestart = { [weak self] enabling in
+            await self?.ask(enabling ? .enable : .disable) ?? false
+        }
+
+        openMainWindow()
+        if !OnboardingVersion.isComplete {
+            if let window = mainWindow.window { WelcomeBackdropWindow.show(below: window) }
+        } else if UserDefaults.standard.bool(forKey: UserSettings.enableAtLaunchKey) {
+            controller.start()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openMainWindow()
+        return false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard controller.quitRestartsFigma, !isSystemQuit else { return .terminateNow }
+        guard !isAsking else { return .terminateCancel }
+        Task {
+            NSApp.reply(toApplicationShouldTerminate: await ask(.quit))
+        }
+        return .terminateLater
+    }
+
+    /// Logging out, restarting and shutting down quit every app, Figma among them: there is
+    /// nothing to ask, and asking would hold them up.
+    private var isSystemQuit: Bool {
+        NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason) != nil
+    }
+
+    /// Put the question on the main window when it is showing, and by itself when it is not.
+    /// One at a time: while one is up, another is answered no.
+    private func ask(_ question: RestartQuestion) async -> Bool {
+        guard !isAsking else { return false }
+        isAsking = true
+        defer { isAsking = false }
+
+        let alert = question.alert
+        NSApp.activate(ignoringOtherApps: true)
+        guard let window = mainWindow.window, window.isVisible else {
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+        window.makeKeyAndOrderFront(nil)
+        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        interfaceSettings.flush()
+        controller.shutdown()
+    }
+
+    private var showInMenuBar: Bool {
+        UserDefaults.standard.object(forKey: "showInMenuBar") as? Bool ?? true
+    }
+
+    // MARK: - Status item
+
+    private func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let icon = NSImage(named: "MenuBarIcon")
+        icon?.size = NSSize(width: 15, height: 15)
+        icon?.isTemplate = true
+        icon?.accessibilityDescription = "Figmod"
+        item.button?.image = icon
+        // Dimmed while Figmod is disabled, the way the system dims an item that is off: it
+        // still opens its menu. The status is reported as it is now and then as it changes.
+        statusObserver = controller.$status.sink { [weak item] status in
+            item?.button?.appearsDisabled = !status.isEnabled
+        }
+
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+        statusItem = item
+    }
+
+    private func updateStatusItemVisibility() {
+        if showInMenuBar {
+            if statusItem == nil { setupStatusItem() }
+        } else if let item = statusItem {
+            NSStatusBar.system.removeStatusItem(item)
+            statusItem = nil
+            statusObserver = nil
+        }
+    }
+
+    // MARK: - Actions
+
+    @objc private func openMainWindow() {
+        mainWindow.showAndFocus()
+    }
+
+    @objc private func toggleFigmod() {
+        controller.toggle()
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+}
+
+extension FigmodAppDelegate: NSMenuDelegate {
+    func menuWillOpen(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        let status = NSMenuItem(title: controller.status.text, action: nil, keyEquivalent: "")
+        status.isEnabled = false
+        menu.addItem(status)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Open Figmod…", action: #selector(openMainWindow), keyEquivalent: ""))
+        menu.addItem(.separator())
+        let toggle = NSMenuItem(title: controller.status.actionTitle, action: #selector(toggleFigmod), keyEquivalent: "")
+        menu.addItem(toggle)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit Figmod", action: #selector(quit), keyEquivalent: "q"))
+        menu.items.forEach { $0.target = self }
+
+        // After the targets are set, which is what enables an item.
+        menu.autoenablesItems = false
+        toggle.isEnabled = !controller.isBusy
+    }
+}

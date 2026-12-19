@@ -1,0 +1,13 @@
+// How the app and its launcher are signed.
+//
+// As it comes, with no team, Xcode signs them to run on this Mac alone, which is all a build
+// from source needs. To sign with a team of your own, put its ID in Local.xcconfig beside
+// project.yml, which is not in the repository:
+//
+//     DEVELOPMENT_TEAM = ABCDE12345
+//     CODE_SIGN_IDENTITY = Apple Development
+//
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+
+#include? "../Local.xcconfig"
