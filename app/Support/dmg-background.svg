@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="666" height="476" viewBox="0 0 666 476">
+  <!--
+    The background of Figmod's installer window, 666 by 476 points, drawn under the app at
+    (182, 195) and Applications at (487, 195), each 120 points (Support/dmg.py). An arrow from
+    one to the other, a few strokes of light by Applications, and Figma's cursor in three of
+    Figmod's accents round the app. scripts/dmg-background.sh renders it.
+  -->
+  <defs>
+    <path id="cursor-edge" d="M2.939 2.939 C3.355 2.523 3.976 2.389 4.527 2.596 L15.53 6.721 C16.14 6.951 16.53 7.555 16.5 8.21 C16.46 8.866 16 9.421 15.36 9.58 L10.74 10.74 L9.58 15.36 C9.421 16 8.866 16.46 8.21 16.5 C7.555 16.53 6.951 16.14 6.721 15.53 L2.596 4.527 C2.389 3.976 2.523 3.355 2.939 2.939 Z"/>
+    <path id="cursor-fill" d="M4.176 3.532 C3.992 3.463 3.785 3.508 3.646 3.646 C3.508 3.785 3.463 3.992 3.532 4.176 L7.657 15.18 C7.734 15.38 7.935 15.51 8.153 15.5 C8.372 15.49 8.557 15.33 8.61 15.12 L9.912 9.912 L15.12 8.61 C15.33 8.557 15.49 8.372 15.5 8.153 C15.51 7.935 15.38 7.734 15.18 7.657 L4.176 3.532 Z"/>
+    <!-- The shadow Figma's engine gives a cursor: down a little, soft, half black. -->
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="0.6" stdDeviation="0.6" flood-color="#000" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <rect width="666" height="476" fill="#fff"/>
+
+  <g fill="none" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M276 201 C312 180 352 178 388 189"/>
+    <path d="M378.9 179.4 L388 189 L374.5 193.6"/>
+    <path d="M541.2 128.3 L539.1 116.5"/>
+    <path d="M557.6 132 L564.5 122.2"/>
+    <path d="M566.7 146.2 L578.5 144.1"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <g transform="translate(74 126) scale(1.85)"><use href="#cursor-edge" fill="#fff"/><use href="#cursor-fill" fill="#0c8ce9"/></g>
+    <g transform="translate(246 250) scale(1.85)"><use href="#cursor-edge" fill="#fff"/><use href="#cursor-fill" fill="#a550a7"/></g>
+    <g transform="translate(80 276) scale(1.85)"><use href="#cursor-edge" fill="#fff"/><use href="#cursor-fill" fill="#f74f9e"/></g>
+  </g>
+</svg>

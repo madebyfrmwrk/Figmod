@@ -64,3 +64,6 @@ targets:
       base:
         PRODUCT_NAME: figmod-launch
         PRODUCT_BUNDLE_IDENTIFIER: com.frmwrk.Figmod.launch
+        # It is installed inside the app and nowhere of its own: an archive that also held it on
+        # its own would be a generic one, which cannot be exported as an app.
+        SKIP_INSTALL: YES

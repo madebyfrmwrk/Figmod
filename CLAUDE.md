@@ -436,8 +436,12 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
 - **Node.js ships inside the app**, so users need none installed and no network.
   `app/scripts/fetch-node.sh` downloads the pinned official builds for Apple silicon and Intel,
   checks their checksums and joins them into `app/Vendor/node`; run it once before building.
-  The binary is copied to `Contents/MacOS/node` as the Node.js project signed it. Do not let
-  Xcode re-sign it: that drops the entitlements its JIT needs.
+  The binary is copied to `Contents/MacOS/node` as the Node.js project signed it, which is
+  how a build from source runs it. A release cannot keep that signature: it asks to be debugged
+  (`get-task-allow`), which notarization refuses, and Xcode's export signs it with no
+  entitlements at all, and then the proxy does not start. So `release.sh` signs it again with
+  the Developer ID and `Support/node.entitlements` (Node.js's own, less that one), seals the
+  app over it, and checks both, and that it runs.
 - **First run.** Until the user has been through it (`OnboardingVersion`, a `UserDefaults`
   flag), the main window shows `WelcomeView` in place of its pages, over
   `WelcomeBackdropWindow`: the dark gradient that rises across the display and on out, taken
@@ -465,14 +469,21 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
   Updates in the app’s menu, the menu bar item’s menu and the Help page. Not tried yet: an
   update put on for real, which is what shows whether the Node.js beside the executable and
   the launcher come through with their signatures.
-- **A release** is made by `app/scripts/release.sh`, whose header says what it needs: the app
-  built for release and signed with the Developer ID, on a notarized disk image, with the
-  feed’s entry written by Sparkle’s `generate_appcast` (the signature, the deltas from the
-  releases still in `app/releases/`, and the notes from `app/release-notes/<version>.md`).
-  `--publish` puts it on GitHub as the release `v<version>`, the image under its version and
-  again as `Figmod.dmg`, which is what the website’s download button names. The feed is then
-  copied to the website and deployed, last. The script stops if the export has signed
-  Node.js again. Written and not yet run: the first release is its first trial.
+- **A release** is made by `app/scripts/release.sh`, in two runs, whose header says what they
+  need. The first builds it into `app/releases/`: the archive (kept in `app/build/`), the
+  export with the Developer ID, Node.js signed again (see above), the disk image, notarized and
+  stapled (laid out by dmgbuild from `app/Support/dmg.py` as Figma’s own installer is,
+  measured from its `.DS_Store`, over `Support/dmg-background.svg`, which
+  `scripts/dmg-background.sh` renders to the 1x and 2x TIFF the image carries), and the feed’s entry written by Sparkle’s `generate_appcast` (the signature, the
+  deltas from the releases still in `app/releases/`, the notes from
+  `app/release-notes/<version>.md`). A release is made once its build is in the feed; a run
+  that stopped part of the way is begun again. The second, `--publish`, builds nothing: it
+  puts what the feed names on GitHub as the release `v<version>`, with the image again as
+  `Figmod.dmg`, which the website’s download button names, and tags the commit it is run
+  from, which must be pushed and clean. The feed is then copied to the website and deployed,
+  last. Rehearsed up to notarization on 19 December 2026 (export, signing, image, the app in
+  it verified and its Node.js run); notarization, `generate_appcast` and `--publish` are first
+  tried by the first release.
 - The menu bar is Check for Updates, Quit, Close and the Edit menu (`FigmodApp`); the other
   standard commands are removed. A text field has cut, copy, paste, select all and undo only from the Edit menu’s
   key equivalents: without that menu ⌘V in a field does nothing. Every text input in the app

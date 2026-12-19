@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Make a release of Figmod: the app built for release and signed with a Developer ID, on a
-# notarized disk image, with the update feed's entry for it.
+# Make a release of Figmod, then publish it: two steps, so that the disk image can be tried
+# between them.
 #
-#   scripts/release.sh             build everything into app/releases/ and stop
-#   scripts/release.sh --publish   then put it on GitHub as the release v<version>
+#   scripts/release.sh             build the release into app/releases/: the app signed with the
+#                                  Developer ID, on a notarized disk image, and the update feed
+#   scripts/release.sh --publish   put the release made last on GitHub as v<version>
 #
 # The version is MARKETING_VERSION in project.yml and the build is CURRENT_PROJECT_VERSION,
 # which Sparkle compares and which must go up with every release. What the release changes is
@@ -14,12 +15,14 @@
 #     Developer ID Application certificate in the keychain
 #   - a notarytool keychain profile, named by NOTARY_PROFILE (default "figmod"), made once with
 #     `xcrun notarytool store-credentials`
-#   - Sparkle's private key in the keychain, the one whose public half is SUPublicEDKey
-#   - XcodeGen, and `gh` signed in for --publish
+#   - Sparkle's private key in the keychain, the one whose public half is SUPublicEDKey. The
+#     keychain asks once to let generate_appcast use it
+#   - Vendor/node (scripts/fetch-node.sh), XcodeGen, Python 3 (for dmgbuild, which lays out
+#     the disk image and is fetched the first time), and `gh` signed in for --publish
 #
-# The feed is written to app/releases/appcast.xml. It is served by the website, so copy it to
-# public/appcast.xml of the website's repository and deploy that, after the release is on
-# GitHub: the feed is what tells every installed Figmod there is something to fetch.
+# The feed is written to app/releases/appcast.xml. It is served by the website, so after
+# --publish copy it to public/appcast.xml of the website's repository and deploy that: the feed
+# is what tells every installed Figmod there is something to fetch, so it goes up last.
 set -euo pipefail
 
 APP="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,34 +30,92 @@ cd "$APP"
 
 REPOSITORY="madebyfrmwrk/Figmod"
 NOTARY_PROFILE="${NOTARY_PROFILE:-figmod}"
-PUBLISH=""
-[[ "${1:-}" == "--publish" ]] && PUBLISH=1
+case "${1:-}" in
+  "") PUBLISH="" ;;
+  --publish) PUBLISH=1 ;;
+  *) echo "usage: scripts/release.sh [--publish]" >&2; exit 2 ;;
+esac
 
-setting() { sed -n "s/^ *$1: *\"\{0,1\}\([^\"]*\)\"\{0,1\} *$/\1/p" project.yml | head -1; }
+# A setting of project.yml, by its name. Read whole and matched here, not piped through head,
+# which can cut a pipe short and fail the script under pipefail.
+setting() {
+  local line
+  while IFS= read -r line; do
+    if [[ "$line" =~ ^[[:space:]]*$1:[[:space:]]*\"?([^\"]*)\"?[[:space:]]*$ ]]; then
+      echo "${BASH_REMATCH[1]}"
+      return
+    fi
+  done < project.yml
+}
 VERSION="$(setting MARKETING_VERSION)"
 BUILD="$(setting CURRENT_PROJECT_VERSION)"
-TEAM="$(sed -n 's/^ *DEVELOPMENT_TEAM *= *//p' Local.xcconfig 2>/dev/null | head -1)"
-NOTES="release-notes/$VERSION.md"
-
 [[ -n "$VERSION" && -n "$BUILD" ]] || { echo "No version in project.yml." >&2; exit 1; }
-[[ -n "$TEAM" ]] || { echo "No DEVELOPMENT_TEAM in Local.xcconfig." >&2; exit 1; }
-[[ -s "$NOTES" ]] || { echo "Write what this release changes in $NOTES first." >&2; exit 1; }
-[[ -x Vendor/node ]] || { echo "Run scripts/fetch-node.sh first." >&2; exit 1; }
 
 OUT="$APP/releases"
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
 NAME="Figmod-$VERSION"
 DMG="$OUT/$NAME.dmg"
-mkdir -p "$OUT"
-[[ ! -e "$DMG" ]] || { echo "$DMG is there already: a release is made once. Raise the version." >&2; exit 1; }
+FEED="$OUT/appcast.xml"
+TAG="v$VERSION"
+PREFIX="https://github.com/$REPOSITORY/releases/download/$TAG/"
+NOTES="release-notes/$VERSION.md"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
 
-echo "Figmod $VERSION ($BUILD)"
+# Whether the feed has this build: once it has, the release is made.
+in_feed() { [[ -f "$FEED" ]] && grep -q "<sparkle:version>$BUILD</sparkle:version>" "$FEED"; }
+
+# ── --publish: the release made last, on GitHub ────────────────────────────
+# Nothing is built again. The tag is put on the commit this is run from, which must be on
+# GitHub already and hold nothing uncommitted, so that the tag is the source of what is
+# released.
+if [[ -n "$PUBLISH" ]]; then
+  in_feed && [[ -f "$DMG" ]] || { echo "Figmod $VERSION ($BUILD) is not made yet: run scripts/release.sh first." >&2; exit 1; }
+  [[ -z "$(git status --porcelain)" ]] || { echo "There are uncommitted changes. Commit and push them first." >&2; exit 1; }
+  git fetch --quiet origin
+  git merge-base --is-ancestor HEAD origin/main || { echo "This commit is not on GitHub. Push it first." >&2; exit 1; }
+
+  # What the feed names under this release's address: the disk image, and any deltas.
+  FILES=()
+  while IFS= read -r file; do FILES+=("$OUT/$file"); done \
+    < <(grep -o "${PREFIX//./\\.}[^\"]*" "$FEED" | sed "s|^$PREFIX||" | sort -u)
+  for file in "${FILES[@]}"; do [[ -f "$file" ]] || { echo "The feed names $file, which is not there." >&2; exit 1; }; done
+
+  # The image again as Figmod.dmg, which the website's download button names: the latest's.
+  cp "$DMG" "$WORK/Figmod.dmg"
+  gh release create "$TAG" --repo "$REPOSITORY" --target "$(git rev-parse HEAD)" \
+    --title "Figmod $VERSION" --notes-file "$NOTES" "${FILES[@]}" "$WORK/Figmod.dmg"
+  echo
+  echo "Published $TAG. Now copy $FEED to the website's public/appcast.xml and deploy it."
+  exit 0
+fi
+
+# ── Before building ─────────────────────────────────────────────────────────
+TEAM="$(sed -n 's/^ *DEVELOPMENT_TEAM *= *//p' Local.xcconfig 2>/dev/null)"
+[[ -n "$TEAM" ]] || { echo "No DEVELOPMENT_TEAM in Local.xcconfig." >&2; exit 1; }
+IDENTITIES="$(security find-identity -v -p codesigning)"
+IDENTITY="$(sed -n "s/.*\"\(Developer ID Application: .*($TEAM)\)\"/\1/p" <<< "$IDENTITIES")"
+IDENTITY="${IDENTITY%%$'\n'*}"
+[[ -n "$IDENTITY" ]] || { echo "No Developer ID Application certificate for $TEAM in the keychain." >&2; exit 1; }
+[[ -s "$NOTES" ]] || { echo "Write what this release changes in $NOTES first." >&2; exit 1; }
+[[ -x Vendor/node ]] || { echo "Run scripts/fetch-node.sh first." >&2; exit 1; }
+! in_feed || { echo "Build $BUILD is made already. Raise CURRENT_PROJECT_VERSION for another release." >&2; exit 1; }
+[[ -z "$(git status --porcelain)" ]] || echo "Note: there are uncommitted changes. Commit them before --publish."
+mkdir -p "$OUT"
+# What a run that stopped part of the way left of this release.
+rm -f "$DMG" "$OUT/$NAME.md"
+
+echo "Figmod $VERSION ($BUILD), signed by $IDENTITY"
 
 # ── Build, and export signed with the Developer ID ──────────────────────────
 xcodegen generate
+# The archive is kept in build/, to be looked into if the export fails.
+ARCHIVE="$APP/build/Figmod.xcarchive"
+rm -rf "$ARCHIVE"
 xcodebuild -project Figmod.xcodeproj -scheme Figmod -configuration Release \
-  -derivedDataPath build -archivePath "$WORK/Figmod.xcarchive" archive
+  -derivedDataPath build -archivePath "$ARCHIVE" archive
+# An archive the export can make an app of names it; one that does not is a generic archive.
+/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:ApplicationPath" "$ARCHIVE/Info.plist" >/dev/null 2>&1 \
+  || { echo "The archive is not an app's: something besides the app was installed into it." >&2; exit 1; }
 cat > "$WORK/export.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -64,52 +125,74 @@ cat > "$WORK/export.plist" <<PLIST
   <key>signingStyle</key><string>automatic</string>
 </dict></plist>
 PLIST
-xcodebuild -exportArchive -archivePath "$WORK/Figmod.xcarchive" \
+xcodebuild -exportArchive -archivePath "$ARCHIVE" \
   -exportOptionsPlist "$WORK/export.plist" -exportPath "$WORK/export"
 BUNDLE="$WORK/export/Figmod.app"
 
-# Node.js is shipped as the Node.js project signed it: signed again, it loses the entitlements
-# its JIT needs and the proxy does not start. Nothing must have signed it on the way here.
-team_of() { codesign -dv "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p'; }
-[[ "$(team_of "$BUNDLE/Contents/MacOS/node")" == "$(team_of Vendor/node)" ]] \
-  || { echo "The export signed Node.js again. Not releasing this." >&2; exit 1; }
-[[ "$(team_of "$BUNDLE")" == "$TEAM" ]] || { echo "The app is not signed by $TEAM." >&2; exit 1; }
+# Node.js is signed again here, with the Developer ID and the entitlements its JIT needs
+# (Support/node.entitlements). Its own signature asks to be debugged, which notarization
+# refuses, and Xcode's export signs it with no entitlements, and then the proxy does not start.
+# The app is signed again after it, so that its seal is of the Node.js it carries.
+NODE="$BUNDLE/Contents/MacOS/node"
+cp Vendor/node "$NODE"
+codesign --force --sign "$IDENTITY" --options runtime --timestamp --entitlements Support/node.entitlements "$NODE"
+codesign --force --sign "$IDENTITY" --options runtime --timestamp \
+  --preserve-metadata=entitlements,requirements,flags "$BUNDLE"
+
+# Read whole before they are matched, for the reason setting() is.
+team_of() { local about; about="$(codesign -dv "$1" 2>&1)"; sed -n 's/^TeamIdentifier=//p' <<< "$about"; }
+entitled() { local list; list="$(codesign -d --entitlements - --xml "$1" 2>/dev/null)"; [[ "$list" == *"<key>$2</key>"* ]]; }
+[[ "$(team_of "$BUNDLE")" == "$TEAM" && "$(team_of "$NODE")" == "$TEAM" ]] \
+  || { echo "The app and Node.js are not both signed by $TEAM." >&2; exit 1; }
+entitled "$NODE" com.apple.security.cs.allow-jit \
+  || { echo "Node.js lost its JIT entitlement. Not releasing this." >&2; exit 1; }
+! entitled "$NODE" com.apple.security.get-task-allow \
+  || { echo "Node.js still asks to be debugged, which notarization refuses." >&2; exit 1; }
+"$NODE" -e 'process.exit(0)' || { echo "The signed Node.js does not run." >&2; exit 1; }
 codesign --verify --deep --strict "$BUNDLE"
 
 # ── The disk image, notarized ───────────────────────────────────────────────
-mkdir "$WORK/image"
-cp -R "$BUNDLE" "$WORK/image/"
-ln -s /Applications "$WORK/image/Applications"
-hdiutil create -volname "Figmod" -srcfolder "$WORK/image" -format UDZO -ov "$DMG"
-codesign --sign "Developer ID Application" --timestamp "$DMG"
-xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
-xcrun stapler staple "$DMG"
-spctl --assess --type open --context context:primary-signature "$DMG"
+# Laid out by dmgbuild from Support/dmg.py: the window, its background and where the icons sit.
+# It is kept in build/, at the version pinned here, and set up the first time.
+DMGBUILD="$APP/build/dmgbuild"
+if [[ ! -x "$DMGBUILD/bin/dmgbuild" ]]; then
+  python3 -m venv "$DMGBUILD"
+  "$DMGBUILD/bin/pip" install --quiet "dmgbuild==2.0.0" "ds_store==1.3.4" "mac_alias==2.2.4"
+fi
+# Made and notarized in the work folder, and put in releases/ only once Apple has accepted it.
+IMAGE="$WORK/$NAME.dmg"
+"$DMGBUILD/bin/dmgbuild" -s Support/dmg.py -D app="$BUNDLE" -D background="$APP/Support/dmg-background.tiff" \
+  "Figmod" "$IMAGE"
+codesign --sign "$IDENTITY" --timestamp "$IMAGE"
+
+echo "Sending the disk image to Apple to be notarized. This takes a few minutes."
+ANSWER="$(xcrun notarytool submit "$IMAGE" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)" || true
+STATUS="$(plutil -extract status raw - <<< "$ANSWER" 2>/dev/null)" || STATUS=""
+if [[ "$STATUS" != "Accepted" ]]; then
+  echo "Notarization did not pass: ${STATUS:-no answer}." >&2
+  echo "$ANSWER" >&2
+  if SUBMISSION="$(plutil -extract id raw - <<< "$ANSWER" 2>/dev/null)"; then
+    echo "Apple's log of what it found:" >&2
+    xcrun notarytool log "$SUBMISSION" --keychain-profile "$NOTARY_PROFILE" >&2 || true
+  fi
+  exit 1
+fi
+xcrun stapler staple "$IMAGE"
+spctl --assess --type open --context context:primary-signature -v "$IMAGE"
+mv "$IMAGE" "$DMG"
 
 # ── The feed ────────────────────────────────────────────────────────────────
-# Sparkle's own tool signs the image, works out the deltas from the releases still in the
-# folder, and writes the entry. The feed keeps the latest release alone, so every address in
-# it is under this release's tag, where the image and its deltas are put.
+# Sparkle's own tool signs the image, works out deltas from the releases still in the folder,
+# and writes the entry, with this release's notes. The feed keeps the latest release alone, so
+# every address in it is under this release's tag, where --publish puts its files.
 cp "$NOTES" "$OUT/$NAME.md"
 build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast "$OUT" \
-  --download-url-prefix "https://github.com/$REPOSITORY/releases/download/v$VERSION/" \
+  --download-url-prefix "$PREFIX" \
   --link "https://figmod.dev" \
   --embed-release-notes \
   --maximum-versions 1
+in_feed || { echo "The feed was not written with build $BUILD." >&2; exit 1; }
 
 echo
-echo "Made $DMG ($(du -h "$DMG" | cut -f1)), and the feed at $OUT/appcast.xml."
-
-# ── On GitHub ───────────────────────────────────────────────────────────────
-# The image goes up twice: by its version, which the feed names, and as Figmod.dmg, which the
-# website's download button names so that it is always the latest.
-if [[ -n "$PUBLISH" ]]; then
-  cp "$DMG" "$WORK/Figmod.dmg"
-  DELTAS=()
-  while IFS= read -r delta; do DELTAS+=("$delta"); done < <(find "$OUT" -maxdepth 1 -name "*.delta")
-  gh release create "v$VERSION" --repo "$REPOSITORY" --title "Figmod $VERSION" --notes-file "$NOTES" \
-    "$DMG" "$WORK/Figmod.dmg" ${DELTAS[@]+"${DELTAS[@]}"}
-  echo "Published. Now copy $OUT/appcast.xml to the website's public/appcast.xml and deploy it."
-else
-  echo "Not published. Run again with --publish once you have tried the image."
-fi
+echo "Made $DMG ($(du -h "$DMG" | cut -f1)), and the feed at $FEED."
+echo "Open the disk image and try the app. Then commit and push, and run scripts/release.sh --publish."
