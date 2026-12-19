@@ -21,6 +21,10 @@
   <a href="#license">License</a>
 </p>
 
+<p align="center">
+  <a href="https://youtu.be/dFBRQqP4sCk"><img alt="Watch the Figmod trailer on YouTube" src="assets/readme/trailer.jpg" width="100%"></a>
+</p>
+
 ## About
 
 Figma’s desktop app is an Electron shell that loads its interface from figma.com. Figmod sits between the two as a local proxy and adds its own stylesheet and script to the pages Figma loads. Nothing in `Figma.app` is modified, so there is no re-signing and no re-login, and it keeps working across Figma updates.
@@ -28,6 +32,21 @@ Figma’s desktop app is an Electron shell that loads its interface from figma.c
 This repository holds all of it: the proxy, the payload it injects, and the Mac app that runs them and provides the settings window.
 
 ## What it does
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Switching Figma’s theme from the Appearance page" src="assets/readme/themes.gif"><br><b>Themes and accent colour</b></td>
+    <td width="50%"><img alt="Moving the toolbar to the left side of the canvas" src="assets/readme/toolbar.gif"><br><b>A toolbar you arrange</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img alt="Giving Figma’s cursors an orange colour" src="assets/readme/cursor.gif"><br><b>Cursor size and colour</b></td>
+    <td width="50%"><img alt="Recording a new shortcut for Rulers" src="assets/readme/shortcuts.gif"><br><b>Your own keyboard shortcuts</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img alt="Giving the selection an orange colour of its own" src="assets/readme/selection.gif"><br><b>Selection colour</b></td>
+    <td width="50%"><img alt="Hiding all of Figma’s AI features at once" src="assets/readme/ai.gif"><br><b>AI features out of the way</b></td>
+  </tr>
+</table>
 
 - **Themes.** Darker and OLED, for Figma’s dark mode, or a colour of your own: the panels take it, and text, icons and outlines turn dark on a light colour and stay white on a dark one. A theme puts a Figma that is in light mode into dark mode. Default is stock Figma, untouched.
 - **Accent colour.** Replaces Figma’s blue in the design editor: buttons, selected rows and tools, and on the canvas the selection outline, handles, size badge and ruler highlight.
@@ -49,6 +68,10 @@ Download the Mac app from [figmod.dev](https://figmod.dev) or from this reposito
 Open it and click Enable Figmod: Figma restarts through it. The app keeps itself up to date, looking for a new version once a day, or at once from Check for Updates in its menu.
 
 For help, see [figmod.dev/help](https://figmod.dev/help).
+
+<a href="https://youtu.be/biV2ekLAhjY"><img alt="Watch the full walkthrough on YouTube" src="assets/readme/walkthrough.jpg" width="100%"></a>
+
+[Watch the full walkthrough](https://youtu.be/biV2ekLAhjY): every page of the app, in nine minutes.
 
 ## Build the app
 
