@@ -21,15 +21,15 @@
   <a href="#license">License</a>
 </p>
 
-<p align="center">
-  <a href="https://youtu.be/dFBRQqP4sCk"><img alt="Watch the Figmod trailer on YouTube" src="assets/readme/trailer.jpg" width="100%"></a>
-</p>
-
 ## About
 
 Figma’s desktop app is an Electron shell that loads its interface from figma.com. Figmod sits between the two as a local proxy and adds its own stylesheet and script to the pages Figma loads. Nothing in `Figma.app` is modified, so there is no re-signing and no re-login, and it keeps working across Figma updates.
 
 This repository holds all of it: the proxy, the payload it injects, and the Mac app that runs them and provides the settings window.
+
+<p align="center">
+  <a href="https://youtu.be/dFBRQqP4sCk"><img alt="Watch the Figmod trailer on YouTube" src="assets/readme/trailer.jpg" width="100%"></a>
+</p>
 
 ## What it does
 
