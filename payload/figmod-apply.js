@@ -353,14 +353,15 @@ window.__figmodApply = (function () {
     set('data-figmod-bold-text', settings.boldText ? '' : null);
     var ai = settings.withoutAI || [];
     set('data-figmod-ai-hidden', ai.length ? ai.join(' ') : null);
-    // A switch that is on is there, and a choice is its value. A plugin that is off has none.
+    // A switch that is on is there, and a choice or a text is its value, a text with nothing
+    // in it not being there. A plugin that is off has none.
     var plugins = settings.plugins || {}, on = [];
     Object.keys(plugins).forEach(function (id) {
       var plugin = plugins[id];
       if (plugin.enabled) on.push(id);
       Object.keys(plugin.options).forEach(function (option) {
         var value = plugin.options[option];
-        set('data-figmod-plugin-' + id + '-' + option, !plugin.enabled || value === false ? null : value === true ? '' : value);
+        set('data-figmod-plugin-' + id + '-' + option, !plugin.enabled || value === false || value === '' ? null : value === true ? '' : value);
       });
     });
     set('data-figmod-plugins', on.length ? on.join(' ') : null);

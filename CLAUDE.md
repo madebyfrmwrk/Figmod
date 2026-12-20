@@ -732,6 +732,62 @@ There is no build step and no test suite for the proxy and payload. Check change
       has nothing to come from. The bar under the foot is also cut off there
       (`clip-path`, moved in step with it): the strip’s page is taller than the strip
       while the pointer is over it, for Figma’s previews, so nothing ends at the foot.
+  - **Export defaults** (`export-defaults`, 21 December 2026): the format the Export
+    section’s “+” adds, by what is selected, where Figma adds PNG. **The one place
+    Figmod changes what is written to a document**, on the user’s own click, with the
+    format they chose, and by Figma’s code.
+    - **Figma’s Export panel** (its chunk read; the instance seen live under
+      `[data-testid="fullscreen-export-panel"]`, five records up) is a class whose
+      instance has `addProperty(event)`, which “+” and a click on the empty section’s
+      heading run, and `addExportOfType(format)`. Both build the default with the
+      module’s `tR` (PNG at 1x, or the next scale up); the second then turns it into
+      the format by `t6`, the function a change of a row’s format runs (for SVG: 1x,
+      `svgIDMode: "IF_NEEDED"`, `svgOutlineText: true`), and writes once. Figma has it
+      for a menu behind `showEntrypointMenusInPropertyLists`. It takes `"PNG"`,
+      `"JPEG"`, `"SVG"`, `"PDF"`.
+    - **The host wraps the instance’s `addProperty`** (`hookExports` in `figmod.js`) and
+      calls `forceUpdate()` once, since what is drawn was handed the method as it was
+      (seen live: the wrapped one reaches the list’s components after it). The wrapper
+      calls `addExportOfType(format)` and then `props.onAddClick`, as Figma’s does after
+      adding, or Figma’s own `addProperty` untouched: for PNG, nothing selected, a
+      PDF-only panel, Motion’s timeline open, a layer of no listed kind, and layers
+      whose formats differ. It stays on an instance and is Figma’s own again whenever no
+      plugin has defaults set. Not carried over: Figma’s count of the click for its own
+      analytics, which is in a function of the module.
+    - **A layer’s kind** is read from the scene (`figmaScene`, getters `type` and
+      `fills`): `TEXT`; an image, any other layer with an `IMAGE` fill, which is
+      Figma’s own test in the same code; a vector (`VECTOR`, `BOOLEAN_OPERATION`,
+      `LINE`, `ELLIPSE`, `STAR`, `REGULAR_POLYGON`, `RECTANGLE`, `ROUNDED_RECTANGLE`);
+      a frame (`FRAME`, `GROUP`, `SYMBOL` for a component, `INSTANCE`, `SECTION`).
+    - **`figmod.exportDefaults({ vector, frame, image, text })`** is all a plugin has:
+      four kinds, each `{ format, size }`, the format `png`, `jpg`, `svg` or `pdf`,
+      checked by the host. The plugin is its options handed over.
+    - **A size**, which the owner asked for next, as text, “1920w” among his examples.
+      Figma’s default is 1x and a row’s size is changed by a function of the module, so
+      this is the one part that is ours: the export `addExportOfType` builds is held
+      back, by standing in for the instance’s `onExportChange` while it runs (the
+      method looks it up on the instance as it calls it), given `constraint` and
+      `suffix`, and handed to the real one. One write. The text is read as Figma’s row
+      reads one typed (its formatter’s `parse`: `w` a width, `h` a height, a scale
+      otherwise, to 1024x and 32768px) and the suffix is what Figma’s own defaults have
+      for their scale (`@2x`, `@3x`, `@4x`). PNG and JPG only: `t6` has SVG and PDF at
+      1x. With a size set every “+” adds that size, where Figma’s goes 1x, 2x, 3x. Where
+      Figma writes by another path (layers whose exports differ, in Motion) nothing is
+      held and no size is given. The owner tried it with a size set and it worked (21
+      December 2026); he took the one size field showing for a single setting at first,
+      the other kinds being SVG and so having none.
+    - Tried outside Figma with a stand-in panel, every case. **Nothing was clicked in
+      Figma by us.** The owner tried it in a scratch file (21 December 2026): SVG on a
+      vector, a frame and a text layer, one step to undo, PNG on an image and on a text
+      layer and an image together, and a second SVG row on a second click.
+  - **Options that are text, and options shown on a condition** (21 December 2026), both
+    for export sizes. `"type": "text"`: up to 32 characters (`TEXT_LENGTH`), nothing in
+    it that is not for showing, a default that can be empty, a `placeholder`. On
+    `<html>` it is its value, and not there while empty (`apply`). `"when": { "option",
+    "is": […] }` on any option: the app offers it only while that choice, earlier in
+    the list, is one of those values (`isOffered` in `PluginsView`); the proxy keeps the
+    value either way. In the app a string is one case (`PluginValue.string`), a
+    choice’s value or a text, since `settings.json` cannot tell them apart.
   - **Hide the help button** (`hide-help`, 20 December 2026), one rule. The round “?” is
     `[data-testid="help-widget-button"]`, the same in the editor and in the file browser
     (seen live in both), 32px, in `[data-testid="buzz-help-and-zoom-menu"]` in

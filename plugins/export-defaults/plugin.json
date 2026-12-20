@@ -1,0 +1,172 @@
+{
+  "name": "Export defaults",
+  "description": "Has the Export section’s “+” add the format and size you choose for what is selected, where Figma always adds PNG at 1x.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "vector",
+      "type": "select",
+      "title": "Vectors and shapes",
+      "description": "Vectors, lines, ellipses, polygons, rectangles and boolean groups.",
+      "default": "svg",
+      "choices": [
+        {
+          "value": "png",
+          "title": "PNG"
+        },
+        {
+          "value": "jpg",
+          "title": "JPG"
+        },
+        {
+          "value": "svg",
+          "title": "SVG"
+        },
+        {
+          "value": "pdf",
+          "title": "PDF"
+        }
+      ]
+    },
+    {
+      "id": "vectorsize",
+      "type": "text",
+      "title": "Vectors and shapes: size",
+      "description": "A scale, width or height, as in Figma’s Export row: 2x, 512w or 1080h. Leave empty for Figma’s own, which starts at 1x.",
+      "default": "",
+      "placeholder": "1x",
+      "when": {
+        "option": "vector",
+        "is": [
+          "png",
+          "jpg"
+        ]
+      }
+    },
+    {
+      "id": "frame",
+      "type": "select",
+      "title": "Frames, groups and components",
+      "description": "Frames, groups, components, instances and sections.",
+      "default": "svg",
+      "choices": [
+        {
+          "value": "png",
+          "title": "PNG"
+        },
+        {
+          "value": "jpg",
+          "title": "JPG"
+        },
+        {
+          "value": "svg",
+          "title": "SVG"
+        },
+        {
+          "value": "pdf",
+          "title": "PDF"
+        }
+      ]
+    },
+    {
+      "id": "framesize",
+      "type": "text",
+      "title": "Frames, groups and components: size",
+      "description": "A scale, width or height, as in Figma’s Export row: 2x, 512w or 1080h. Leave empty for Figma’s own, which starts at 1x.",
+      "default": "",
+      "placeholder": "1x",
+      "when": {
+        "option": "frame",
+        "is": [
+          "png",
+          "jpg"
+        ]
+      }
+    },
+    {
+      "id": "image",
+      "type": "select",
+      "title": "Images",
+      "description": "Any layer with an image as its fill.",
+      "default": "png",
+      "choices": [
+        {
+          "value": "png",
+          "title": "PNG"
+        },
+        {
+          "value": "jpg",
+          "title": "JPG"
+        },
+        {
+          "value": "svg",
+          "title": "SVG"
+        },
+        {
+          "value": "pdf",
+          "title": "PDF"
+        }
+      ]
+    },
+    {
+      "id": "imagesize",
+      "type": "text",
+      "title": "Images: size",
+      "description": "A scale, width or height, as in Figma’s Export row: 2x, 512w or 1080h. Leave empty for Figma’s own, which starts at 1x.",
+      "default": "",
+      "placeholder": "1x",
+      "when": {
+        "option": "image",
+        "is": [
+          "png",
+          "jpg"
+        ]
+      }
+    },
+    {
+      "id": "text",
+      "type": "select",
+      "title": "Text",
+      "description": "Text layers.",
+      "default": "svg",
+      "choices": [
+        {
+          "value": "png",
+          "title": "PNG"
+        },
+        {
+          "value": "jpg",
+          "title": "JPG"
+        },
+        {
+          "value": "svg",
+          "title": "SVG"
+        },
+        {
+          "value": "pdf",
+          "title": "PDF"
+        }
+      ]
+    },
+    {
+      "id": "textsize",
+      "type": "text",
+      "title": "Text: size",
+      "description": "A scale, width or height, as in Figma’s Export row: 2x, 512w or 1080h. Leave empty for Figma’s own, which starts at 1x.",
+      "default": "",
+      "placeholder": "1x",
+      "when": {
+        "option": "text",
+        "is": [
+          "png",
+          "jpg"
+        ]
+      }
+    }
+  ]
+}

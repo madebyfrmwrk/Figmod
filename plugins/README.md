@@ -7,6 +7,7 @@ Two to copy from:
 - [`layer-guides`](layer-guides): a stylesheet with an option. Lines in the Layers panel that show how deep each layer is nested.
 - [`layer-states`](layer-states): a stylesheet with two options. Hidden and locked layers marked in the Layers panel.
 - [`layer-names`](layer-names): a script. A tooltip with all of a layer’s name where it runs out of the Layers panel.
+- [`export-defaults`](export-defaults): a script of a few lines and four options. The format the Export section’s “+” adds, by what is selected.
 - [`hide-help`](hide-help): one rule. The round “?” button over the bottom right corner, hidden.
 - [`team-tabs`](team-tabs): a script and a stylesheet for the tab strip. The picture of a file’s team on its tab.
 - [`memory-meter`](memory-meter): a script that reads how full a file’s memory is, and a stylesheet for the tab strip that draws it as a bar or a dial.
@@ -79,11 +80,15 @@ An option:
 | Key | | |
 |---|---|---|
 | `id` | required | Lower-case letters and digits, a letter first. It is part of a settings key and of an attribute’s name, so it is not changed later. |
-| `type` | required | `"boolean"`, a switch, or `"select"`, a choice among a few. |
+| `type` | required | `"boolean"`, a switch, `"select"`, a choice among a few, or `"text"`, a short text the user types. |
 | `title` | required | The row’s title. |
 | `description` | optional | The line under the title. |
-| `default` | required | `true` or `false` for a switch; one of the values for a choice. |
+| `default` | required | `true` or `false` for a switch; one of the values for a choice; for a text, up to 32 characters, which can be none (`""`). |
 | `choices` | a choice’s | Two or more, a `value` (letters, digits and hyphens) and a `title` each. |
+| `placeholder` | a text’s, optional | What the empty field shows, up to 32 characters. |
+| `when` | optional | `{ "option": "format", "is": ["png", "jpg"] }`: the app shows this option only while that one, a choice earlier in the list, is one of those values. The option keeps its value while it is not shown. |
+
+A text is whatever the user typed, up to 32 characters. The script checks it before it uses it, and never puts it into the page as markup.
 
 There is no version, licence or list of dependencies: a plugin ships with the app, under the repository’s licence. The app’s text is American English with typographic apostrophes (’).
 
@@ -130,6 +135,7 @@ figmod.plugin({
 - **`figmod.tab(note)`** says something of this page’s tab for the tab strip to show. It is under [The tab strip](#the-tab-strip-figmodtab-and-shellcss).
 - **`figmod.selectedText()`** gives the text that is selected: `{ text: [a string for each layer], more: false }`, or `null` where there is no editor yet. The text is that of the visible text layers selected and of those inside the layers selected, or, while a text layer is being edited with some of it highlighted, that part alone. It goes through 2,000 layers at most and says with `more` that there were others. This is the one thing a plugin can read of the file: the objects Figma keeps for layers change the document as readily as they read it, so a plugin is never handed one.
 - **`figmod.memory()`** gives how full the file’s memory is: `{ used, limit }`, the bytes in use and the most the file may have, or `null` where there is no editor yet. It is what Figma’s own memory warning is worked out from, which comes once `used` is nine tenths of `limit`.
+- **`figmod.exportDefaults({ vector, frame, image, text })`** names what the Export section’s “+” adds for each kind of layer, `{ format, size }` each and all four needed: the format `'png'`, `'jpg'`, `'svg'` or `'pdf'`, and for the first two a size as Figma’s own row takes one typed (`'2x'`, `'512w'`, `'1080h'`), or none. It is taken back when the plugin stops. This is the one thing a plugin can have changed in what is written to a document, and the plugin writes none of it: Figma adds the row, by its own code, on the user’s click.
 - **`figmod.observe(fn)`** calls `fn` whenever the page’s elements change, with the changes as a `MutationObserver` gives them. It is ended for you when the plugin stops. A function that changes the page is called for its own changes too, so it writes only what differs.
 - **`start` runs early**: before the page has a `<body>`, and seconds before an editor is up. A listener on `document` needs nothing more. Anything that needs an element waits for it with `figmod.observe`.
 - A plugin runs in the page itself, in top-level pages only, and its errors are its own: one that throws stops nothing else.

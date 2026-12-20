@@ -170,8 +170,9 @@ private struct PluginOptionsSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             PageSection {
-                ForEach(plugin.options) { option in
-                    if option.id != plugin.options.first?.id {
+                let offered = plugin.options.filter(isOffered)
+                ForEach(offered) { option in
+                    if option.id != offered.first?.id {
                         Divider()
                     }
                     row(for: option)
@@ -204,13 +205,9 @@ private struct PluginOptionsSheet: View {
                     Spacer(minLength: 0)
                     Picker(option.title, selection: Binding {
                         // A choice the plugin no longer offers is the one it starts with.
-                        if case .choice(let choice) = value(of: option), choices.contains(where: { $0.value == choice }) {
-                            choice
-                        } else {
-                            standard
-                        }
+                        chosen(of: option, among: choices, standard: standard)
                     } set: { choice in
-                        settings.plugins[plugin.id, default: PluginState()].options[option.id] = .choice(choice)
+                        settings.plugins[plugin.id, default: PluginState()].options[option.id] = .string(choice)
                     }) {
                         ForEach(choices) { choice in
                             Text(choice.title).tag(choice.value)
@@ -220,7 +217,42 @@ private struct PluginOptionsSheet: View {
                     .fixedSize()
                 }
             }
+        case .text(let standard, let placeholder):
+            PageRow {
+                HStack(spacing: 12) {
+                    RowTitle(title: option.title, subtitle: option.description)
+                    Spacer(minLength: 0)
+                    TextField(placeholder ?? "", text: Binding {
+                        if case .string(let text) = value(of: option) { text } else { standard }
+                    } set: { text in
+                        settings.plugins[plugin.id, default: PluginState()].options[option.id] =
+                            .string(String(text.prefix(Plugin.Option.textLimit)))
+                    })
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 80)
+                    .accessibilityLabel(option.title)
+                }
+            }
         }
+    }
+
+    /// What a choice is set to. One the plugin no longer offers is the one it starts with.
+    private func chosen(of option: Plugin.Option, among choices: [Plugin.Option.Choice], standard: String) -> String {
+        if case .string(let choice) = value(of: option), choices.contains(where: { $0.value == choice }) {
+            choice
+        } else {
+            standard
+        }
+    }
+
+    /// Whether an option is offered now: one with a condition, only while the choice it
+    /// names is one of the condition's values.
+    private func isOffered(_ option: Plugin.Option) -> Bool {
+        guard let condition = option.condition,
+              let other = plugin.options.first(where: { $0.id == condition.option }),
+              case .select(let standard, let choices) = other.kind else { return true }
+        return condition.values.contains(chosen(of: other, among: choices, standard: standard))
     }
 
     /// What the user set an option to, if they have.

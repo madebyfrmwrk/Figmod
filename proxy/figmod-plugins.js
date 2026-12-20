@@ -25,6 +25,10 @@ const LOGIN = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
 const NAME_LENGTH = 60;
 const DESCRIPTION_LENGTH = 200;
 const OPTIONS_LENGTH = 16;
+// The most a text option holds. What the user types into one is theirs, so it is held to a
+// length and to having nothing in it that is not for showing.
+const TEXT_LENGTH = 32;
+const typed = (v) => typeof v === 'string' && v.length <= TEXT_LENGTH && !/[\u0000-\u001f\u007f]/.test(v);
 // The files a plugin can have beside its manifest, and what would end the element each is put
 // in before its time: a stylesheet's own, and a script's, which a comment opened the HTML
 // way can also keep from ending.
@@ -50,7 +54,9 @@ const text = (v, length) => typeof v === 'string' && v.trim() === v && v.length 
 const only = (object, keys) => Object.keys(object).filter((k) => !keys.includes(k));
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// What is wrong with an option, said for whoever wrote it; nothing where it is sound.
+// What is wrong with an option, said for whoever wrote it; nothing where it is sound. `seen`
+// is the options before it, by id: an option can be shown only while one of those, a choice,
+// is among the values it names.
 function optionProblems(option, seen) {
   if (!plain(option)) return ['an option is not an object'];
   const problems = [], name = 'option "' + option.id + '"';
@@ -60,16 +66,26 @@ function optionProblems(option, seen) {
   if ('description' in option && !text(option.description, DESCRIPTION_LENGTH)) problems.push(name + ' has a description that is empty or over ' + DESCRIPTION_LENGTH + ' characters');
   if (option.type === 'boolean') {
     if (typeof option.default !== 'boolean') problems.push(name + ' needs a default of true or false');
-    only(option, ['id', 'type', 'title', 'description', 'default']).forEach((k) => problems.push(name + ' has "' + k + '", which a boolean option does not'));
+    only(option, ['id', 'type', 'title', 'description', 'default', 'when']).forEach((k) => problems.push(name + ' has "' + k + '", which a boolean option does not'));
   } else if (option.type === 'select') {
     const choices = Array.isArray(option.choices) ? option.choices : [];
     const sound = choices.length >= 2 && choices.every((c, i) => plain(c) && typeof c.value === 'string' && ID.test(c.value) &&
       text(c.title, NAME_LENGTH) && !only(c, ['value', 'title']).length && choices.findIndex((o) => plain(o) && o.value === c.value) === i);
     if (!sound) problems.push(name + ' needs two or more choices, each a value (lower-case letters, digits and hyphens) and a title, no value twice');
     else if (!choices.some((c) => c.value === option.default)) problems.push(name + ' needs a default that is one of its choices');
-    only(option, ['id', 'type', 'title', 'description', 'default', 'choices']).forEach((k) => problems.push(name + ' has "' + k + '", which a select option does not'));
+    only(option, ['id', 'type', 'title', 'description', 'default', 'choices', 'when']).forEach((k) => problems.push(name + ' has "' + k + '", which a select option does not'));
+  } else if (option.type === 'text') {
+    if (!typed(option.default)) problems.push(name + ' needs a default of at most ' + TEXT_LENGTH + ' characters, which can be none');
+    if ('placeholder' in option && !text(option.placeholder, TEXT_LENGTH)) problems.push(name + ' has a placeholder that is empty or over ' + TEXT_LENGTH + ' characters');
+    only(option, ['id', 'type', 'title', 'description', 'default', 'placeholder', 'when']).forEach((k) => problems.push(name + ' has "' + k + '", which a text option does not'));
   } else {
-    problems.push(name + ' needs a type of "boolean" or "select"');
+    problems.push(name + ' needs a type of "boolean", "select" or "text"');
+  }
+  if ('when' in option) {
+    const when = option.when, other = plain(when) && typeof when.option === 'string' ? seen.get(when.option) : null;
+    const sound = other && other.type === 'select' && Array.isArray(other.choices) && Array.isArray(when.is) && when.is.length > 0 &&
+      when.is.every((v, i) => other.choices.some((c) => plain(c) && c.value === v) && when.is.indexOf(v) === i) && !only(when, ['option', 'is']).length;
+    if (!sound) problems.push(name + ' has a "when" that is not a select option before it and some of its values');
   }
   return problems;
 }
@@ -90,10 +106,10 @@ function manifestProblems(manifest) {
     if (!Array.isArray(manifest.options) || manifest.options.length > OPTIONS_LENGTH) {
       problems.push('options must be a list of at most ' + OPTIONS_LENGTH);
     } else {
-      const seen = new Set();
+      const seen = new Map();
       manifest.options.forEach((option) => {
         problems.push(...optionProblems(option, seen));
-        if (plain(option)) seen.add(option.id);
+        if (plain(option)) seen.set(option.id, option);
       });
     }
   }
@@ -171,7 +187,8 @@ function settings(dir, stored) {
     const options = {};
     plugin.options.forEach((option) => {
       const value = own(chosen, option.id) ? chosen[option.id] : undefined;
-      const valid = option.type === 'boolean' ? typeof value === 'boolean' : option.choices.some((c) => c.value === value);
+      const valid = option.type === 'boolean' ? typeof value === 'boolean'
+        : option.type === 'text' ? typed(value) : option.choices.some((c) => c.value === value);
       options[option.id] = valid ? value : option.default;
     });
     result[plugin.id] = { enabled: state.enabled === true, options };

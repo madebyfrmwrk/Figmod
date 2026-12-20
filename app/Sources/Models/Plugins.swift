@@ -18,7 +18,7 @@ struct Plugin: Identifiable {
         var profile: URL? { URL(string: "https://github.com/\(github)") }
     }
 
-    /// A setting of a plugin's own: a switch, or a choice among a few.
+    /// A setting of a plugin's own: a switch, a choice among a few, or a short text.
     struct Option: Decodable, Identifiable {
         struct Choice: Decodable, Identifiable {
             let value: String
@@ -31,16 +31,33 @@ struct Plugin: Identifiable {
         enum Kind {
             case boolean(default: Bool)
             case select(default: String, choices: [Choice])
+            case text(default: String, placeholder: String?)
         }
+
+        /// When an option is offered: while another, a choice before it, is one of these.
+        struct Condition: Decodable {
+            let option: String
+            let values: [String]
+
+            private enum CodingKeys: String, CodingKey {
+                case option
+                case values = "is"
+            }
+        }
+
+        /// The most a text holds, which is what the proxy takes (`TEXT_LENGTH`).
+        static let textLimit = 32
 
         let id: String
         let title: String
         let description: String?
         let kind: Kind
+        let condition: Condition?
 
         private enum CodingKeys: String, CodingKey {
-            case id, type, title, description, choices
+            case id, type, title, description, choices, placeholder
             case standard = "default"
+            case condition = "when"
         }
 
         init(from decoder: Decoder) throws {
@@ -48,6 +65,7 @@ struct Plugin: Identifiable {
             id = try container.decode(String.self, forKey: .id)
             title = try container.decode(String.self, forKey: .title)
             description = try container.decodeIfPresent(String.self, forKey: .description)
+            condition = try container.decodeIfPresent(Condition.self, forKey: .condition)
             switch try container.decode(String.self, forKey: .type) {
             case "boolean":
                 kind = .boolean(default: try container.decode(Bool.self, forKey: .standard))
@@ -55,6 +73,11 @@ struct Plugin: Identifiable {
                 kind = .select(
                     default: try container.decode(String.self, forKey: .standard),
                     choices: try container.decode([Choice].self, forKey: .choices)
+                )
+            case "text":
+                kind = .text(
+                    default: try container.decode(String.self, forKey: .standard),
+                    placeholder: try container.decodeIfPresent(String.self, forKey: .placeholder)
                 )
             default:
                 throw DecodingError.dataCorruptedError(forKey: .type, in: container, debugDescription: "Not a kind of option")
@@ -109,15 +132,16 @@ struct Plugin: Identifiable {
     }
 }
 
-/// What an option of a plugin's is set to.
+/// What an option of a plugin's is set to: a switch, or a string, which is a choice's value
+/// or a text.
 enum PluginValue: Equatable {
     case boolean(Bool)
-    case choice(String)
+    case string(String)
 
     /// As `settings.json` has it. A string is asked for first: a number would pass for a switch.
     init?(json: Any) {
-        if let choice = json as? String {
-            self = .choice(choice)
+        if let string = json as? String {
+            self = .string(string)
         } else if let isOn = json as? Bool {
             self = .boolean(isOn)
         } else {
@@ -128,7 +152,7 @@ enum PluginValue: Equatable {
     var json: Any {
         switch self {
         case .boolean(let isOn): isOn
-        case .choice(let choice): choice
+        case .string(let string): string
         }
     }
 }

@@ -1084,6 +1084,13 @@
   // the layers selected, or the text highlighted in a layer being edited.
   //
   // figmod.memory() is how full the file's memory is, as Figma's own warning counts it.
+  //
+  // figmod.exportDefaults({ vector, frame, image, text }) names what the Export section's
+  // "+" is to add for each kind of layer, { format, size }: the format 'png', 'jpg', 'svg'
+  // or 'pdf', and for the first two a size as Figma's own row takes one typed ('2x', '512w',
+  // '1080h'), or none. It is the one thing a plugin can have changed in what is written to a
+  // document, and it is Figma that writes it, on the user's own click (see the Export
+  // panel, below).
   var plugins = {};
   // Figma's own way to the scene, once found, and when it was last looked for. Not looked for
   // until the engine is up: the module loader gives up for the page if asked before then.
@@ -1156,6 +1163,165 @@
     } catch (e) { return null; }
   }
 
+  // ---- the Export section's "+" ----
+  // The "+" of the Design panel's Export section adds PNG, whatever is selected. The panel
+  // is a class of Figma's whose instance has two methods: addProperty, which the "+" and a
+  // click on the empty section's heading run, and addExportOfType(format), which builds the
+  // same default, turns it into the format by the function that a change of a row's format
+  // runs, and writes it once. Figma has the second for a menu it keeps behind a switch.
+  //
+  // So for a plugin's defaults nothing is made here and nothing is written here: the
+  // instance's addProperty is wrapped, and where the selection has a format of its own it
+  // calls the instance's addExportOfType with it, and then tells whoever holds the panel, as
+  // Figma's does after adding. Everywhere else it calls Figma's own, untouched: with nothing
+  // selected (the page's export), a panel for PDF alone, Motion's timeline open (Figma's
+  // default there is a video), a layer of no kind listed here, and layers whose formats
+  // differ. PNG is Figma's own too. The wrapper stays on an instance once it is there, and
+  // is Figma's own again whenever no plugin has defaults set.
+  //
+  // What kind a layer is: text; an image, which is any other layer with an image among its
+  // fills (Figma's own test for one); a vector or a shape; and what holds layers. Read with
+  // the scene's getters, type and fills, and nothing set.
+  //
+  // A size is the one part that is ours. Figma's default is 1x, and a row's size is changed
+  // by a function of its module, out of reach. So where a size is wanted the export Figma
+  // builds is held back for a moment, by standing in for the panel's writer while
+  // addExportOfType runs, given the size, and handed to the writer: one write still, and
+  // one step to undo. The size is read as Figma's row reads one (a number, then x, w or h,
+  // a scale where none is said, to its limits), and the suffix is the one Figma's defaults
+  // have for their scale: "@2x", "@3x", "@4x", or none. With a size set every "+" adds that
+  // size, where Figma's own goes from 1x to 2x to 3x.
+  // The Export section's outermost element, whichever layer it is for.
+  var EXPORT_SECTION = '[data-testid="fullscreen-export-panel"]';
+  var EXPORT_FORMATS = { png: 'PNG', jpg: 'JPEG', svg: 'SVG', pdf: 'PDF' };
+  var EXPORT_KINDS = {
+    VECTOR: 'vector', BOOLEAN_OPERATION: 'vector', LINE: 'vector', ELLIPSE: 'vector', STAR: 'vector',
+    REGULAR_POLYGON: 'vector', RECTANGLE: 'vector', ROUNDED_RECTANGLE: 'vector',
+    FRAME: 'frame', GROUP: 'frame', SYMBOL: 'frame', INSTANCE: 'frame', SECTION: 'frame'
+  };
+  // The suffix Figma's own defaults have, by their scale.
+  var EXPORT_SUFFIXES = { 2: '@2x', 3: '@3x', 4: '@4x' };
+  // What is wanted, by kind and in Figma's names, while a running plugin has set it.
+  var exportsWanted = null, exportsWatch = null, exportsAsked = false;
+
+  // What a plugin handed over, as far as it may be: every kind with one of the formats, and
+  // a size where the format has one and it reads as one.
+  function exportsChecked(map) {
+    if (!map || typeof map !== 'object') return null;
+    var checked = {};
+    for (var kinds = ['vector', 'frame', 'image', 'text'], i = 0; i < kinds.length; i++) {
+      var wanted = map[kinds[i]];
+      if (!wanted || typeof wanted !== 'object' || !EXPORT_FORMATS.hasOwnProperty(wanted.format)) return null;
+      var format = EXPORT_FORMATS[wanted.format];
+      checked[kinds[i]] = { format: format, size: format === 'PNG' || format === 'JPEG' ? exportSize(wanted.size) : null };
+    }
+    return checked;
+  }
+
+  // A size as Figma's Export row reads one that is typed: { type, value }, or null where
+  // the text is none.
+  function exportSize(text) {
+    var read = /^\s*(\d+(?:\.\d+)?)\s*([xwh]?)\s*$/i.exec(typeof text === 'string' ? text : '');
+    if (!read) return null;
+    var type = { w: 'CONTENT_WIDTH', h: 'CONTENT_HEIGHT' }[read[2].toLowerCase()] || 'CONTENT_SCALE';
+    var value = Math.min(parseFloat(read[1]), type === 'CONTENT_SCALE' ? 1024 : 32768);
+    return value > 0 ? { type: type, value: value } : null;
+  }
+
+  function exportKind(layer) {
+    var type = layer.type, fills = layer.fills;
+    if (type === 'TEXT') return 'text';
+    if (fills && fills.some(function (fill) { return fill && fill.type === 'IMAGE'; })) return 'image';
+    return EXPORT_KINDS.hasOwnProperty(type) ? EXPORT_KINDS[type] : null;
+  }
+
+  // What "+" is to add for what the panel has selected, { format, size }, or null where it
+  // is Figma's: PNG at no size of ours among it.
+  function exportWanted(panel) {
+    try {
+      var props = panel.props;
+      if (!exportsWanted || !props || props.pdfOnly || (props.isTimelineOpen && props.canExportVideo)) return null;
+      var ids = Object.keys(props.sceneGraphSelection || {}), get = figmaScene(), graph = get && get(), all = null;
+      if (!graph || !ids.length || ids.length > LAYERS) return null;
+      for (var i = 0; i < ids.length; i++) {
+        var layer = graph.get(ids[i]), kind = layer && exportKind(layer), wanted = kind && exportsWanted[kind];
+        if (!wanted || (all && JSON.stringify(wanted) !== JSON.stringify(all))) return null;
+        all = wanted;
+      }
+      return all.format === 'PNG' && !all.size ? null : all;
+    } catch (e) { return null; }
+  }
+
+  // Has the panel add the format at the size: the export Figma builds, held back from the
+  // panel's writer, given the size and written. Where Figma writes it some other way (layers
+  // whose exports differ, in Motion) nothing is held, and it is as Figma wrote it.
+  function addSized(panel, wanted) {
+    var write = panel.onExportChange, built = null;
+    panel.onExportChange = function (exports) { built = exports; };
+    try { panel.addExportOfType(wanted.format); } finally { panel.onExportChange = write; }
+    if (!Array.isArray(built) || !built.length) return;
+    var size = wanted.size, suffix = size.type === 'CONTENT_SCALE' && EXPORT_SUFFIXES[size.value] || '';
+    var added = Object.assign({}, built[built.length - 1], { constraint: { type: size.type, value: size.value }, suffix: suffix });
+    write(built.slice(0, -1).concat([added]));
+  }
+
+  // Wraps a panel's addProperty, once, and has the panel drawn again: the "+" already there
+  // was handed the method as it was.
+  function hookExports(panel) {
+    var add = panel.addProperty;
+    if (add.figmod) return;
+    panel.addProperty = function (event) {
+      var wanted = exportWanted(panel);
+      if (!wanted) return add.apply(this, arguments);
+      if (wanted.size) addSized(panel, wanted);
+      else panel.addExportOfType(wanted.format);
+      var told = panel.props.onAddClick;
+      if (typeof told === 'function' && told() && event && typeof event.stopPropagation === 'function') event.stopPropagation();
+    };
+    panel.addProperty.figmod = true;
+    panel.forceUpdate();
+  }
+
+  // The Export panel's instance, from an element in it: the nearest of React's records whose
+  // instance has the two methods.
+  function exportPanel(el) {
+    var key = Object.keys(el).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
+    for (var fiber = key && el[key], up = 0; fiber && up < 40; fiber = fiber.return, up++) {
+      var held = fiber.stateNode;
+      if (held && typeof held.addExportOfType === 'function' && typeof held.addProperty === 'function' && typeof held.onExportChange === 'function' && typeof held.forceUpdate === 'function') return held;
+    }
+    return null;
+  }
+
+  function findExports() {
+    exportsAsked = false;
+    if (!exportsWanted) return;
+    [].forEach.call(document.querySelectorAll(EXPORT_SECTION), function (el) {
+      try { var panel = exportPanel(el); if (panel) hookExports(panel); } catch (e) {}
+    });
+  }
+
+  // The defaults are those of the first running plugin that set any. While there are some
+  // the page is watched for the panel, which comes and goes with what is selected.
+  function syncExports() {
+    exportsWanted = null;
+    Object.keys(plugins).forEach(function (id) {
+      if (!exportsWanted && plugins[id].running && plugins[id].exports) exportsWanted = plugins[id].exports;
+    });
+    if (exportsWanted && !exportsWatch) {
+      exportsWatch = new MutationObserver(function () {
+        if (exportsAsked) return;
+        exportsAsked = true;
+        requestAnimationFrame(findExports);
+      });
+      exportsWatch.observe(document.documentElement, { childList: true, subtree: true });
+    } else if (!exportsWanted && exportsWatch) {
+      exportsWatch.disconnect();
+      exportsWatch = null;
+    }
+    findExports();
+  }
+
   // This page, to the proxy: an id of its own, made new with every load.
   var PAGE = Math.random().toString(36).slice(2, 12), tabsSaid = '{}';
 
@@ -1190,6 +1356,10 @@
       tab: function (note) { plugin.note = note && typeof note === 'object' ? note : null; },
       selectedText: function () { return plugin.running ? selectedText() : null; },
       memory: function () { return plugin.running ? memory() : null; },
+      exportDefaults: function (map) {
+        plugin.exports = plugin.running ? exportsChecked(map) : null;
+        syncExports();
+      },
       observe: function (fn) {
         if (!plugin.running || typeof fn !== 'function') return;
         var watch = new MutationObserver(function (changes) { try { fn(changes); } catch (e) {} });
@@ -1212,6 +1382,7 @@
       plugin.running = false;
       plugin.note = null;
       unwatch(plugin);
+      if (plugin.exports) { plugin.exports = null; syncExports(); }
     }
     plugin.started = wanted;
     if (wanted === null) return;
@@ -1228,6 +1399,7 @@
       plugin.running = false;
       plugin.note = null;
       unwatch(plugin);
+      if (plugin.exports) { plugin.exports = null; syncExports(); }
     }
   }
 
