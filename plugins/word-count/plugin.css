@@ -1,0 +1,49 @@
+/* Word count: the plugin's own element, which plugin.js puts on <body> and places over the
+ * toolbar. It is drawn as the toolbar is, from Figma's own tokens, so it follows the theme:
+ * the panel's fill and the toolbar's shadow, in Figma's type. Its middle is where the script
+ * puts its left, and the pointer goes through it to the canvas.
+ *
+ * It is on the page while the plugin runs, and seen only while it is marked as shown: it
+ * comes in rising 4px as it clears, and goes the same way back. While it shows, where it is
+ * and how wide it is ease too, so that a count that grows a figure does not jump. Not while
+ * it is out of sight: there it is put where it is to come in.
+ */
+html[data-figmod-plugins~="word-count"]:not([data-figmod-off]) [data-figmod-word-count] {
+  position: fixed;
+  z-index: 1;
+  translate: -50% 4px;
+  opacity: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 var(--spacer-2, 8px);
+  border-radius: var(--radius-medium, 5px);
+  background-color: var(--color-bg);
+  box-shadow: var(--elevation-200-canvas);
+  color: var(--color-text-secondary);
+  font-family: var(--text-body-medium-font-family, Inter, sans-serif);
+  font-size: var(--text-body-medium-font-size, 11px);
+  font-weight: var(--text-body-medium-font-weight, 450);
+  letter-spacing: var(--text-body-medium-letter-spacing, 0.005em);
+  line-height: 24px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.15s ease-out, translate 0.15s ease-out;
+}
+html[data-figmod-plugins~="word-count"]:not([data-figmod-off]) [data-figmod-word-count][data-shown] {
+  translate: -50% 0;
+  opacity: 1;
+  transition: opacity 0.15s ease-out, translate 0.15s ease-out, width 0.15s ease-out, left 0.15s ease-out, top 0.15s ease-out;
+}
+/* Its words keep their own width, which the script reads to give the element its own. */
+html[data-figmod-plugins~="word-count"]:not([data-figmod-off]) [data-figmod-word-count] > span {
+  display: inline-block;
+}
+
+/* Nothing moves for someone who has asked the system for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-figmod-plugins~="word-count"]:not([data-figmod-off]) [data-figmod-word-count],
+  html[data-figmod-plugins~="word-count"]:not([data-figmod-off]) [data-figmod-word-count][data-shown] {
+    transition: none;
+  }
+}

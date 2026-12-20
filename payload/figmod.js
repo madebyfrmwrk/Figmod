@@ -1076,7 +1076,70 @@
   // to, a picture of that and a character where there is none. It goes to the proxy with the
   // settings' request, the proxy checks it and tells the tab strip, and the plugin's shell.css
   // draws it there. figmod.tab(null) takes it back, and so does the plugin stopping.
+  //
+  // What is selected a plugin cannot ask Figma: the objects Figma has for layers write to the
+  // document as readily as they read it. figmod.selectedText() is what it is given, and no
+  // more: the text of the visible text layers in the selection, a string each, with those in
+  // the layers selected, or the text highlighted in a layer being edited.
   var plugins = {};
+  // Figma's own way to the scene, once found, and when it was last looked for. Not looked for
+  // until the engine is up: the module loader gives up for the page if asked before then.
+  var scene = null, sceneSought = 0;
+  // The most layers gone through for a plugin at a time, so that a page selected whole does
+  // not hold the page up.
+  var LAYERS = 2000;
+
+  // The function Figma's interface gets the scene from, getActiveTSSceneGraph, which one of
+  // its modules exports under that name, or null while it is not to be had. Taken from what
+  // the loader has already run where it says what that is, and looked for again no sooner
+  // than five seconds on: the search reads every module's text.
+  function figmaScene() {
+    if (scene || !bindings || Date.now() - sceneSought < 5000) return scene;
+    sceneSought = Date.now();
+    try {
+      var load = figmaModules(), ids = load ? Object.keys(load.m) : [];
+      for (var i = 0; i < ids.length && !scene; i++) {
+        if (String(load.m[ids[i]]).indexOf('getActiveTSSceneGraph:') < 0) continue;
+        var run = load.c ? load.c[ids[i]] && load.c[ids[i]].exports : load(ids[i]);
+        if (run && typeof run.getActiveTSSceneGraph === 'function') scene = run.getActiveTSSceneGraph;
+      }
+    } catch (e) {}
+    return scene;
+  }
+
+  // { text: [the characters of each visible text layer selected or in what is selected],
+  // more: whether there were layers left when it stopped }, or null where there is no editor
+  // or the scene is not to be had. Of a layer only four things are read, each a getter that
+  // Figma's own code reads the same way: whether it shows, its type, what is in it, and a
+  // text layer's characters. Nothing is ever set on one, and none leaves this function.
+  // While text is being edited with some of it highlighted, the text is that part alone: the
+  // page says which layer and from where to where (getSelectedTextRange, a reader too).
+  function selectedText() {
+    try {
+      var get = figmaScene(), graph = get && get();
+      if (!graph) return null;
+      var layers = graph.getDirectlySelectedNodes().slice(), text = [];
+      var page = graph.getCurrentPage(), range = page && page.getSelectedTextRange();
+      if (range && range.end > range.start) {
+        for (var n = 0; n < layers.length; n++) {
+          if (layers[n].id === range.textNodeId && layers[n].type === 'TEXT') {
+            return { text: [String(layers[n].characters).slice(range.start, range.end)], more: false };
+          }
+        }
+      }
+      for (var at = 0; at < layers.length && at < LAYERS; at++) {
+        var layer = layers[at];
+        if (!layer.visible) continue;
+        if (layer.type === 'TEXT') text.push(String(layer.characters));
+        else {
+          var inside = layer.childrenNodes;
+          for (var i = 0; i < inside.length; i++) layers.push(inside[i]);
+        }
+      }
+      return { text: text, more: layers.length > LAYERS };
+    } catch (e) { return null; }
+  }
+
   // This page, to the proxy: an id of its own, made new with every load.
   var PAGE = Math.random().toString(36).slice(2, 12), tabsSaid = '{}';
 
@@ -1109,6 +1172,7 @@
       options: {},
       plugin: function (hooks) { plugin.hooks = hooks || {}; },
       tab: function (note) { plugin.note = note && typeof note === 'object' ? note : null; },
+      selectedText: function () { return plugin.running ? selectedText() : null; },
       observe: function (fn) {
         if (!plugin.running || typeof fn !== 'function') return;
         var watch = new MutationObserver(function (changes) { try { fn(changes); } catch (e) {} });

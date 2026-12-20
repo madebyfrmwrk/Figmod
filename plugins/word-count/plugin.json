@@ -1,0 +1,14 @@
+{
+  "name": "Word count",
+  "description": "Counts the words and characters of the text you select, or of all the text in what you select.",
+  "authors": [{ "name": "Frmwrk", "github": "madebyfrmwrk" }],
+  "options": [
+    {
+      "id": "characters",
+      "type": "boolean",
+      "title": "Show characters",
+      "description": "Show the number of characters beside the number of words.",
+      "default": true
+    }
+  ]
+}

@@ -7,6 +7,7 @@ Two to copy from:
 - [`layer-guides`](layer-guides): a stylesheet with an option. Lines in the Layers panel that show how deep each layer is nested.
 - [`layer-names`](layer-names): a script. A tooltip with all of a layer’s name where it runs out of the Layers panel.
 - [`team-tabs`](team-tabs): a script and a stylesheet for the tab strip. The picture of a file’s team on its tab.
+- [`word-count`](word-count): a script that reads the selection, and a stylesheet. The words and characters of the selected text, over the toolbar.
 
 ## Write one
 
@@ -123,6 +124,7 @@ figmod.plugin({
 - **`start` and `stop`** are called as the plugin is turned on and off, in the page as it is, with no reload. A changed option stops the plugin and starts it again.
 - **`figmod.options`** is what the options are set to, by id: `true` or `false`, or a choice’s value. It is a copy made at each start.
 - **`figmod.tab(note)`** says something of this page’s tab for the tab strip to show. It is under [The tab strip](#the-tab-strip-figmodtab-and-shellcss).
+- **`figmod.selectedText()`** gives the text that is selected: `{ text: [a string for each layer], more: false }`, or `null` where there is no editor yet. The text is that of the visible text layers selected and of those inside the layers selected, or, while a text layer is being edited with some of it highlighted, that part alone. It goes through 2,000 layers at most and says with `more` that there were others. This is the one thing a plugin can read of the file: the objects Figma keeps for layers change the document as readily as they read it, so a plugin is never handed one.
 - **`figmod.observe(fn)`** calls `fn` whenever the page’s elements change, with the changes as a `MutationObserver` gives them. It is ended for you when the plugin stops. A function that changes the page is called for its own changes too, so it writes only what differs.
 - **`start` runs early**: before the page has a `<body>`, and seconds before an editor is up. A listener on `document` needs nothing more. Anything that needs an element waits for it with `figmod.observe`.
 - A plugin runs in the page itself, in top-level pages only, and its errors are its own: one that throws stops nothing else.

@@ -533,6 +533,39 @@ There is no build step and no test suite for the proxy and payload. Check change
       colour of what is drawn (`--color-bg` for a panel), which `preview.css` lays over the
       last quarter. A picture of something on another ground sets that colour for itself.
       Nothing is cut at the sides that matters.
+  - **What is selected** (`figmod.selectedText`, 20 December 2026). Figma’s interface reads
+    the scene through `getActiveTSSceneGraph()`, which one of its modules exports under that
+    name (module `313302` on that day: `n.d(t,{M3:…,getActiveTSSceneGraph:…,qo:…})`). It is
+    on `window` only for Figma’s staff (`internal_only_debug_tools`), so `figmaScene` finds
+    the module by that text in the loader’s table. The loader has no table of what has run
+    (`load.c` is undefined, seen live), so the module is asked of the loader, which only
+    hands back what Figma’s interface ran long before; and only once the engine is up,
+    because `figmaModules()` gives up for the page if asked before the bundler is there.
+    Two modules have the text, and the one without the export is passed over.
+    - `getActiveTSSceneGraph().getDirectlySelectedNodes()` are the layers selected, and of a
+      layer four getters are read, as Figma reads them: `visible`, `type` (`"TEXT"`),
+      `childrenNodes` and `characters`. **The same objects have setters beside the getters**
+      (`set characters`, `set visible`, `set directlySelectedNodes`): nothing is assigned,
+      and no layer object leaves the function. A plugin gets strings.
+    - `getCurrentPage().getSelectedTextRange()` is `{ textNodeId, start, end }` while a text
+      layer is edited, and with `end > start` the text given is that part of the layer. The
+      owner asked for it on first trying the plugin: it had counted the whole layer.
+    - 2,000 layers at most are gone through, breadth first, and a hidden layer is passed
+      over with what is in it.
+  - **Word count** (`word-count`) asks twice a second, counts with `Intl.Segmenter` (words
+    as the text’s language has them, a character as a grapheme, line ends left out) and
+    says so on an element of its own on `<body>`. It is placed by the script, 8px from
+    `[data-testid="design-toolbelt-wrapper"]` on the canvas’s side and in its middle, past
+    `[data-secondary-toolbelt]` where that shows, and at the foot of `#fullscreen-root > .view`
+    beside a toolbar that stands (`#fullscreen-root` itself has no height). Not by a CSS
+    anchor: `figmod.css` names that element’s anchor for the toolbar, and a second
+    `anchor-name` would replace the first. Seen live: at the foot, at the top, down the
+    left, and over the message’s card. It comes, goes and changes by the stylesheet’s
+    transitions (the owner found it abrupt): it stays on the page while the plugin runs and
+    is marked `data-shown`, its width is written out from its words’ width so that it can
+    ease, and where it is and how wide are set before it is marked, so it comes in in place. In a regular expression of a plugin a line or
+    paragraph separator is written by its class (`\p{Zl}`), never as an escape that a tool
+    may turn into the character itself, which ends the line and the expression with it.
 - **⌘W cannot be asked about** (looked into for a plugin, 20 December 2026, in
   `Figma.app/Contents/Resources/app.asar`, `main.js`). Figma’s main process takes the key in
   `before-input-event` on a tab’s web contents, from a table of its own
