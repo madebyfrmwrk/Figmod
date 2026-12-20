@@ -1,10 +1,44 @@
 {
   "name": "Present and Preview buttons",
-  "description": "Puts Present and Preview side by side at the top of the right panel, one click each, in place of Figma’s play button and its menu.",
+  "description": "Puts Present and Preview at the top of the right panel as buttons of their own, in the order you choose, or one of them alone, in place of Figma’s play button.",
   "authors": [
     {
       "name": "Frmwrk",
       "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "buttons",
+      "type": "select",
+      "title": "Buttons",
+      "description": "Which of the two have a button, and which comes first.",
+      "default": "present-preview",
+      "choices": [
+        {
+          "value": "present-preview",
+          "title": "Present, then Preview"
+        },
+        {
+          "value": "preview-present",
+          "title": "Preview, then Present"
+        },
+        {
+          "value": "present",
+          "title": "Present only"
+        },
+        {
+          "value": "preview",
+          "title": "Preview only"
+        }
+      ]
+    },
+    {
+      "id": "menu",
+      "type": "boolean",
+      "title": "Keep Figma’s menu",
+      "description": "Keep the arrow after the buttons that opens Figma’s own Present and Preview menu.",
+      "default": false
     }
   ]
 }

@@ -1,18 +1,25 @@
-/* Present and Preview buttons: the pair plugin.js puts in the box of Figma's own play button,
- * at the head of the right panel.
+/* Present and Preview buttons: the buttons plugin.js puts in the box of Figma's own play
+ * button, at the head of the right panel: one or two, as the options say.
  *
- * Figma's two are not shown: the play button, which it names whichever view it plays, and
- * the menu's arrow after it. Ours are a pair as Figma's were, 32px each, a pixel apart and
- * round at the pair's two ends, with no fill at rest, as Figma's own has none, and Figma's
- * fills for a button under the pointer and one pressed. A fill at rest, to make the two read
- * as one button in halves, was tried and the owner preferred them without.
+ * Figma's play button is not shown: it names itself for whichever view it plays, and ours
+ * are always the view they say. The arrow of Figma's menu after it is not shown either,
+ * unless the user keeps it (data-figmod-plugin-prototype-buttons-menu). Ours are put at the
+ * end of that box, and brought to its front here, so a menu that is kept comes after them
+ * as it came after Figma's button.
+ *
+ * They are 32px each and a pixel apart, with no fill at rest, as Figma's own has none, and
+ * Figma's fills for a button under the pointer and one pressed. A fill at rest, to make
+ * them read as one button in halves, was tried and the owner preferred them without. The
+ * row is round at its two ends: at the first button's left, and at the last one's right
+ * where no arrow follows it, the arrow being round there itself.
  */
 html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) button[data-onboarding-key="prototype-view-flyout"],
-html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) button[data-onboarding-key="prototype-view-flyout"] ~ button[aria-haspopup="menu"] {
+html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off], [data-figmod-plugin-prototype-buttons-menu]) button[data-onboarding-key="prototype-view-flyout"] ~ button[aria-haspopup="menu"] {
   display: none;
 }
 html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) [data-figmod-prototype-buttons] {
   display: flex;
+  order: -1;
   gap: 1px;
 }
 html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) [data-figmod-prototype-buttons] > button {
@@ -22,14 +29,17 @@ html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) [data-figm
   height: 32px;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: none;
   cursor: default;
 }
 html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) [data-figmod-prototype-buttons] > button:first-child {
-  border-radius: 5px 0 0 5px;
+  border-top-left-radius: 5px;
+  border-bottom-left-radius: 5px;
 }
-html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) [data-figmod-prototype-buttons] > button:last-child {
-  border-radius: 0 5px 5px 0;
+html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off], [data-figmod-plugin-prototype-buttons-menu]) [data-figmod-prototype-buttons] > button:last-child {
+  border-top-right-radius: 5px;
+  border-bottom-right-radius: 5px;
 }
 html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) [data-figmod-prototype-buttons] > button:hover {
   background-color: var(--color-bg-hover);

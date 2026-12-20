@@ -442,6 +442,15 @@ There is no build step and no test suite for the proxy and payload. Check change
       before Share. The plugin hides both and appends a pair of its own to the same
       box, 32px each: read back at 183px to 248px of the panel, ending where Figma’s
       did. Appended, not put among Figma’s: React leaves alone what it did not make.
+    - **Its options**, added when the owner found two buttons and no menu too much its
+      own way: `buttons`, one choice for which have a button and in which order
+      (`present-preview`, `preview-present`, `present`, `preview`: one control, so
+      neither-shown cannot be chosen, and the value is the views in order), and `menu`,
+      off until asked for, which keeps Figma’s arrow after them. Ours are appended to
+      the box and brought before the arrow with `order`. “Present only” with the menu
+      kept is Figma’s own control with the button always Present. Every combination
+      was laid out in headless Chrome on a mock of Figma’s box, with the real
+      stylesheet and script: order, the round ends, and what each click asks for.
     - **A tooltip by an action’s name**: `data-tooltip-type="lookup"` with the action in
       `data-tooltip` is how Figma’s own button asks for one, and gives ours Figma’s
       words and the user’s shortcut for it.
