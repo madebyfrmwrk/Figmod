@@ -3,8 +3,9 @@
  * Runs inside the real Figma renderer, before Figma's own scripts. It:
  *   1. keeps hold of the canvas renderer's colour bindings as Figma sets them up,
  *   2. applies the theme, accent and toolbar from the settings the proxy inlined, then follows
- *      the settings file by polling the proxy, and
- *   3. pings the proxy (so we can confirm execution).
+ *      the settings file by polling the proxy,
+ *   3. starts and stops the plugins' scripts (plugins/) as the settings turn them on and off, and
+ *   4. pings the proxy (so we can confirm execution).
  */
 (function () {
   'use strict';
@@ -1058,6 +1059,86 @@
     if (wanted) markAI(document.documentElement);
   }
 
+  // ---- plugins -----------------------------------------------------------------------------
+  // A plugin's script (plugins/<id>/plugin.js) is put after this one by the proxy, in an element
+  // of its own, as a function handed to window.__figmodPlugin. Nothing of it runs until the
+  // plugin is turned on: then the function is called, once, with the object the plugin knows
+  // as `figmod`, on which it names what starts it and what stops it,
+  //   figmod.plugin({ start: function () { … }, stop: function () { … } });
+  // and those are called as the settings turn it on and off. A changed option stops it and
+  // starts it again. It starts where this script does, before the page has a <body> and
+  // seconds before an editor is up, so what it needs it waits for: figmod.observe(fn) calls fn
+  // as the page changes, and is ended for it when it stops. figmod.options is a copy of what
+  // its options are set to, made each time it starts. Whatever a plugin throws is its own.
+  var plugins = {};
+
+  // Ends what a plugin was left watching the page with.
+  function unwatch(plugin) {
+    plugin.watches.forEach(function (watch) { watch.disconnect(); });
+    plugin.watches = [];
+  }
+
+  // What the plugin is handed. Asked to watch while it is not running, it is not heard: a
+  // timer of a plugin that has stopped would leave a watch nobody ends.
+  function pluginHandle(plugin) {
+    return {
+      options: {},
+      plugin: function (hooks) { plugin.hooks = hooks || {}; },
+      observe: function (fn) {
+        if (!plugin.running || typeof fn !== 'function') return;
+        var watch = new MutationObserver(function (changes) { try { fn(changes); } catch (e) {} });
+        watch.observe(document.documentElement, { childList: true, subtree: true });
+        plugin.watches.push(watch);
+      }
+    };
+  }
+
+  // Has the plugin running or not, as the settings say, with the options they give it. The
+  // options it was started with are noted before it starts: one that throws is not started
+  // again each time the settings are read. It is stopped, for what it did before it threw.
+  function syncPlugin(id) {
+    var plugin = plugins[id], state = (settings.plugins || {})[id];
+    var off = document.documentElement.hasAttribute('data-figmod-off');
+    var wanted = state && state.enabled && !off ? JSON.stringify(state.options) : null;
+    if (wanted === plugin.started) return;
+    if (plugin.running) {
+      try { if (plugin.hooks.stop) plugin.hooks.stop(); } catch (e) {}
+      plugin.running = false;
+      unwatch(plugin);
+    }
+    plugin.started = wanted;
+    if (wanted === null) return;
+    try {
+      if (!plugin.handle) {
+        plugin.handle = pluginHandle(plugin);
+        plugin.body(plugin.handle);
+      }
+      plugin.handle.options = JSON.parse(wanted);
+      plugin.running = true;
+      if (plugin.hooks.start) plugin.hooks.start();
+    } catch (e) {
+      try { if (plugin.hooks.stop) plugin.hooks.stop(); } catch (e) {}
+      plugin.running = false;
+      unwatch(plugin);
+    }
+  }
+
+  function syncPlugins() {
+    Object.keys(plugins).forEach(syncPlugin);
+  }
+
+  // A plugin's script hands itself over as it is read, which is after this script has run: so
+  // one that is on is started here and not below. Each id is heard once, and the function is
+  // taken away when the page has been read, as the tools' and the actions' tables are.
+  window.__figmodPlugin = function (id, body) {
+    if (typeof id !== 'string' || typeof body !== 'function' || Object.prototype.hasOwnProperty.call(plugins, id)) return;
+    plugins[id] = { body: body, handle: null, hooks: {}, started: null, running: false, watches: [] };
+    syncPlugin(id);
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    try { delete window.__figmodPlugin; } catch (e) {}
+  });
+
   // ---- settings ----------------------------------------------------------------------------
   // Applied by window.__figmodApply (payload/figmod-apply.js, inlined ahead of this script).
   var apply = window.__figmodApply;
@@ -1090,6 +1171,7 @@
       syncTools();
       syncCursors();
       syncAI();
+      syncPlugins();
       resync();
     }).catch(function () {});
   }, 1000);

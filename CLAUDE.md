@@ -13,18 +13,22 @@ Remote: `https://github.com/madebyfrmwrk/Figmod`. It is open source, under the M
 
 ```
 proxy/figmod-proxy.js    the injecting proxy (plain Node, no dependencies)
+proxy/figmod-plugins.js  how a plugin is read and what is asked of its manifest
 payload/figmod.css       themes, accent mapping, tab-strip rules
 payload/figmod-apply.js  settings -> attributes on <html> + the accent's colour ramp
 payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, toolbar buttons
 payload/figmod-tools.js  the toolbar's tools and actions: where Figma keeps each, and its icon
 payload/figmod-cursors.js  Figma’s cursors as its engine holds them: shapes, not pictures
+plugins/                 the plugins, a folder each; plugins/README.md is the guide to writing one
 scripts/dev.sh           start/stop the proxy and relaunch Figma through it
+scripts/check-plugins.js what CI asks of every plugin
 assets/                  README banner and logo artwork
 app/                     the Mac app (Swift 6, SwiftUI, XcodeGen)
 ```
 
 There is no build step and no test suite for the proxy and payload. Check changes with
-`node --check <file>` and by running them against Figma.
+`node --check <file>` and by running them against Figma, and the plugins with
+`node scripts/check-plugins.js`. `.github/workflows/check.yml` runs both.
 
 ## How it fits together
 
@@ -34,7 +38,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   the payload before `</head>`. The payload files and the settings file are read fresh on every
   use, so editing them needs a page reload at most, never a proxy restart.
 - **Settings.** One JSON file,
-  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"toolbarSpansEdge":bool,"toolbarRespectsRulers":bool,"toolbarMessagePosition":side|null,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null,"textSize":12…16|null,"boldText":bool,"cursorSize":1.5…4|null,"cursorFill":"#rrggbb"|null,"cursorOutline":"#rrggbb"|null,"systemCursors":bool,"overrideSelectionColor":bool,"selectionColor":"#rrggbb","hideSelection":bool,"overrideGuideColor":bool,"guideColor":"#rrggbb","hideAI":bool,"withoutAI":[feature…],"reloads":count}`,
+  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"toolbarSpansEdge":bool,"toolbarRespectsRulers":bool,"toolbarMessagePosition":side|null,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null,"textSize":12…16|null,"boldText":bool,"cursorSize":1.5…4|null,"cursorFill":"#rrggbb"|null,"cursorOutline":"#rrggbb"|null,"systemCursors":bool,"overrideSelectionColor":bool,"selectionColor":"#rrggbb","hideSelection":bool,"overrideGuideColor":bool,"guideColor":"#rrggbb","hideAI":bool,"withoutAI":[feature…],"plugins":{id:{"enabled":bool,"options":{option:value}}},"reloads":count}`,
   named by `FIGMOD_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
   it into the page as `window.__FIGMOD__.settings` and serves it at `/__figmod/settings`.
   The Mac app writes `~/Library/Application Support/Figmod/settings.json`.
@@ -386,6 +390,71 @@ There is no build step and no test suite for the proxy and payload. Check change
     this with code where the agent’s gate is off, Send to Figma Make), the More menu’s
     Separate into layers and Make text editable, and the Export panel’s rename. Not looked
     at: the file browser, FigJam, Slides and Dev Mode.
+- **Plugins.** A plugin is a folder of `plugins/` named by its id, with `plugin.json` (name,
+  description, authors, options of type `boolean` or `select`) and `plugin.css`, `plugin.js` or
+  both. `proxy/figmod-plugins.js` reads them, fresh on every use, and is the one place that
+  says what a sound manifest is: the proxy leaves out a plugin with anything wrong, and
+  `scripts/check-plugins.js` reports it. It is a file of its own because the proxy starts
+  listening when it is loaded and cannot be required; the two land side by side in the app.
+  - **Settings.** The folders on disk are what is gone through, and each id looked up in the
+    file’s `plugins`, so nothing the file says is ever part of a path. The page is told every
+    sound plugin, on or off, with every option (the manifest’s default unless the file has a
+    value the manifest allows). `readSettings` runs each second for each tab, so it reads the
+    manifests and never a stylesheet or a script.
+  - **Stylesheets.** All of them go into every page, each in a `<style>` of its own
+    (`figmod-plugin-<id>`), so one that is broken takes no other’s rules with it. Each
+    rule is gated as the payload’s are, on `html[data-figmod-plugins~="<id>"]:not([data-figmod-off])`,
+    and an option is `data-figmod-plugin-<id>-<option>` on `<html>` (`apply` in
+    `figmod-apply.js`): there for a switch that is on, its value for a choice, gone while the
+    plugin is off. An option’s id has no hyphen, so the name cannot be read two ways.
+  - **Scripts.** Each is put after the payload’s in a `<script>` of its own, under the page’s
+    nonce, as a function handed to `window.__figmodPlugin`, so that what is wrong with one
+    stops that one alone, and so that nothing of a plugin runs while it is off: `figmod.js`
+    calls the function the first time the plugin is turned on. It registers `start` and `stop`
+    (`figmod.plugin`), which are called as the settings turn it on and off, and a changed
+    option stops and starts it. A plugin’s script registers after `figmod.js` has run, so one
+    that is on is started as it registers, not by the `sync*` calls at boot. The options it
+    was started with are noted before `start` is called, so one that throws is not tried
+    again each second. `figmod.observe` is a `MutationObserver` on the page, ended when the
+    plugin stops. The registry is deleted at `DOMContentLoaded`, and answers each id once. A
+    script is refused if it has `</script` or `<!--` in it or is not, by itself, a function’s
+    body (compiled, never run): text that closed the function early would run in every page.
+  - **What a plugin is not given** (20 December 2026): Figma’s action dispatcher.
+    `figmaActions()` gives up for the page if it is asked before the editor is up, which a
+    plugin’s `start` is, and it reaches every action, the ones that edit the document among
+    them. It is to come, guarded, with the first plugin that needs it. Nor are plugin files
+    given to the tab strip.
+  - **The checker** also asks what can be told from the text: the gate on every rule, no
+    `@import`, `image-set()`, backslash or `url()` that is not `data:`, no at-rule but
+    `@media`, `@supports` and `@keyframes`, and no name in a script that sends or fetches. It
+    catches a slip, not intent. Review of the source is the control.
+  - **Layer indent guides** (`layer-guides`). The Layers panel is a virtualized grid
+    (`[role="treegrid"][data-testid="objects-panel"]`) of flat `[role="row"]` siblings in the
+    order shown, 32px each, with `aria-level` from 0, and Figma writes a row’s indent in its
+    inline style (`--internal_only_do_not_use_fpl-indent-width`, 24px a level), which its own
+    stylesheet reads. Seen live, 20 December 2026 (Chromium 156). The lines are a `::after` on
+    the row across that width, at each ancestor’s chevron (measured: 20 + 24 × level from the
+    row’s left). A row always has an opaque fill of its own at `z-index: -1`, so the
+    pseudo-element is at that depth and after it. The colour is `--color-bordertranslucentstrong`,
+    Figma’s own for a mask’s arrow there: `--color-border` was too faint on a hovered row.
+    - **Where a line ends** is the owner’s, after four tries: it begins at the head of the
+      first row under its layer, close under the chevron (begun 4px down, to match the fill,
+      it read as detached), and ends 4px short of the foot of the last, where the hover and
+      selected fills end. Which lines end in a row is told by the next row’s level
+      (`:has(+ [aria-level="n"])`, written out for 16 levels), and the row’s lines are
+      pictures side by side: those that go on, those that end, the last. Shortening the lines
+      on selected rows alone was tried first and left them standing out under a hovered row.
+    - **Tree** (`style`): a branch to each row and the last line ending at it as a corner. A
+      line still runs beside everything in a layer: CSS sees the next row, not whether a
+      layer further up is the last of its own, and the rows out of view are not in the page.
+    - **On hover** is asked of `[data-fpl-scroll-y]`, the panel’s scroller: the grid is only
+      as tall as its rows.
+  - **Full layer names** (`layer-names`). Figma does not shorten a long name: the panel
+    scrolls sideways and the name runs under its edge, and Figma has no tooltip of its own
+    there (seen live). A name is the element whose test id ends `-layers-panel-row`, which is
+    `display: contents`, so its first child’s box is compared with the scroller’s
+    (`[data-fpl-scroll-x]`) when the pointer comes over it, and the tooltip is a `title`. A
+    title that is not the plugin’s is left alone.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a
@@ -424,7 +493,7 @@ Build it with
 `cd app && xcodegen generate && xcodebuild -project Figmod.xcodeproj -scheme Figmod -derivedDataPath build build`.
 The Xcode project is written by XcodeGen from `project.yml` and is not in the repository, and
 neither are `app/build/` and `app/Vendor/`.
-It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing either.
+It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild after changing any.
 
 - **Figma is started through `figmod-launch`** (`app/Launcher`, a tool beside the app’s
   executable, which the proxy is given as `FIGMOD_LAUNCHER`). macOS holds one process
@@ -545,9 +614,15 @@ It bundles `proxy/figmod-proxy.js` and `payload/`, so rebuild after changing eit
   were. Read at most once in ten minutes, however often the page is shown. A long list shows
   its first 54 and a button for the rest.
 - Help & Feedback is troubleshooting, the known limits and the version, written out in
-  `HelpView.swift`. The sidebar is Home, then the groups Interface, Canvas, Input and Help.
+  `HelpView.swift`. The sidebar is Home and Plugins, then the groups Interface, Canvas, Input and Help.
   Supporters has no row: the card at the sidebar’s foot opens it, and is lit while it is the
   page shown.
+- The Plugins page (`PluginsView`) lists the plugins the app was built with (`Plugin.all`, the
+  manifests in the bundle’s `plugins` folder), a section each: its name, what it does, who
+  wrote it with a link to their GitHub, and a switch. While it is on its options are rows
+  under it, drawn from the manifest: a switch, or a menu as the Shortcuts page’s layout is.
+  `InterfaceSettings.plugins` keeps only what the user changed, and keeps a plugin’s options
+  while it is off. A plugin needs no Swift.
 - The AI Features page has a switch that hides all of them and, under it, one a feature
   (`FigmaAIFeature`), on for shown. While all are hidden those show off and cannot be
   changed (the switches alone are disabled, so a long subtitle still opens); the features

@@ -22,6 +22,9 @@
  *   data-figmod-text-size                 Figma's text is --figmod-text-scale times its own size
  *   data-figmod-bold-text                 Figma's text is heavier
  *   data-figmod-ai-hidden="agents mcp"    the AI features that are not shown
+ *   data-figmod-plugins="layer-guides"    the plugins that are on, which their own stylesheets (plugins/) hang on
+ *   data-figmod-plugin-<id>-<option>      an option of a plugin that is on: there for a switch that is on, and
+ *                                         its value for a choice
  *   data-figmod-off                       kill switch: every rule below stops matching. Nothing sets it.
  * and one on an element of payload/figmod.js's own:
  *   data-figmod-selection                 a scope as <body> is one, hidden, with a selection colour's ramps

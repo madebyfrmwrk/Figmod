@@ -169,7 +169,7 @@ enum FigmaToolbarPosition: String, CaseIterable, Identifiable {
 
 /// How the mod restyles Figma: the theme, the accent colour, the editor's toolbar, the size and
 /// weight of its text, the cursors over its canvas, how a selection and the rulers' guides are
-/// drawn on it and which of its AI features are hidden.
+/// drawn on it, which of its AI features are hidden and which plugins are on.
 ///
 /// Kept in `settings.json`, which the proxy reads on every request and the payload polls, so a
 /// change here reaches a running Figma without a restart. The file is the only store.
@@ -284,6 +284,11 @@ final class InterfaceSettings: ObservableObject {
     /// own. Kept while they have not, for when they have again.
     @Published var guideColor: String {
         didSet { if guideColor != oldValue { scheduleSave() } }
+    }
+
+    /// The plugins the user has turned on or given options, by the plugin's id.
+    @Published var plugins: [String: PluginState] {
+        didSet { if plugins != oldValue { scheduleSave() } }
     }
 
     /// Whether every AI feature of Figma's is hidden.
@@ -417,6 +422,12 @@ final class InterfaceSettings: ObservableObject {
         hidesAI = stored?["hideAI"] as? Bool ?? false
         reloads = stored?["reloads"] as? Int ?? 0
         hiddenAIFeatures = Set(((stored?["withoutAI"] as? [String]) ?? []).compactMap(FigmaAIFeature.init))
+        plugins = ((stored?["plugins"] as? [String: Any]) ?? [:]).compactMapValues { $0 as? [String: Any] }.mapValues { state in
+            PluginState(
+                isEnabled: state["enabled"] as? Bool ?? false,
+                options: ((state["options"] as? [String: Any]) ?? [:]).compactMapValues(PluginValue.init(json:))
+            )
+        }
         toolbarPosition = (stored?["toolbarPosition"] as? String).flatMap(FigmaToolbarPosition.init) ?? .bottom
         isToolbarDocked = stored?["toolbarDocked"] as? Bool ?? false
         toolbarSpansEdge = stored?["toolbarSpansEdge"] as? Bool ?? true
@@ -499,6 +510,9 @@ final class InterfaceSettings: ObservableObject {
             "hideAI": hidesAI,
             "reloads": reloads,
             "withoutAI": FigmaAIFeature.allCases.filter(hiddenAIFeatures.contains).map(\.rawValue),
+            "plugins": plugins.mapValues { state -> Any in
+                ["enabled": state.isEnabled, "options": state.options.mapValues(\.json)]
+            },
             "toolbarPosition": toolbarPosition.rawValue,
             "toolbarDocked": isToolbarDocked,
             "toolbarSpansEdge": toolbarSpansEdge,

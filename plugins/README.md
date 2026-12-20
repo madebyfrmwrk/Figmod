@@ -1,0 +1,147 @@
+# Plugins
+
+A plugin is something more Figmod does to Figma, which a user turns on from the app’s Plugins page. Each is a folder here: a manifest, and a stylesheet, a script, or both. They come in by pull request, are read before they are merged, and go out inside the app. None is fetched from anywhere, and a plugin that is off runs nothing.
+
+Two to copy from:
+
+- [`layer-guides`](layer-guides): a stylesheet with an option. Lines in the Layers panel that show how deep each layer is nested.
+- [`layer-names`](layer-names): a script. A tooltip with all of a layer’s name where it runs out of the Layers panel.
+
+## Write one
+
+1. Copy one of the two folders and give it a name of your own. The folder’s name is the plugin’s id: lower-case letters, digits and hyphens.
+2. Run Figma through the proxy with a settings file that turns the plugin on (the main [README](../README.md#run-the-proxy-by-itself) has the rest):
+
+   ```bash
+   echo '{"plugins":{"my-plugin":{"enabled":true}}}' > ~/figmod.json
+   FIGMOD_SETTINGS=~/figmod.json scripts/dev.sh start
+   ```
+
+3. Edit the plugin and reload Figma’s tab (⌘R): its files are read fresh each time. Edit the settings file and an open page follows within a second, with no reload.
+4. Check it: `node scripts/check-plugins.js`.
+5. Open a pull request with the plugin template (add `?template=plugin.md` to the address of the page that opens it).
+
+The Mac app shows whatever is in this folder when it is built, so a plugin needs no Swift: its row, its switch and its options are drawn from the manifest.
+
+## The folder
+
+```
+plugins/my-plugin/
+  plugin.json    what it is, who wrote it, its options
+  plugin.css     optional
+  plugin.js      optional
+```
+
+Those three names and nothing else. A plugin has at least one of the stylesheet and the script.
+
+## `plugin.json`
+
+```json
+{
+  "name": "Layer indent guides",
+  "description": "Lines in the Layers panel that show how deep each layer is nested.",
+  "authors": [{ "name": "Frmwrk", "github": "madebyfrmwrk" }],
+  "options": [
+    {
+      "id": "show",
+      "type": "select",
+      "title": "Show guides",
+      "description": "Always, or only while the pointer is over the Layers panel.",
+      "default": "always",
+      "choices": [
+        { "value": "always", "title": "Always" },
+        { "value": "hover", "title": "On hover" }
+      ]
+    }
+  ]
+}
+```
+
+| Key | | |
+|---|---|---|
+| `name` | required | What the app calls the plugin. At most 60 characters. |
+| `description` | required | One sentence on what it does, for the row under the name. At most 200 characters. |
+| `authors` | required | Who wrote it: a `name` and a `github` login each. |
+| `options` | optional | The plugin’s own settings, in the order the app shows them. At most 16. |
+
+An option:
+
+| Key | | |
+|---|---|---|
+| `id` | required | Lower-case letters and digits, a letter first. It is part of a settings key and of an attribute’s name, so it is not changed later. |
+| `type` | required | `"boolean"`, a switch, or `"select"`, a choice among a few. |
+| `title` | required | The row’s title. |
+| `description` | optional | The line under the title. |
+| `default` | required | `true` or `false` for a switch; one of the values for a choice. |
+| `choices` | a choice’s | Two or more, a `value` (letters, digits and hyphens) and a `title` each. |
+
+There is no version, licence or list of dependencies: a plugin ships with the app, under the repository’s licence. The app’s text is American English with typographic apostrophes (’).
+
+## `plugin.css`
+
+Plain CSS, written as [`payload/figmod.css`](../payload/figmod.css) is. Every selector begins with the gate, which is what turns the plugin on and off:
+
+```css
+html[data-figmod-plugins~="my-plugin"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"] { … }
+```
+
+Every plugin’s stylesheet is in every page; the settings put the plugin’s id on `<html>` while it is on, and take it off.
+
+An option is an attribute on `<html>` beside the gate, named `data-figmod-plugin-<id>-<option>`. A switch that is on is there, and one that is off is not. A choice is there with its value:
+
+```css
+html[data-figmod-plugins~="layer-guides"][data-figmod-plugin-layer-guides-show="hover"]:not([data-figmod-off]) … { … }
+```
+
+Draw with Figma’s own tokens (`var(--color-border)`, `var(--color-bg)`, `var(--spacer-2)`), and what you draw follows Figmod’s themes and the accent. Three tokens are never set by anything: `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and `--color-fsShapeDefaultFill` are the fills of new pages, frames and shapes, and would be written into the document.
+
+`@media`, `@supports` and `@keyframes` are the at-rules there are; an animation’s name begins `figmod-<id>-`.
+
+## `plugin.js`
+
+The file is the body of a function, which is handed one thing, `figmod`. It names what starts the plugin and what stops it:
+
+```js
+'use strict';
+
+figmod.plugin({
+  start: function () {
+    // figmod.options, figmod.observe(fn)
+  },
+  stop: function () {
+    // Put back everything start changed.
+  }
+});
+```
+
+- **Nothing runs until the plugin is turned on.** The function is called the first time it is, once. So declare what you need at the top, and do the work in `start`.
+- **`start` and `stop`** are called as the plugin is turned on and off, in the page as it is, with no reload. A changed option stops the plugin and starts it again.
+- **`figmod.options`** is what the options are set to, by id: `true` or `false`, or a choice’s value. It is a copy made at each start.
+- **`figmod.observe(fn)`** calls `fn` whenever the page’s elements change, with the changes as a `MutationObserver` gives them. It is ended for you when the plugin stops. A function that changes the page is called for its own changes too, so it writes only what differs.
+- **`start` runs early**: before the page has a `<body>`, and seconds before an editor is up. A listener on `document` needs nothing more. Anything that needs an element waits for it with `figmod.observe`.
+- A plugin runs in the page itself, in top-level pages only, and its errors are its own: one that throws stops nothing else.
+
+## Finding what to change
+
+Figma’s interface is built from hashed class names that change with every build. What holds still, and what Figmod itself uses:
+
+- `data-testid`, which names most panels, rows and buttons (`objects-panel`, `layers-panel-expand-caret`).
+- `role` and `aria-*` attributes.
+- Inline styles Figma writes for its own stylesheet to read.
+
+Not the words on the screen, which change with the language, and not a hashed class name. [`CLAUDE.md`](../CLAUDE.md) records where each of Figmod’s own features found its hooks, and what was tried and thrown out.
+
+## The rules
+
+A plugin’s files run in figma.com, signed in as whoever uses it, where they can read every file that person has open. So these are not style:
+
+- **It fetches and sends nothing.** No network of any kind: no `@import`, no `url()` but a `data:` one, no `fetch`, no script or picture from elsewhere.
+- **It writes nothing into the document**, and sends no input into Figma. A plugin changes how Figma looks and behaves, never what is in a file.
+- **It calls nothing of Figma’s own to see what it gives back.** Figma’s internals have functions that delete pages beside the ones that read state, and they look alike.
+- **It finds things by test ids, roles and attributes**, as above.
+- **Turned off, it leaves nothing behind.** `stop` undoes all of `start`.
+- **Where Figma has changed, it does nothing.** A stylesheet whose hooks are gone matches nothing; a script checks before it acts.
+- **Its source is as it was written**: not minified, not generated, no dependencies.
+- **It does one thing**, which more than a few people would turn on.
+
+`scripts/check-plugins.js` holds a plugin to what can be told from its text: a sound manifest, the gate on every rule, nothing that fetches, a script that parses and names nothing it could send with. It catches a slip. What keeps a plugin honest is that its source is read before it is merged.

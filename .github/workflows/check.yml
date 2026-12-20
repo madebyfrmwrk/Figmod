@@ -1,0 +1,27 @@
+# What can be checked without Figma: that the proxy's and the payload's scripts parse, and that
+# every plugin is one the proxy will take and keeps the rules in plugins/README.md.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scripts parse
+        run: |
+          for file in proxy/*.js payload/*.js scripts/*.js; do
+            node --check "$file"
+          done
+      - name: Plugins
+        run: node scripts/check-plugins.js

@@ -1,0 +1,46 @@
+{
+  "name": "Layer indent guides",
+  "description": "Lines in the Layers panel that show how deep each layer is nested.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "style",
+      "type": "select",
+      "title": "Style",
+      "description": "Lines down each level, or branches to each layer as a file tree has.",
+      "default": "lines",
+      "choices": [
+        {
+          "value": "lines",
+          "title": "Lines"
+        },
+        {
+          "value": "tree",
+          "title": "Tree"
+        }
+      ]
+    },
+    {
+      "id": "show",
+      "type": "select",
+      "title": "Show guides",
+      "description": "Always, or only while the pointer is over the Layers panel.",
+      "default": "always",
+      "choices": [
+        {
+          "value": "always",
+          "title": "Always"
+        },
+        {
+          "value": "hover",
+          "title": "On hover"
+        }
+      ]
+    }
+  ]
+}

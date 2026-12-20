@@ -302,7 +302,8 @@ window.__figmodApply = (function () {
   // ---- settings ----------------------------------------------------------------------------
   // The stylesheet does the work; this sets what it is gated on: attributes on <html>, and the
   // theme's, the accent's, the toolbar's and the text's variables in a <style> element of our
-  // own.
+  // own. A plugin's stylesheet is gated the same way: on its id among the plugins that are on,
+  // and on an attribute for each of its options.
   function apply(settings) {
     var html = document.documentElement;
     var theme = settings.theme === 'custom' ? figmodTheme(settings.themeColor) : null;
@@ -352,6 +353,17 @@ window.__figmodApply = (function () {
     set('data-figmod-bold-text', settings.boldText ? '' : null);
     var ai = settings.withoutAI || [];
     set('data-figmod-ai-hidden', ai.length ? ai.join(' ') : null);
+    // A switch that is on is there, and a choice is its value. A plugin that is off has none.
+    var plugins = settings.plugins || {}, on = [];
+    Object.keys(plugins).forEach(function (id) {
+      var plugin = plugins[id];
+      if (plugin.enabled) on.push(id);
+      Object.keys(plugin.options).forEach(function (option) {
+        var value = plugin.options[option];
+        set('data-figmod-plugin-' + id + '-' + option, !plugin.enabled || value === false ? null : value === true ? '' : value);
+      });
+    });
+    set('data-figmod-plugins', on.length ? on.join(' ') : null);
   }
 
   // The Mac app draws the toolbar in the colours Figma will show it in, with these.

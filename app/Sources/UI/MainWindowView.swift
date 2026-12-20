@@ -16,6 +16,7 @@ struct MainWindowView: View {
 
     enum Page: String, CaseIterable, Identifiable {
         case home = "Home"
+        case plugins = "Plugins"
         case walkthroughs = "Walkthroughs"
         case help = "Help & Feedback"
         case supporters = "Supporters"
@@ -33,6 +34,7 @@ struct MainWindowView: View {
         var icon: Image {
             switch self {
             case .home: return Image("FigmodMark")
+            case .plugins: return Image(systemName: "puzzlepiece.extension.fill")
             case .walkthroughs: return Image(systemName: "play.rectangle.fill")
             case .help: return Image(systemName: "questionmark.circle.fill")
             case .supporters: return Image(systemName: "heart.fill")
@@ -48,8 +50,8 @@ struct MainWindowView: View {
         }
     }
 
-    /// What the sidebar puts the pages under. Home comes before them all, under none, and
-    /// Supporters has no row: the card at the sidebar's foot opens it.
+    /// What the sidebar puts the pages under. Home and Plugins come before them all, under
+    /// none, and Supporters has no row: the card at the sidebar's foot opens it.
     enum PageGroup: String, CaseIterable, Identifiable {
         case interface = "Interface"
         case canvas = "Canvas"
@@ -92,6 +94,7 @@ struct MainWindowView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $selection) {
                 row(.home)
+                row(.plugins)
                 ForEach(PageGroup.allCases) { group in
                     Section {
                         ForEach(group.pages) { page in row(page) }
@@ -121,6 +124,8 @@ struct MainWindowView: View {
                 switch selection ?? .home {
                 case .home:
                     FigmodHomeView()
+                case .plugins:
+                    PluginsView()
                 case .walkthroughs:
                     WalkthroughsView { selection = $0 }
                 case .help:

@@ -48,7 +48,7 @@ case "${1:-start}" in
     open -a Figma --args --proxy-server=127.0.0.1:"$PORT" \
       --ignore-certificate-errors-spki-list="$SPKI" \
       --user-data-dir="$DEVPROFILE" --disable-quic
-    echo "Figma relaunched through Figmod (fresh dev profile). Re-run 'scripts/dev.sh start' after editing payload/*."
+    echo "Figma relaunched through Figmod (fresh dev profile). The payload and the plugins are read fresh: reload Figma's tab after editing either."
     ;;
   stop)
     [ -f "$PIDFILE" ] && { kill "$(cat "$PIDFILE")" 2>/dev/null; rm -f "$PIDFILE"; echo "proxy stopped"; }

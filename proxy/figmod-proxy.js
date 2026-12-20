@@ -3,7 +3,8 @@
 //
 // Figma Desktop is a thin Electron shell that loads its real UI as remote web content from
 // figma.com. Figmod sits between that shell and figma.com, MITMs only the figma.com host(s),
-// and injects payload/figmod.css + payload/figmod.js into the HTML document, under the nonce
+// and injects the payload (payload/figmod.css and the scripts beside it) and the plugins
+// (plugins/, read by proxy/figmod-plugins.js) into the HTML document, under the nonce
 // the page's own Content-Security-Policy names. Everything else is blind-tunnelled untouched. Nothing in the Figma app
 // bundle is modified, so there is no re-sign, no re-login, and it survives Figma updates.
 //
@@ -20,15 +21,17 @@
 //                  "toolbarRespectsRulers","showToolbarMessage","toolbarMessage","toolbarMessagePosition",
 //                  "shortcuts","keyboardLayout","textSize","boldText","cursorSize","cursorFill",
 //                  "cursorOutline","systemCursors","overrideSelectionColor","selectionColor","hideSelection",
-//                  "overrideGuideColor","guideColor","hideAI","withoutAI","reloads"} (default: none)
+//                  "overrideGuideColor","guideColor","hideAI","withoutAI","plugins","reloads"} (default: none)
+//   FIGMOD_PAYLOAD   directory of the payload files (default payload/)
+//   FIGMOD_PLUGINS   directory of the plugins, a folder each (default plugins/)
 //   FIGMOD_FIGMA  Figma's executable: launched through the proxy once it listens, with this
 //                  script's arguments, and the proxy exits when it does (default: not launched)
 //   FIGMOD_LAUNCHER   a program to start Figma through, given Figma's executable and its
 //                  arguments as its own, which becomes Figma: the same process, with the pipe.
 //                  The Mac app's makes Figma answer to macOS for itself (default: none)
 //
-// The payload is read fresh on every request, so editing payload/* and reloading Figma applies
-// changes without restarting the proxy. So are the settings, which the page also polls.
+// The payload and the plugins are read fresh on every request, so editing either and reloading
+// Figma applies changes without restarting the proxy. So are the settings, which the page also polls.
 
 const http = require('http');
 const https = require('https');
@@ -37,9 +40,11 @@ const tls = require('tls');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const plugins = require('./figmod-plugins');
 
 const ROOT = path.resolve(__dirname, '..');
 const PAYLOAD_DIR = process.env.FIGMOD_PAYLOAD || path.join(ROOT, 'payload');
+const PLUGINS_DIR = process.env.FIGMOD_PLUGINS || path.join(ROOT, 'plugins');
 const PORT = parseInt(process.env.FIGMOD_PORT || '8899', 10);
 const CERT = process.env.FIGMOD_CERT || path.join(__dirname, 'cert', 'figmod-cert.pem');
 const KEY = process.env.FIGMOD_KEY || path.join(__dirname, 'cert', 'figmod-key.pem');
@@ -100,7 +105,9 @@ process.on('uncaughtException', (e) => log('error:', e && e.message));
 // to have one of its own, and is drawn unless it is asked not to be. So are the rulers' guides
 // Figma's red unless they are asked to have a colour. Figma's AI features are
 // shown but for those named, or all of them where all are asked to be hidden, and the names are
-// kept while they are. The reloads are a count of the times Figma's pages were asked to load
+// kept while they are. A plugin is off unless it is turned on, and each of its options is as
+// its manifest has it unless it is given one of the values the manifest allows; a plugin the
+// plugins folder does not have is not there. The reloads are a count of the times Figma's pages were asked to load
 // again, which each page with an engine does when it sees the count move.
 function readSettings() {
   let s = null;
@@ -151,6 +158,7 @@ function readSettings() {
     hideSelection: s.hideSelection === true,
     guideColor: s.overrideGuideColor === true ? color(s.guideColor) : null,
     withoutAI: s.hideAI === true ? AI_FEATURES : Array.isArray(s.withoutAI) ? AI_FEATURES.filter((id) => s.withoutAI.includes(id)) : [],
+    plugins: plugins.settings(PLUGINS_DIR, s.plugins),
     reloads: Number.isSafeInteger(s.reloads) && s.reloads > 0 ? s.reloads : 0,
   };
 }
@@ -159,16 +167,29 @@ function readPayload(name) {
   try { return fs.readFileSync(path.join(PAYLOAD_DIR, name), 'utf8'); } catch (e) { return ''; }
 }
 
-// The page's policy lets a script run only under the nonce it names, so ours carries that one.
+// The page's policy lets a script run only under the nonce it names, so ours carry that one.
+// Every plugin's stylesheet goes in, on or off: its rules hang on an attribute the settings
+// put on <html>. So does every plugin's script. Each is in an element of its own, where what
+// is wrong with one stops that one alone, and a script is there as a function handed to
+// payload/figmod.js, which calls it only once the plugin is turned on. In a frame there is nothing to hand it to.
 function buildInjection(csp) {
   const nonce = /'nonce-([^']+)'/.exec(csp || '');
+  const nonced = nonce ? ' nonce="' + nonce[1] + '"' : '';
+  const found = plugins.list(PLUGINS_DIR).filter((plugin) => !plugin.problems.length);
+  const styles = found.map((plugin) => [plugin.id, plugins.read(PLUGINS_DIR, plugin, 'css')]).filter((style) => style[1])
+    .map((style) => '<style id="figmod-plugin-' + style[0] + '">\n' + style[1] + '\n</style>\n').join('');
+  const scripts = found.map((plugin) => [plugin.id, plugins.read(PLUGINS_DIR, plugin, 'js')]).filter((script) => script[1])
+    .map((script) => '<script' + nonced + '>\nwindow.__figmodPlugin && window.__figmodPlugin(' + JSON.stringify(script[0]) +
+      ', function (figmod) {\n' + script[1] + '\n});\n</script>\n').join('');
   // The message is the user's own text, and "</script>" in it must not end the script it is in.
   const cfg = 'window.__FIGMOD__=' +
     JSON.stringify({ port: proxy.address().port, settings: readSettings() }).replace(/</g, '\\u003c') + ';';
   return (
     '\n<style id="figmod-style">\n' + readPayload('figmod.css') + '\n</style>\n' +
-    '<script id="figmod-js"' + (nonce ? ' nonce="' + nonce[1] + '"' : '') + '>\n' +
-    cfg + '\n' + readPayload('figmod-apply.js') + '\n' + readPayload('figmod-tools.js') + '\n' + readPayload('figmod-cursors.js') + '\n' + readPayload('figmod.js') + '\n</script>\n'
+    styles +
+    '<script id="figmod-js"' + nonced + '>\n' +
+    cfg + '\n' + readPayload('figmod-apply.js') + '\n' + readPayload('figmod-tools.js') + '\n' + readPayload('figmod-cursors.js') + '\n' + readPayload('figmod.js') + '\n</script>\n' +
+    scripts
   );
 }
 

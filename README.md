@@ -15,6 +15,7 @@
   <a href="#install">Install</a> &middot;
   <a href="#build-the-app">Build</a> &middot;
   <a href="#how-it-works">How it works</a> &middot;
+  <a href="#plugins">Plugins</a> &middot;
   <a href="#limits">Limits</a> &middot;
   <a href="#contributing">Contributing</a> &middot;
   <a href="#sponsor">Sponsor</a> &middot;
@@ -25,7 +26,7 @@
 
 Figma’s desktop app is an Electron shell that loads its interface from figma.com. Figmod sits between the two as a local proxy and adds its own stylesheet and script to the pages Figma loads. Nothing in `Figma.app` is modified, so there is no re-signing and no re-login, and it keeps working across Figma updates.
 
-This repository holds all of it: the proxy, the payload it injects, and the Mac app that runs them and provides the settings window.
+This repository holds all of it: the proxy, the payload it injects, the plugins, and the Mac app that runs them and provides the settings window.
 
 <p align="center">
   <a href="https://youtu.be/dFBRQqP4sCk"><img alt="Watch the Figmod trailer on YouTube" src="assets/readme/trailer.jpg" width="100%"></a>
@@ -59,6 +60,7 @@ This repository holds all of it: the proxy, the payload it injects, and the Mac 
 - **Ruler guides.** The guides dragged out of the rulers can have a colour of your own in place of Figma’s red.
 - **Keyboard shortcuts.** Figma’s actions can have shortcuts of your own, or none, and Figma’s own menus and tooltips show them. Figma’s keyboard layout can be set from the app too.
 - **AI features.** Figma’s AI features can be hidden, all of them or one by one: Agents and its mark beside a selection, the suggestions of AI tools, the image and text tools, Rename layers, Add interactions, visual search, Figma Make and the MCP section.
+- **Plugins.** Smaller additions, each one a folder of this repository that anyone can write, and each turned on by itself: lines in the Layers panel that show how deep a layer is nested, and a tooltip with all of a layer’s name where it runs out of the panel. [Write your own](plugins/README.md).
 - **Live changes.** A change to the settings file reaches an open Figma in about a second, without a reload.
 
 ## Install
@@ -85,7 +87,7 @@ xcodebuild -project Figmod.xcodeproj -scheme Figmod -derivedDataPath build build
 open build/Build/Products/Debug/Figmod.app
 ```
 
-With no signing team the app is signed to run on your Mac alone, which is all a build from source needs. To sign it with a team of your own, see `app/Support/Signing.xcconfig`. The app bundles `proxy/figmod-proxy.js` and `payload/`, so build again after changing either.
+With no signing team the app is signed to run on your Mac alone, which is all a build from source needs. To sign it with a team of your own, see `app/Support/Signing.xcconfig`. The app bundles the proxy’s two scripts, `payload/` and `plugins/`, so build again after changing any of them.
 
 ## Run the proxy by itself
 
@@ -123,6 +125,8 @@ Three keys are for a selection on the canvas. `overrideSelectionColor` set to `t
 
 Two keys hide Figma’s AI features. `hideAI` set to `true` hides all of them. `withoutAI` lists the ones to hide while it is not: `agents`, `canvas-agents`, `suggestions`, `image-tools`, `text-tools`, `rename-layers`, `add-interactions`, `visual-search`, `make` and `mcp`. Two of those are preferences of Figma’s own, its mark for Agents beside a selection and its suggestions of AI tools: Figmod turns the preference off through Figma’s own action, and turns back on what it turned off.
 
+`plugins` turns plugins on and sets their options, by each plugin’s id, which is its folder’s name in `plugins/`: `{"layer-guides": {"enabled": true, "options": {"show": "hover"}}}`. A plugin that is not named is off, and an option that is not named is as the plugin’s manifest has it.
+
 `scripts/dev.sh` launches Figma itself, which leaves the tab strip out of reach. To theme it as well, let the proxy launch Figma (see `FIGMOD_FIGMA` below).
 
 ### Proxy environment
@@ -132,6 +136,7 @@ Two keys hide Figma’s AI features. `hideAI` set to `true` hides all of them. `
 | `FIGMOD_PORT` | Listen port; `0` takes any free one | `8899` |
 | `FIGMOD_CERT`, `FIGMOD_KEY` | Certificate and key for figma.com | `proxy/cert/` |
 | `FIGMOD_PAYLOAD` | Directory of the payload files | `payload/` |
+| `FIGMOD_PLUGINS` | Directory of the plugins, a folder each | `plugins/` |
 | `FIGMOD_SETTINGS` | Settings JSON | none |
 | `FIGMOD_FIGMA` | Figma’s executable. The proxy launches it through itself, with the script’s own arguments, and exits when it does | not launched |
 | `FIGMOD_LAUNCHER` | A program to start Figma through, given Figma’s executable and arguments as its own, which becomes Figma. The Mac app’s makes Figma answer to macOS for itself | none |
@@ -148,8 +153,17 @@ Figma.app ──CONNECT──▶ figmod-proxy ──TLS──▶ figma.com
 
 - **Proxy** (`proxy/figmod-proxy.js`). Intercepts `www.figma.com` and `figma.com` only; every other host is tunnelled blind. WebSockets are forwarded untouched, and so are figma.com’s security headers: the injected script runs under the nonce the page’s own policy names. It serves the current settings at `/__figmod/settings` on loopback, readable by figma.com pages only.
 - **Payload** (`payload/`). `figmod-tools.js` lists the tools of the toolbar’s groups and the actions that can have buttons, with Figma’s icons for them. `figmod-cursors.js` holds Figma’s cursors as shapes, read out of its engine, so that they can be drawn in other colours. `figmod.css` holds the themes and the accent mapping, written against Figma’s own colour tokens. `figmod-apply.js` turns the settings into attributes on `<html>` and computes the accent’s colour ramp. `figmod.js` applies them at load and polls for changes.
+- **Plugins** (`plugins/`). The proxy puts every plugin’s stylesheet and script into the page with the payload. A stylesheet’s rules hang on the plugin’s id being among those on `<html>`, and a script is a function that `figmod.js` calls only once the plugin is turned on, then starts and stops as the settings say.
 - **Canvas.** Figma copies its colour tokens from the page into its renderer when a file opens. Colours present at load reach the canvas by themselves; for a change made later, the payload hands the renderer the new tokens and asks for a repaint, through the same two functions Figma uses.
 - **Tab strip.** It is a page inside `Figma.app`, not figma.com, so no proxy sees it. When the proxy launches Figma it opens a DevTools pipe (`--remote-debugging-pipe`) and gives that one page the same stylesheet and settings. No other page is touched over the pipe.
+
+## Plugins
+
+A plugin is a folder of [`plugins/`](plugins): a manifest that says what it is, who wrote it and which options it has, and a stylesheet, a script, or both. The Mac app lists them on its Plugins page, with a switch for each and its options under it, drawn from the manifest.
+
+Plugins are written by whoever wants one, sent as pull requests, read before they are merged, and shipped inside the app. None is downloaded: what a plugin can do in Figma’s pages is what the code in this repository does. One that is off runs nothing.
+
+[`plugins/README.md`](plugins/README.md) is the guide: the manifest, how a stylesheet and a script are written, how to try one against Figma, and the rules a plugin keeps.
 
 ## Limits
 
@@ -171,6 +185,7 @@ Issues and pull requests are welcome. Before you open a pull request:
 
 - **Nothing in `Figma.app` is ever modified.** No patching of its bundle and no re-signing. Figmod works from outside, and a change that cannot does not belong in it.
 - **Try it against Figma.** There is no test suite for the proxy and the payload. Check a script with `node --check`, then run it; the app is checked by building it.
+- **A plugin has a guide of its own.** [`plugins/README.md`](plugins/README.md) says how one is written and what it must keep to; `node scripts/check-plugins.js` checks what can be checked.
 - **Read `CLAUDE.md`.** It records how each feature reaches into Figma, what was tried and thrown out, and how to work against a live Figma without touching the file that is open in it.
 
 A security problem is reported in private: see [SECURITY.md](SECURITY.md).

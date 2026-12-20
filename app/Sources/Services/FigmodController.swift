@@ -158,6 +158,7 @@ private final class ProxyEngine: @unchecked Sendable {
     private var launcher: URL? { Bundle.main.url(forAuxiliaryExecutable: "figmod-launch") }
     private var proxyScript: URL? { Bundle.main.url(forResource: "figmod-proxy", withExtension: "js") }
     private var payloadDir: URL? { Bundle.main.resourceURL?.appendingPathComponent("payload", isDirectory: true) }
+    private var pluginsDir: URL? { Bundle.main.resourceURL?.appendingPathComponent("plugins", isDirectory: true) }
     private var figma: URL? {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: figmaBundleID)
             .flatMap(Bundle.init(url:))?.executableURL
@@ -251,7 +252,7 @@ private final class ProxyEngine: @unchecked Sendable {
     /// through it. Figma is left as it is when there is nothing to run it through, and put back
     /// as shipped when the proxy lets it down.
     private func launchModded() -> String? {
-        guard let node, let launcher, let proxyScript, let payloadDir else { return "The app bundle is incomplete" }
+        guard let node, let launcher, let proxyScript, let payloadDir, let pluginsDir else { return "The app bundle is incomplete" }
         guard let figma else { return "Figma not found" }
         stopFigma()
         try? FileManager.default.removeItem(at: devProfile)
@@ -264,6 +265,7 @@ private final class ProxyEngine: @unchecked Sendable {
             "FIGMOD_CERT": certURL.path,
             "FIGMOD_KEY": keyURL.path,
             "FIGMOD_PAYLOAD": payloadDir.path,
+            "FIGMOD_PLUGINS": pluginsDir.path,
             "FIGMOD_SETTINGS": InterfaceSettings.fileURL.path,
             "FIGMOD_FIGMA": figma.path,
             "FIGMOD_LAUNCHER": launcher.path,

@@ -1,0 +1,96 @@
+/* Layer indent guides: a line down the Layers panel at each level a layer is nested under.
+ *
+ * The panel is a grid of flat rows, a layer each, and Figma gives a row the width of its
+ * indent as a variable in its inline style, 24px a level, which its own stylesheet reads to
+ * place the row's buttons. The lines are drawn across that width, one every 24px, where the
+ * chevrons of the layers above stand: 12px into each level.
+ *
+ * A row always has a fill of its own under its content, at z-index -1, so the lines are a
+ * pseudo-element after it at the same depth: over the fill, under the row's name and icons.
+ * Every row is as tall as its place in the grid, so the lines of one meet those of the next.
+ * They are in the translucent line Figma draws a mask's arrow with in this panel, which shows
+ * on a row's hover and selected fills as on the panel itself.
+ *
+ * A line begins at the head of the first row under the layer it belongs to, close under that
+ * layer's chevron, and ends with the last, 4px short of that row's foot, which is where the
+ * row's hover and selected fills end: run to the foot, it stood out under them. Which lines
+ * end in a row is told by the row after it. The rows are siblings in the order they are
+ * shown, and each has its level (aria-level, from 0), so the next row's level is how many of
+ * this row's lines go on: those are drawn to the foot, and the rest short of it. Past 16
+ * levels the lines all go on.
+ *
+ * As a tree, each row also has a branch to it from the line of the layer it is in, and where
+ * that line ends in the row it ends at the branch, as a corner. So a row's lines are four
+ * pictures: the ones that go on, the ones that end, the last, which may do either, and the
+ * branch, which has no length unless the lines are a tree. What CSS can tell is the row
+ * after this one, not whether a layer further down is the last in its own: a line runs on
+ * beside all that is in a layer, as the plain lines do, and turns the corner only at a layer
+ * with nothing open under it.
+ */
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]::after {
+  --figmod-layer-guides-color: var(--color-bordertranslucentstrong, var(--color-border));
+  --figmod-layer-guides-line: repeating-linear-gradient(to right, transparent 0 12px, var(--figmod-layer-guides-color) 12px 13px, transparent 13px 24px);
+  --figmod-layer-guides-width: var(--internal_only_do_not_use_fpl-indent-width, 0px);
+  --figmod-layer-guides-on: min(var(--figmod-layer-guides-next, 16) * 24px, var(--figmod-layer-guides-width));
+  /* Where the last line stands, and the lines before it that go on. */
+  --figmod-layer-guides-last: calc(var(--figmod-layer-guides-width) - 24px);
+  --figmod-layer-guides-through: min(var(--figmod-layer-guides-on), var(--figmod-layer-guides-last));
+  /* How far short of the foot the last line ends: not at all where it goes on. */
+  --figmod-layer-guides-foot: min(var(--figmod-layer-guides-end, var(--spacer-1)), (var(--figmod-layer-guides-width) - var(--figmod-layer-guides-on)) * 999);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: var(--spacer-2);
+  width: var(--figmod-layer-guides-width);
+  background-image:
+    var(--figmod-layer-guides-line),
+    var(--figmod-layer-guides-line),
+    var(--figmod-layer-guides-line),
+    linear-gradient(var(--figmod-layer-guides-color), var(--figmod-layer-guides-color));
+  background-repeat: no-repeat;
+  background-position:
+    0 0,
+    var(--figmod-layer-guides-through) 0,
+    var(--figmod-layer-guides-last) 0,
+    calc(var(--figmod-layer-guides-width) - 11px) 50%;
+  background-size:
+    var(--figmod-layer-guides-through) 100%,
+    calc(var(--figmod-layer-guides-last) - var(--figmod-layer-guides-through)) calc(100% - var(--spacer-1)),
+    24px calc(100% - var(--figmod-layer-guides-foot)),
+    var(--figmod-layer-guides-branch, 0px) 1px;
+  pointer-events: none;
+  transition: opacity var(--duration-md, 0.2s);
+}
+
+/* The level of the row after this one. The last row has none after it, and all its lines end. */
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:last-child::after { --figmod-layer-guides-next: 0; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="0"])::after { --figmod-layer-guides-next: 0; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="1"])::after { --figmod-layer-guides-next: 1; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="2"])::after { --figmod-layer-guides-next: 2; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="3"])::after { --figmod-layer-guides-next: 3; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="4"])::after { --figmod-layer-guides-next: 4; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="5"])::after { --figmod-layer-guides-next: 5; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="6"])::after { --figmod-layer-guides-next: 6; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="7"])::after { --figmod-layer-guides-next: 7; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="8"])::after { --figmod-layer-guides-next: 8; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="9"])::after { --figmod-layer-guides-next: 9; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="10"])::after { --figmod-layer-guides-next: 10; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="11"])::after { --figmod-layer-guides-next: 11; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="12"])::after { --figmod-layer-guides-next: 12; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="13"])::after { --figmod-layer-guides-next: 13; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="14"])::after { --figmod-layer-guides-next: 14; }
+html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="15"])::after { --figmod-layer-guides-next: 15; }
+
+/* As a tree: a branch to each row, and the last line ending at it. */
+html[data-figmod-plugins~="layer-guides"][data-figmod-plugin-layer-guides-style="tree"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]::after {
+  --figmod-layer-guides-branch: 9px;
+  --figmod-layer-guides-end: 50%;
+}
+
+/* Shown on hover: not there until the pointer is over the panel. The grid is only as tall as
+ * its rows, so the pointer is asked of what scrolls it, which is all of the panel. */
+html[data-figmod-plugins~="layer-guides"][data-figmod-plugin-layer-guides-show="hover"]:not([data-figmod-off]) [data-fpl-scroll-y]:not(:hover) [data-testid="objects-panel"] [role="row"]::after {
+  opacity: 0;
+}

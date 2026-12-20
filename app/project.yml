@@ -34,10 +34,16 @@ targets:
         buildPhase:
           copyFiles:
             destination: executables
-      # The injecting proxy + mod payload are bundled so the app can spawn them.
+      # The injecting proxy, the mod payload and the plugins are bundled so the app can spawn
+      # them. The proxy's two scripts land side by side, where one finds the other.
       - path: ../proxy/figmod-proxy.js
         buildPhase: resources
+      - path: ../proxy/figmod-plugins.js
+        buildPhase: resources
       - path: ../payload
+        type: folder
+        buildPhase: resources
+      - path: ../plugins
         type: folder
         buildPhase: resources
     dependencies:

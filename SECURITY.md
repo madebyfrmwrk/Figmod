@@ -11,8 +11,8 @@ Say what you found, how to see it happen, and which version of Figmod and of mac
 
 ## What is in scope
 
-- The proxy (`proxy/figmod-proxy.js`): what it intercepts, what it lets through, and who can reach it.
-- The payload (`payload/`): what it adds to Figma’s pages.
+- The proxy (`proxy/`): what it intercepts, what it lets through, and who can reach it.
+- The payload (`payload/`) and the plugins (`plugins/`): what they add to Figma’s pages.
 - The Mac app (`app/`): how it starts the proxy and Figma, and where it keeps its certificate and settings.
 
 Figma’s own app and service are Figma’s to fix: report those to Figma.
@@ -22,3 +22,4 @@ Figma’s own app and service are Figma’s to fix: report those to Figma.
 - The proxy listens on loopback only, and intercepts `www.figma.com` and `figma.com` alone. Every other host is passed through unread.
 - Its certificate is made on your Mac and is trusted by nothing but the copy of Figma that Figmod starts, which is told its public key. It is never added to the keychain.
 - Nothing in `Figma.app` is modified.
+- A plugin is code in this repository, read before it is merged and shipped inside the signed app. None is fetched at run time, and one that is turned off runs nothing.
