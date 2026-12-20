@@ -169,6 +169,10 @@ private struct TutorialCard: View {
 private struct YouTubePlayer: NSViewRepresentable {
     let video: String
 
+    /// How loud a video starts, out of 100. The player takes no parameter for it, so it is
+    /// set through YouTube's player API once the player is ready.
+    private static let volume = 50
+
     func makeNSView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -176,9 +180,15 @@ private struct YouTubePlayer: NSViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: configuration)
         // YouTube refuses a player with no page behind it, so the frame is given one.
         let page = """
-        <html><body style="margin:0;background:#000"><iframe width="100%" height="100%" frameborder="0" \
+        <html><body style="margin:0;background:#000"><iframe id="player" width="100%" height="100%" frameborder="0" \
         allow="autoplay; fullscreen; encrypted-media" allowfullscreen \
-        src="https://www.youtube-nocookie.com/embed/\(video)?autoplay=1&rel=0"></iframe></body></html>
+        src="https://www.youtube-nocookie.com/embed/\(video)?autoplay=1&rel=0&enablejsapi=1&origin=https://figmod.dev"></iframe>
+        <script src="https://www.youtube.com/iframe_api"></script>
+        <script>
+        function onYouTubeIframeAPIReady() {
+          new YT.Player("player", { events: { onReady: function (event) { event.target.setVolume(\(Self.volume)); } } });
+        }
+        </script></body></html>
         """
         view.loadHTMLString(page, baseURL: URL(string: "https://figmod.dev"))
         return view
