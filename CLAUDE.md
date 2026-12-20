@@ -430,6 +430,28 @@ There is no build step and no test suite for the proxy and payload. Check change
     plugin stops. The registry is deleted at `DOMContentLoaded`, and answers each id once. A
     script is refused if it has `</script` or `<!--` in it or is not, by itself, a function’s
     body (compiled, never run): text that closed the function early would run in every page.
+  - **Present and Preview buttons** (`prototype-buttons`, 21 December 2026). At the head
+    of the right panel Figma has one play button and a menu’s arrow
+    (`prototype-view-flyout` in its code): the button runs `present-as-prototype` or
+    `toggle-inline-preview`, whichever was last picked in the menu, and picking runs
+    `set-prototype-view-present` or `-preview`. The owner wanted both up front, as a
+    split button with no labels, and as a plugin, not a page of the app for one switch.
+    - **Seen live**: the button is `button[data-onboarding-key="prototype-view-flyout"]`
+      (its test id is the action it plays, so not that), 32px, and the arrow the
+      `button[aria-haspopup="menu"]` after it, 16px, in a flex box with a 1px gap, 4px
+      before Share. The plugin hides both and appends a pair of its own to the same
+      box, 32px each: read back at 183px to 248px of the panel, ending where Figma’s
+      did. Appended, not put among Figma’s: React leaves alone what it did not make.
+    - **A tooltip by an action’s name**: `data-tooltip-type="lookup"` with the action in
+      `data-tooltip` is how Figma’s own button asks for one, and gives ours Figma’s
+      words and the user’s shortcut for it.
+    - **`figmod.show(view)`** is the guarded way to the dispatcher that was to come: a
+      plugin names a view (`present`, `preview`), the host has the action for it
+      (`VIEWS` in `figmod.js`) and runs it where `can` allows, and only with an editor
+      up. An action is on that list for showing something and changing nothing in a
+      file. No click was sent to try it: the owner pressed both and they worked (21
+      December 2026). A fill at rest on the pair, to read as one split button, was
+      tried at his word and he preferred none, as Figma’s own has none.
   - **What a plugin is not given** (20 December 2026): Figma’s action dispatcher.
     `figmaActions()` gives up for the page if it is asked before the editor is up, which a
     plugin’s `start` is, and it reaches every action, the ones that edit the document among

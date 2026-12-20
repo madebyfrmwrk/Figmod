@@ -1085,6 +1085,12 @@
   //
   // figmod.memory() is how full the file's memory is, as Figma's own warning counts it.
   //
+  // figmod.show(view) has Figma show a view of the file, by the action its own button for
+  // it runs: 'present', the prototype in a tab of its own, or 'preview', the prototype
+  // beside the canvas. Those two and no others: what Figma's actions can do is everything
+  // its menus can, editing a file among it, so a plugin names a view from a list kept here
+  // and never an action. It answers whether the action was run.
+  //
   // figmod.exportDefaults({ vector, frame, image, text }) names what the Export section's
   // "+" is to add for each kind of layer, { format, size }: the format 'png', 'jpg', 'svg'
   // or 'pdf', and for the first two a size as Figma's own row takes one typed ('2x', '512w',
@@ -1161,6 +1167,23 @@
       var info = bindings && bindings.CorePerfInfo, limit = info ? info.getHeapMemoryLimit() : 0;
       return limit > 0 ? { used: info.getTotalUsedHeapMemory() + info.getFileLoadPeakMemoryDeltaBytes(), limit: limit } : null;
     } catch (e) { return null; }
+  }
+
+  // The views a plugin can ask for, each by Figma's action for it. Every one of them shows
+  // something and changes nothing in a file: that is what puts an action on this list.
+  var VIEWS = { present: 'present-as-prototype', preview: 'toggle-inline-preview' };
+
+  // Runs a view's action, as a button of Figma's would, where Figma says it can be run now.
+  // Not before there is an editor: the actions are looked for once for a page, and one
+  // asked too soon would have them given up for it.
+  function show(view) {
+    if (!VIEWS.hasOwnProperty(view) || !bindings) return false;
+    try {
+      var actions = figmaActions();
+      if (!actions || (actions.can && !actions.can(VIEWS[view]))) return false;
+      actions.run(VIEWS[view], { source: 'toolbar' });
+      return true;
+    } catch (e) { return false; }
   }
 
   // ---- the Export section's "+" ----
@@ -1356,6 +1379,7 @@
       tab: function (note) { plugin.note = note && typeof note === 'object' ? note : null; },
       selectedText: function () { return plugin.running ? selectedText() : null; },
       memory: function () { return plugin.running ? memory() : null; },
+      show: function (view) { return plugin.running ? show(view) : false; },
       exportDefaults: function (map) {
         plugin.exports = plugin.running ? exportsChecked(map) : null;
         syncExports();

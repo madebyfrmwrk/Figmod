@@ -1,0 +1,35 @@
+<!doctype html>
+<html data-figmod-plugins="prototype-buttons">
+<meta charset="utf-8">
+<title>Present and Preview buttons</title>
+<link rel="stylesheet" href="preview.css">
+<!-- The plugin's own stylesheet draws the pair. -->
+<link rel="stylesheet" href="../../plugins/prototype-buttons/plugin.css">
+<style>
+  /* The head of the right panel, as Figma lays it out (read from the live panel, 314px wide):
+   * the pair where Figma's play button and its menu were, Share after it, and under them the
+   * panel's two tabs and the zoom. */
+  html { --color-icon: #ffffff; --color-bg-pressed: #444444; --color-border-selected: #0c8ce9; }
+  body { padding-top: 40px; }
+  .head { position: relative; width: 314px; height: 80px; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+  .head > * { position: absolute; }
+  [data-figmod-prototype-buttons] { left: 183px; top: 8px; }
+  .share { left: 252px; top: 8px; width: 54px; height: 32px; border-radius: 5px; background: #0c8ce9; font-weight: 500; line-height: 32px; text-align: center; }
+  .tab { top: 48px; height: 24px; padding: 0 8px; border-radius: 5px; font-weight: 550; line-height: 24px; }
+  .tab.on { left: 9px; background: var(--color-bg-hover); }
+  .tab.off { left: 66px; color: var(--color-text-secondary); }
+  .zoom { top: 48px; right: 16px; line-height: 24px; }
+</style>
+
+<div class="head">
+  <!-- The two, with Figma's own icons for them, as plugin.js makes them. -->
+  <span data-figmod-prototype-buttons>
+    <button type="button"><svg viewBox="0 0 24 24"><path d="M6 5.903C6 4.43 7.604 3.518 8.87 4.27l10.15 6.028c1.307.776 1.305 2.668-.003 3.441l-10.15 5.995c-1.228.725-2.768-.11-2.863-1.5L6 18.1zM7 18.1a.9.9 0 0 0 1.357.774l10.152-5.995a1 1 0 0 0 .002-1.72L8.359 5.13A.9.9 0 0 0 7 5.903z"/></svg></button>
+    <button type="button"><svg viewBox="0 0 24 24"><path d="M18 4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM5 8v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zm4.5 3.451c0-.92.95-1.504 1.754-1.144l.158.084 3.278 2.05a1.25 1.25 0 0 1 0 2.119l-3.278 2.05A1.25 1.25 0 0 1 9.5 15.548zm1.383-.212a.25.25 0 0 0-.383.212v4.098a.25.25 0 0 0 .383.212l3.278-2.05a.25.25 0 0 0 0-.423zM6 5a1 1 0 0 0-1 1v1h14V6a1 1 0 0 0-1-1z"/></svg></button>
+  </span>
+  <div class="share">Share</div>
+  <div class="tab on">Design</div>
+  <div class="tab off">Prototype</div>
+  <div class="zoom">100%</div>
+</div>
+</html>

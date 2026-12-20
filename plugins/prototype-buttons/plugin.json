@@ -1,0 +1,10 @@
+{
+  "name": "Present and Preview buttons",
+  "description": "Puts Present and Preview side by side at the top of the right panel, one click each, in place of Figma’s play button and its menu.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ]
+}
