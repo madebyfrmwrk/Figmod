@@ -589,7 +589,11 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   key equivalents: without that menu ⌘V in a field does nothing. Every text input in the app
   must take them, so the menu stays.
 - Pages are built with `PageLayout`, `PageSection` and the row views in
-  `Sources/UI/PageLayout.swift`, not a `Form`: a grouped form caps its width at 704pt.
+  `Sources/UI/PageLayout.swift`, not a `Form`: a grouped form caps its width at 704pt. A page
+  that is searched (Shortcuts, Plugins) has its title, a line on what it is for and the
+  search field in a section of their own, on a plate as any other. A heading on the page
+  itself, with the search at its trailing edge, was tried on both and the owner preferred
+  the plate.
 - A change to the settings brings Figma up behind the window (`revealFigma`), by handing it
   the front for a moment. Never while a text field has the focus: a key typed in that moment
   would go to Figma, and into the owner’s document.
@@ -649,8 +653,9 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   Plugins, then Shortcuts.
   Supporters has no row: the card at the sidebar’s foot opens it, and is lit while it is the
   page shown.
-- The Plugins page (`PluginsView`) has its title and a line on what plugins are, a search
-  field (names, descriptions and authors), and the plugins the app was built with
+- The Plugins page (`PluginsView`) has its title, a line on what plugins are and a search
+  field (names, descriptions and authors) in a section, as the Shortcuts page does, and the
+  plugins the app was built with
   (`Plugin.all`, the manifests in the bundle’s `plugins` folder) as a grid of cards, as many
   across as fit at 240pt: the plugin’s picture, its name, what it does in two lines (all of
   it in a tooltip), who wrote it with a link to their GitHub, and a switch. A plugin with
@@ -661,9 +666,9 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   they can be set while the plugin is off. `InterfaceSettings.plugins` keeps only what the
   user changed. A plugin needs no Swift.
 - The AI Features page has a switch that hides all of them and, under it, one a feature
-  (`FigmaAIFeature`), on for shown. While all are hidden those show off and cannot be
-  changed (the switches alone are disabled, so a long subtitle still opens); the features
-  hidden one by one are kept for when they can.
+  (`FigmaAIFeature`), on for shown. While all are hidden those show off, and turning one on ends
+  that: “hide all” goes off and the others stay hidden, each by itself. The owner asked for
+  that after the switches were first disabled while all were hidden, which read as stuck.
 - The Shortcuts page lists Figma’s own shortcuts from `Resources/FigmaShortcuts.json`: the rows
   of Figma’s shortcut panel that are single actions, the defaults of every action under each
   layout, and Figma’s table of Mac input sources. It was written from three things read in

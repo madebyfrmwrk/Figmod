@@ -20,18 +20,23 @@ struct AIFeaturesView: View {
                     if feature != FigmaAIFeature.allCases.first {
                         Divider()
                     }
-                    ToggleRow(title: feature.title, subtitle: feature.subtitle, isOn: isShown(feature), isEnabled: !settings.hidesAI)
+                    ToggleRow(title: feature.title, subtitle: feature.subtitle, isOn: isShown(feature))
                 }
             }
         }
         .navigationTitle("AI Features")
     }
 
-    /// Whether a feature is shown, which none is while all are hidden.
+    /// Whether a feature is shown, which none is while all are hidden. Showing one of them
+    /// then ends that: the rest stay hidden, each by itself.
     private func isShown(_ feature: FigmaAIFeature) -> Binding<Bool> {
         Binding {
             !settings.hidesAI && !settings.hiddenAIFeatures.contains(feature)
         } set: { isShown in
+            if settings.hidesAI {
+                settings.hiddenAIFeatures = Set(FigmaAIFeature.allCases)
+                settings.hidesAI = false
+            }
             if isShown {
                 settings.hiddenAIFeatures.remove(feature)
             } else {

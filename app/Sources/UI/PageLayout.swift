@@ -227,9 +227,6 @@ struct ToggleRow: View {
     let title: String
     var subtitle: String?
     @Binding var isOn: Bool
-    /// Whether the switch can be changed. The row's text is as it was either way, and all of
-    /// a long subtitle can still be opened.
-    var isEnabled = true
 
     var body: some View {
         PageRow {
@@ -240,7 +237,6 @@ struct ToggleRow: View {
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .controlSize(.mini) // the size a form gives its switches
-                    .disabled(!isEnabled)
             }
         }
     }

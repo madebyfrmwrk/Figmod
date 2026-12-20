@@ -24,18 +24,17 @@ struct PluginsView: View {
 
     var body: some View {
         PageLayout {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Plugins")
-                        .font(.title2.weight(.semibold))
-                    Text("Small additions to Figma, each written by someone who wanted it and read by us before it shipped. Turn on the ones you want.")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            PageSection {
+                PageRow {
+                    VStack(alignment: .leading, spacing: 12) {
+                        RowTitle(
+                            title: "Plugins",
+                            subtitle: "Small additions to Figma, each written by someone who wanted it and read by us before it shipped. Turn on the ones you want."
+                        )
+                        TextField("Search", text: $search)
+                            .textFieldStyle(.roundedBorder)
+                    }
                 }
-                Spacer(minLength: 0)
-                TextField("Search", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: PluginMetrics.searchWidth)
             }
 
             if shown.isEmpty {
@@ -237,7 +236,6 @@ private enum PluginMetrics {
     static let cardPadding: CGFloat = 12
     /// A section's plate has this radius.
     static let cardRadius: CGFloat = 12.5
-    static let searchWidth: CGFloat = 180
     static let sheetMargin: CGFloat = 20
     static let sheetWidth: CGFloat = 470
 }
