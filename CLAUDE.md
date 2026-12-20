@@ -1244,15 +1244,35 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
 - `FigmodController` holds the status the UI shows; `ProxyEngine` does the blocking work on
   its own queue. The status follows the real processes: “Running with Figmod” only once Figma
   is the proxy’s child, “Waiting for Figma” while enabled with Figma closed.
-- While the status is “Running with Figmod” a ring pulses out of its green dot
-  (`StatusPulse`, in `StatusBadge.swift`), as AnyPip’s does: a layer animated by Core
+- While the status is one that lasts, a ring pulses out of its dot (`StatusPulse`, in
+  `StatusBadge.swift`), as AnyPip’s does: green for “Running with Figmod”, and red for “Not
+  modded”, which the owner asked for (an error is red and steady). A layer animated by Core
   Animation, which animates outside the app, so the app does nothing a frame (0% CPU,
   measured with the window showing). A repeating SwiftUI animation has its view drawn again
   on every frame of the display. The ring is behind the dot and larger than it, so the
   status takes the room it did, and ends just short of the text. Not under Reduce Motion.
-- The UI keeps to the system’s look: `NavigationSplitView`, system controls, fills and colours,
-  Liquid Glass from the system on macOS 26+ (`glassButtonStyle` falls back to bordered buttons
-  before that). No custom palettes or control styles; the owner rejected a lookalike theme.
+- The UI keeps to the system’s look: `NavigationSplitView`, system controls, fills and colours.
+  No custom palettes or control styles; the owner rejected a lookalike theme. The sidebar
+  and the toolbar are stock, and so Liquid Glass on macOS 26+.
+  - **Buttons are the system’s bordered ones, flat** (`glassButtonStyle`, which keeps its
+    name): grey, and blue for the one a page is for (`prominent`). They were Liquid Glass
+    on macOS 26+, and the owner chose the flat ones on seeing a page drawn with them in a
+    mock-up (21 December 2026).
+  - **The toolbar’s button is the one control drawn by hand** (`toolbarButtonStyle`,
+    `FlatButtonStyle`). On macOS 26 the toolbar draws a bordered button as bare words, and
+    the owner wanted the flat grey one there, over a glass one. Its fill is 12.3% of the
+    text’s colour, which over the toolbar is the colour a page’s button has on its plate:
+    #363636 in the dark window, both read from a capture. Picked by eye from the system’s
+    fills it was darker twice.
+  - **The toolbar’s item** (`StatusControl`): the toolbar keeps the width an item was first
+    given and sets what is wider over it off its place, so the item is another view
+    (`.id`) for whatever changes its width: the status’s words and the button’s. Before
+    that the button moved 9 points between “Starting…” and “Running with Figmod”. The
+    toolbar sets its last item 8 points from the window’s edge and a page’s cards end 20
+    from it, so the item has 12 points after it. All measured in captures of the running
+    app, at launch and after (macOS 27; another system’s toolbar may set it elsewhere).
+  - **The sidebar is always shown**: its visibility is a constant, and the button that
+    folded it is gone. The owner asked for it not to collapse.
 - **Updates** are Sparkle’s (`Updater`, the app’s one dependency that is not Apple’s, as a
   Swift package). It reads the feed at `SUFeedURL`, `https://figmod.dev/appcast.xml`, which is
   `public/appcast.xml` of the website’s repository, and takes only an update signed with the
@@ -1342,7 +1362,7 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   its first 54 and a button for the rest.
 - Help & Feedback is troubleshooting, the known limits and the version, written out in
   `HelpView.swift`. The sidebar is Home, then the groups Interface, Canvas, Advanced and Help. Advanced is
-  Plugins, then Shortcuts.
+  Plugins, Shortcuts, then Import & Export.
   Supporters has no row: the card at the sidebar’s foot opens it, and is lit while it is the
   page shown.
 - The Plugins page (`PluginsView`) has its title, a line on what plugins are and a search
@@ -1361,6 +1381,72 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   (`FigmaAIFeature`), on for shown. While all are hidden those show off, and turning one on ends
   that: “hide all” goes off and the others stay hidden, each by itself. The owner asked for
   that after the switches were first disabled while all were hidden, which read as stuck.
+- **Import & Export** (`ImportExportView`, 21 December 2026), last in Advanced, under
+  Shortcuts (it was under Plugins for an hour, and the owner moved it): the settings out to a `.figmod` file, a **setup**, and in
+  from one. A file, after a code like a game’s seed (it would be the settings themselves,
+  hundreds of characters) and a server like Vencord’s (Figmod sends nothing anywhere) were
+  talked through. “Presets” did not sound right to him: it says a list to pick from.
+  - **The page is a card for Import and, under it, one for Export**, a row each. The
+    export’s row says how many of the sections go in the file, and which (“7 of 9
+    settings: …”), and has “Modify Selection…”, to a sheet of a switch a section, beside
+    “Export…”. Both sheets, that one and the import’s, begin with “Select all”, which is
+    on while every section is and sets them all or none. Reached by five layouts tried
+    live and ten drawn as mock-ups: a switch a section on the page (too long), two rows
+    with all the choosing in a sheet (hid what a file holds), a row for what is chosen
+    over a row to export, nine one-line rows on the page, and this. The panel that asks
+    where to save is a sheet of the window, and is not shown while another is up or
+    closing: asked for from a sheet, it never came.
+  - **The file** is JSON, `{"figmod": 1, "version", "settings": {…}, "app": {…}}`:
+    `settings` has the settings file’s own keys and `app` the app’s preferences that go
+    with a section. So a value is checked by the reading the settings file has
+    (`InterfaceSettings.read`), and by the proxy after it. A file of a later `figmod`
+    number is refused; unknown keys in one of this number are passed over and said.
+  - **A section is what a page sets**, written whole and taken whole (`SetupSection`, in
+    `Models/Setup.swift`): Appearance, Toolbar, AI Features, Accessibility, Cursor,
+    Selection, Guides, Plugins (which are on, and their options) and Shortcuts (with
+    Figma’s keyboard layout and “Number keys skip Home”). Not in a file: `reloads`; how
+    the app runs on this Mac (login, menu bar, enable at launch, the welcome); favorite
+    fonts, which are in Figma’s storage.
+  - **Whatever is added later is in a setup**, which the owner asked for outright:
+    - A plugin and its options need nothing: they are in `plugins`.
+    - **A new key of the settings file must be put in a section** (`SetupSection.keys`) or
+      among `unshared`. `SetupExchange` checks, as the app starts, that the keys
+      `InterfaceSettings.stored` writes are those the sections name, and a debug build
+      stops there (`assert`) when they are not.
+    - A preference kept in `UserDefaults` that is part of how Figma is set up is added to
+      its section’s `preferences` by hand: the check cannot see those.
+  - **`InterfaceSettings` reads and writes in one place each**, for this: `stored` is
+    what the file holds (what `save()` writes, and what a setup is made of), and `read`
+    sets every setting from that (what `init` did, with each setting’s default now where
+    it is declared). `take(_:)` is `read` and one save, told once. `init(reading:)` is
+    settings to be looked at and never kept, which is how the sheet says what a setup
+    would give before it is taken: the same reading, so what it says is what is got.
+  - **Before an import the settings are kept** whole
+    (`Application Support/Figmod/settings.before-import.json`), and the page offers to
+    put them back, once: the file goes with the restoring.
+  - **The sheet** (`SetupImportSheet`, set out as a plugin’s options are) is on the
+    window’s root, so a file opened from Finder shows it over whatever page is up. A
+    switch a section the file has, each with what it holds (`SetupSection.summary`) and
+    “Same as yours” where taking it changes nothing; under them, plugins the file names
+    that this app has not, which are left out, and a file from a newer Figmod.
+  - **The file type** is declared in `Info.plist` as Figma declares its own: an exported
+    type (`com.frmwrk.figmod.setup`, “Figmod Setup”, conforming to `public.data`) and a
+    document type the app owns, **with no icon named**. macOS then draws the icon: a
+    page, the app’s icon on it, the extension in capitals in the system’s type. The owner
+    asked for “this exact file icon with exact font” from a picture of a `.fig` file,
+    which is the system’s doing and not Figma’s artwork (its `Info.plist` names no icon
+    either). `public.data` and not `public.json`, so that Finder shows that icon and not
+    a picture of the file’s text. `application(_:open:)` hands the file to the exchange;
+    one that starts the app comes before the app has finished launching.
+  - **Tried in the built app**, by its own buttons through accessibility (the app’s own
+    window, not Figma’s): the system’s icon and type for a file; a file opened with the
+    app running; Cancel; an import of two sections of three, the third untouched; Restore,
+    back to the byte; an import of all, a plugin the app has not left out; five files that
+    are no setup, each refused and said; one of wrong values, which gives defaults for its
+    sections and nothing outside them; an export, every key but `reloads` and equal to
+    the settings file. **Not run**: a setup that changes every section taken into the
+    owner’s live settings, which would have set his Figma’s keyboard layout, kept on his
+    account.
 - The Shortcuts page has “Number keys skip Home” under the keyboard layout
   (`UserSettings.tabNumbersSkipHomeKey`, in `UserDefaults`: it is the app’s own doing, and
   no page reads it). `TabHotkeys` is what it turns on.

@@ -28,5 +28,5 @@ final class UserSettings: ObservableObject {
     static let enableAtLaunchKey = "enableAtLaunch"
 
     /// Whether ⌘1 to ⌘8 in Figma count its tabs from the first after Home (`TabHotkeys`).
-    static let tabNumbersSkipHomeKey = "tabNumbersSkipHome"
+    nonisolated static let tabNumbersSkipHomeKey = "tabNumbersSkipHome"
 }

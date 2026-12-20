@@ -134,6 +134,10 @@ struct HelpView: View {
             text: "They are not shown in the places their rows name. They stay available on your Figma account, and their keyboard shortcuts still work."
         ),
         Topic(
+            title: "What a setup does not carry",
+            text: "A .figmod file has your settings for Figma. It does not have your favorite fonts, which Figma keeps, or how Figmod runs on this Mac: opening at login, the menu bar icon and enabling at launch."
+        ),
+        Topic(
             title: "Large cursors near the window’s edge",
             text: "A cursor larger than 32 points is replaced by the system’s arrow where it would reach past the edge of Figma’s window."
         ),

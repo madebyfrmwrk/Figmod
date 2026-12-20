@@ -33,6 +33,49 @@
     <string>Zeoky3M/I5oKqslxY3UD/xXrOn7hX+reP4tysjxDxY8=</string>
     <key>SUEnableAutomaticChecks</key>
     <true/>
+    <!-- A setup: a .figmod file, which the app owns. Neither has an icon named, so the system
+         draws one as it does for any document of an app's: the app's icon on a page, with the
+         extension under it. It is plain data to the system, as Figma's own files are, so that the
+         icon is what Finder shows and not a picture of the file's text. -->
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.frmwrk.figmod.setup</string>
+            <key>UTTypeDescription</key>
+            <string>Figmod Setup</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>figmod</string>
+                </array>
+                <key>public.mime-type</key>
+                <array>
+                    <string>application/x-figmod</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Figmod Setup</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.frmwrk.figmod.setup</string>
+            </array>
+        </dict>
+    </array>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Frmwrk Software Private Limited. All rights reserved.</string>
 </dict>

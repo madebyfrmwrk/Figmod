@@ -17,7 +17,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private var resignObserver: Any?
     private var revealObserver: Any?
 
-    convenience init(userSettings: UserSettings, interfaceSettings: InterfaceSettings, controller: FigmodController) {
+    convenience init(userSettings: UserSettings, interfaceSettings: InterfaceSettings, controller: FigmodController, exchange: SetupExchange) {
         let window = MainWindow(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -39,6 +39,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 .environmentObject(userSettings)
                 .environmentObject(interfaceSettings)
                 .environmentObject(controller)
+                .environmentObject(exchange)
                 .frame(minWidth: 620, minHeight: 420)
         )
         host.sceneBridgingOptions = [.toolbars, .title]

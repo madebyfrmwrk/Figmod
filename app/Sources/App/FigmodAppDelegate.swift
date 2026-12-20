@@ -13,11 +13,14 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var statusObserver: AnyCancellable?
     private let interfaceSettings = InterfaceSettings()
+    private lazy var exchange = SetupExchange(settings: interfaceSettings)
     private lazy var mainWindow = MainWindowController(
         userSettings: userSettings,
         interfaceSettings: interfaceSettings,
-        controller: controller
+        controller: controller,
+        exchange: exchange
     )
+    private var hasLaunched = false
     private var defaultsObserver: Any?
     private var changeObserver: AnyCancellable?
     private var loadObserver: AnyCancellable?
@@ -66,12 +69,22 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
             await self?.ask(enabling ? .enable : .disable) ?? false
         }
 
+        hasLaunched = true
         openMainWindow()
         if !OnboardingVersion.isComplete {
             if let window = mainWindow.window { WelcomeBackdropWindow.show(below: window) }
         } else if UserDefaults.standard.bool(forKey: UserSettings.enableAtLaunchKey) {
             controller.start()
         }
+    }
+
+    /// A `.figmod` file opened from Finder, which starts the app where it is not running: its
+    /// setup is held for the window to ask about. A file that starts the app comes before the
+    /// app has finished launching, which is when the window is first shown.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.first(where: { $0.pathExtension.lowercased() == Setup.fileExtension }) else { return }
+        exchange.open(url)
+        if hasLaunched { openMainWindow() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

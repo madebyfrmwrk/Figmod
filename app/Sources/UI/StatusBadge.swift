@@ -24,17 +24,27 @@ extension FigmodController.Status {
     /// The status dot colour.
     var color: Color {
         switch self {
-        case .starting, .waiting, .restoring, .stock: return .secondary
+        case .starting, .waiting, .restoring: return .secondary
         case .modded: return .green
-        case .failed: return .red
+        case .stock, .failed: return .red
         }
     }
 }
 
-/// The status dot. While Figma runs with Figmod a ring pulses out of it.
+/// The status dot. A ring pulses out of it while the status is one that lasts: green while
+/// Figma runs with Figmod, and red while it is not modded, which the owner asked for.
 private struct StatusDot: View {
     let status: FigmodController.Status
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The colour of the ring, for a status that has one.
+    private var pulse: NSColor? {
+        switch status {
+        case .modded: .systemGreen
+        case .stock: .systemRed
+        default: nil
+        }
+    }
 
     var body: some View {
         Circle()
@@ -42,9 +52,12 @@ private struct StatusDot: View {
             .frame(width: 8, height: 8)
             // Behind the dot and larger than it, so the status takes the room it did.
             .background {
-                if status == .modded && !reduceMotion {
-                    StatusPulse()
+                if let pulse, !reduceMotion {
+                    StatusPulse(color: pulse)
                         .allowsHitTesting(false)
+                        // A ring of another colour is another view: the layer is told its
+                        // colour once.
+                        .id(pulse)
                 }
             }
     }
@@ -54,7 +67,9 @@ private struct StatusDot: View {
 /// animates outside the app. A repeating SwiftUI animation has its view drawn again on every
 /// frame of the display.
 private struct StatusPulse: NSViewRepresentable {
-    func makeNSView(context: Context) -> StatusPulseView { StatusPulseView() }
+    let color: NSColor
+
+    func makeNSView(context: Context) -> StatusPulseView { StatusPulseView(color: color) }
 
     func updateNSView(_ nsView: StatusPulseView, context: Context) {}
 
@@ -69,8 +84,10 @@ private final class StatusPulseView: NSView {
     private static let animationKey = "pulse"
 
     private let ring = CALayer()
+    private let color: NSColor
 
-    init() {
+    init(color: NSColor) {
+        self.color = color
         super.init(frame: NSRect(x: 0, y: 0, width: Self.size, height: Self.size))
         wantsLayer = true
         ring.cornerRadius = Self.size / 2
@@ -85,9 +102,9 @@ private final class StatusPulseView: NSView {
 
     override var wantsUpdateLayer: Bool { true }
 
-    /// The system's green is one colour in light mode and another in dark.
+    /// A colour of the system's is one colour in light mode and another in dark.
     override func updateLayer() {
-        ring.backgroundColor = NSColor.systemGreen.withAlphaComponent(0.5).cgColor
+        ring.backgroundColor = color.withAlphaComponent(0.5).cgColor
     }
 
     override func layout() {
@@ -149,13 +166,19 @@ struct StatusControl: View {
                     .lineLimit(1)
             }
             Button(controller.status.actionTitle) { controller.toggle() }
-                .glassButtonStyle()
+                .toolbarButtonStyle()
                 // The toolbar's own size for a control is a large one.
                 .controlSize(.regular)
                 .disabled(controller.isBusy)
         }
-        // A toolbar item keeps the width it was first given. As a different view it is measured
-        // again.
-        .id(isCompact)
+        // The toolbar sets its last item 8 points from the window's edge, and a page's cards
+        // end 20 points from it (both measured, on macOS 27): the button ends where they do.
+        .padding(.trailing, 12)
+        // A toolbar item keeps the width it was first given, and what is wider or narrower than
+        // that is set over it off its place: the button moved 9 points sideways between
+        // "Starting…" and "Running with Figmod" (measured). As a different view it is measured
+        // again, so it is one for whatever changes its width: whether it has its words, what
+        // they are, and what the button says.
+        .id("\(isCompact) \(controller.status.text) \(controller.status.actionTitle)")
     }
 }

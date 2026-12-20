@@ -182,7 +182,7 @@ final class InterfaceSettings: ObservableObject {
     nonisolated static let figmaBlue = "#0c8ce9"
 
     /// `.custom` only while there is a `themeColor`.
-    @Published var theme: FigmaTheme {
+    @Published var theme: FigmaTheme = .standard {
         didSet { if theme != oldValue { scheduleSave() } }
     }
 
@@ -203,22 +203,22 @@ final class InterfaceSettings: ObservableObject {
 
     /// The toolbar's items that are shown, in order. Figma keeps Move and the mode switcher
     /// apart from the rest: one is first when it is shown, the other last.
-    @Published var toolbar: [FigmaToolbarItem] {
+    @Published var toolbar: [FigmaToolbarItem] = FigmaToolbarItem.stock {
         didSet { if toolbar != oldValue { scheduleSave() } }
     }
 
     /// The groups that are shown as their first tool alone, without the menu of the others.
-    @Published var toolbarWithoutMenus: Set<FigmaToolbarItem> {
+    @Published var toolbarWithoutMenus: Set<FigmaToolbarItem> = [] {
         didSet { if toolbarWithoutMenus != oldValue { scheduleSave() } }
     }
 
     /// The modes the mode switcher is shown without.
-    @Published var toolbarWithoutModes: Set<FigmaToolbarMode> {
+    @Published var toolbarWithoutModes: Set<FigmaToolbarMode> = [] {
         didSet { if toolbarWithoutModes != oldValue { scheduleSave() } }
     }
 
     /// The shortcuts the user has changed, by Figma's action: each has another shortcut, or none.
-    @Published var shortcuts: [String: ShortcutChange] {
+    @Published var shortcuts: [String: ShortcutChange] = [:] {
         didSet { if shortcuts != oldValue { scheduleSave() } }
     }
 
@@ -234,7 +234,7 @@ final class InterfaceSettings: ObservableObject {
     }
 
     /// Whether the text of Figma's interface is heavier than Figma has it.
-    @Published var isTextBold: Bool {
+    @Published var isTextBold: Bool = false {
         didSet { if isTextBold != oldValue { scheduleSave() } }
     }
 
@@ -256,87 +256,87 @@ final class InterfaceSettings: ObservableObject {
 
     /// Whether the system's own cursors are shown over the canvas in place of those Figma
     /// draws, wherever the system has one.
-    @Published var usesSystemCursors: Bool {
+    @Published var usesSystemCursors: Bool = false {
         didSet { if usesSystemCursors != oldValue { scheduleSave() } }
     }
 
     /// Whether what is selected on the canvas has `selectionColor`, and not the accent.
-    @Published var overridesSelectionColor: Bool {
+    @Published var overridesSelectionColor: Bool = false {
         didSet { if overridesSelectionColor != oldValue { scheduleSave() } }
     }
 
     /// "#rrggbb" in lowercase: the colour of a selection on the canvas while it has one of its
     /// own. Kept while it has not, for when it has again.
-    @Published var selectionColor: String {
+    @Published var selectionColor: String = InterfaceSettings.figmaBlue {
         didSet { if selectionColor != oldValue { scheduleSave() } }
     }
 
     /// Whether a selection's outline, its handles and its size are not drawn.
-    @Published var hidesSelection: Bool {
+    @Published var hidesSelection: Bool = false {
         didSet { if hidesSelection != oldValue { scheduleSave() } }
     }
 
     /// Whether the rulers' guides have `guideColor`, and not Figma's red.
-    @Published var overridesGuideColor: Bool {
+    @Published var overridesGuideColor: Bool = false {
         didSet { if overridesGuideColor != oldValue { scheduleSave() } }
     }
 
     /// "#rrggbb" in lowercase: the colour of the rulers' guides while they have one of their
     /// own. Kept while they have not, for when they have again.
-    @Published var guideColor: String {
+    @Published var guideColor: String = InterfaceSettings.figmaBlue {
         didSet { if guideColor != oldValue { scheduleSave() } }
     }
 
     /// The plugins the user has turned on or given options, by the plugin's id.
-    @Published var plugins: [String: PluginState] {
+    @Published var plugins: [String: PluginState] = [:] {
         didSet { if plugins != oldValue { scheduleSave() } }
     }
 
     /// Whether every AI feature of Figma's is hidden.
-    @Published var hidesAI: Bool {
+    @Published var hidesAI: Bool = false {
         didSet { if hidesAI != oldValue { scheduleSave() } }
     }
 
     /// The AI features that are hidden while not all of them are. Kept while all are, for when
     /// they are not again.
-    @Published var hiddenAIFeatures: Set<FigmaAIFeature> {
+    @Published var hiddenAIFeatures: Set<FigmaAIFeature> = [] {
         didSet { if hiddenAIFeatures != oldValue { scheduleSave() } }
     }
 
     /// How many times Figma's pages have been asked to load again. Each one with an engine
     /// does when it sees this move.
-    private var reloads: Int {
+    private var reloads = 0 {
         didSet { scheduleSave() }
     }
 
-    @Published var toolbarPosition: FigmaToolbarPosition {
+    @Published var toolbarPosition: FigmaToolbarPosition = .bottom {
         didSet { if toolbarPosition != oldValue { scheduleSave() } }
     }
 
     /// Whether the toolbar is against the edge it is at, with square corners, and not clear of it.
-    @Published var isToolbarDocked: Bool {
+    @Published var isToolbarDocked: Bool = false {
         didSet { if isToolbarDocked != oldValue { scheduleSave() } }
     }
 
     /// Whether the toolbar, docked, is as long as the edge it is against. Kept while it is not
     /// docked, for when it is again.
-    @Published var toolbarSpansEdge: Bool {
+    @Published var toolbarSpansEdge: Bool = true {
         didSet { if toolbarSpansEdge != oldValue { scheduleSave() } }
     }
 
     /// Whether the toolbar keeps clear of Figma's rulers while they are shown, and is not over
     /// them: its distance from the edge, or none when it is docked, is from the ruler.
-    @Published var toolbarRespectsRulers: Bool {
+    @Published var toolbarRespectsRulers: Bool = true {
         didSet { if toolbarRespectsRulers != oldValue { scheduleSave() } }
     }
 
     /// Whether the toolbar is set in a card over `toolbarMessage`.
-    @Published var showsToolbarMessage: Bool {
+    @Published var showsToolbarMessage: Bool = false {
         didSet { if showsToolbarMessage != oldValue { scheduleSave() } }
     }
 
     /// One line, kept while it is not shown for when it is again.
-    @Published var toolbarMessage: String {
+    @Published var toolbarMessage: String = InterfaceSettings.defaultToolbarMessage {
         didSet { if toolbarMessage != oldValue { scheduleSave() } }
     }
 
@@ -373,70 +373,100 @@ final class InterfaceSettings: ObservableObject {
 
     private var pendingSave: Task<Void, Never>?
 
-    /// A missing or unreadable file, or a value that is not valid, means the default. So does
-    /// the custom theme without its colour.
+    /// While the settings are being read, from the file or from a setup, nothing is written
+    /// and nobody is told: the reading sets every one of them.
+    private var isTaking = false
+
+    /// Whether changes are kept in the file. Not for settings read only to be looked at
+    /// (`init(reading:)`).
+    private let isKept: Bool
+
+    /// The settings as the file has them. A missing or unreadable file means the defaults.
     init() {
+        isKept = true
         let stored = (try? Data(contentsOf: Self.fileURL))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        read(stored ?? [:])
+        loadedCanvasColor = canvasColor
+    }
+
+    /// Settings read from what a file would hold, to be looked at and never kept: what a setup
+    /// would make of the settings, before it is taken.
+    init(reading stored: [String: Any]) {
+        isKept = false
+        read(stored)
+        loadedCanvasColor = canvasColor
+    }
+
+    /// Takes every setting from what a file would hold, and keeps them: a setup being imported,
+    /// or the settings from before one being put back. It is one change, told once.
+    func take(_ stored: [String: Any]) {
+        read(stored)
+        scheduleSave()
+    }
+
+    /// Sets every setting from what the file holds. A value that is missing or not valid means
+    /// the default, and so does the custom theme without its colour. The one place that reads.
+    private func read(_ stored: [String: Any]) {
+        isTaking = true
+        defer { isTaking = false }
         let color = { (key: String) in
-            (stored?[key] as? String)
+            (stored[key] as? String)
                 .flatMap { $0.wholeMatch(of: /#[0-9a-fA-F]{6}/) }
                 .map { $0.output.lowercased() }
         }
-        let theme = (stored?["theme"] as? String).flatMap(FigmaTheme.init) ?? .standard
-        let themeColor = color("themeColor")
-        self.theme = theme == .custom && themeColor == nil ? .standard : theme
-        self.themeColor = themeColor
+        let named = (stored["theme"] as? String).flatMap(FigmaTheme.init) ?? .standard
+        themeColor = color("themeColor")
+        theme = named == .custom && themeColor == nil ? .standard : named
         accent = color("accent")
 
         // Each item once, and the two Figma pins where it pins them.
         var shown: [FigmaToolbarItem] = []
-        for item in (stored?["toolbar"] as? [String])?.compactMap(FigmaToolbarItem.init) ?? FigmaToolbarItem.stock
+        for item in (stored["toolbar"] as? [String])?.compactMap(FigmaToolbarItem.init) ?? FigmaToolbarItem.stock
         where !shown.contains(item) && item != .move && item != .modes {
             shown.append(item)
         }
-        let named = stored?["toolbar"] as? [String]
-        if named?.contains(FigmaToolbarItem.move.rawValue) ?? true { shown.insert(.move, at: 0) }
-        if named?.contains(FigmaToolbarItem.modes.rawValue) ?? true { shown.append(.modes) }
+        let listed = stored["toolbar"] as? [String]
+        if listed?.contains(FigmaToolbarItem.move.rawValue) ?? true { shown.insert(.move, at: 0) }
+        if listed?.contains(FigmaToolbarItem.modes.rawValue) ?? true { shown.append(.modes) }
         toolbar = shown
         toolbarWithoutMenus = Set(
-            ((stored?["toolbarWithoutMenus"] as? [String]) ?? []).compactMap(FigmaToolbarItem.init).filter(\.hasMenu)
+            ((stored["toolbarWithoutMenus"] as? [String]) ?? []).compactMap(FigmaToolbarItem.init).filter(\.hasMenu)
         )
-        toolbarWithoutModes = Set(((stored?["toolbarWithoutModes"] as? [String]) ?? []).compactMap(FigmaToolbarMode.init))
-        shortcuts = ((stored?["shortcuts"] as? [String: Any]) ?? [:]).compactMapValues { value in
+        toolbarWithoutModes = Set(((stored["toolbarWithoutModes"] as? [String]) ?? []).compactMap(FigmaToolbarMode.init))
+        shortcuts = ((stored["shortcuts"] as? [String: Any]) ?? [:]).compactMapValues { value in
             if value is NSNull { return .off }
             return (value as? String).flatMap(FigmaShortcut.init(text:)).map(ShortcutChange.to)
         }
-        let layout = stored?["keyboardLayout"] as? String
+        let layout = stored["keyboardLayout"] as? String
         keyboardLayout = FigmaShortcutCatalog.shared.layouts.contains { $0.id == layout } ? layout : nil
-        textSize = (stored?["textSize"] as? Int).flatMap { Self.textSizes.contains($0) ? $0 : nil }
-        isTextBold = stored?["boldText"] as? Bool ?? false
-        cursorSize = (stored?["cursorSize"] as? Double).flatMap { Self.cursorSizes.contains($0) ? $0 : nil }
+        textSize = (stored["textSize"] as? Int).flatMap { Self.textSizes.contains($0) ? $0 : nil }
+        isTextBold = stored["boldText"] as? Bool ?? false
+        cursorSize = (stored["cursorSize"] as? Double).flatMap { Self.cursorSizes.contains($0) ? $0 : nil }
         cursorFill = color("cursorFill")
         cursorOutline = color("cursorOutline")
-        usesSystemCursors = stored?["systemCursors"] as? Bool ?? false
-        overridesSelectionColor = stored?["overrideSelectionColor"] as? Bool ?? false
+        usesSystemCursors = stored["systemCursors"] as? Bool ?? false
+        overridesSelectionColor = stored["overrideSelectionColor"] as? Bool ?? false
         selectionColor = color("selectionColor") ?? Self.figmaBlue
-        hidesSelection = stored?["hideSelection"] as? Bool ?? false
-        overridesGuideColor = stored?["overrideGuideColor"] as? Bool ?? false
+        hidesSelection = stored["hideSelection"] as? Bool ?? false
+        overridesGuideColor = stored["overrideGuideColor"] as? Bool ?? false
         guideColor = color("guideColor") ?? Self.figmaBlue
-        hidesAI = stored?["hideAI"] as? Bool ?? false
-        reloads = stored?["reloads"] as? Int ?? 0
-        hiddenAIFeatures = Set(((stored?["withoutAI"] as? [String]) ?? []).compactMap(FigmaAIFeature.init))
-        plugins = ((stored?["plugins"] as? [String: Any]) ?? [:]).compactMapValues { $0 as? [String: Any] }.mapValues { state in
+        hidesAI = stored["hideAI"] as? Bool ?? false
+        reloads = stored["reloads"] as? Int ?? 0
+        hiddenAIFeatures = Set(((stored["withoutAI"] as? [String]) ?? []).compactMap(FigmaAIFeature.init))
+        plugins = ((stored["plugins"] as? [String: Any]) ?? [:]).compactMapValues { $0 as? [String: Any] }.mapValues { state in
             PluginState(
                 isEnabled: state["enabled"] as? Bool ?? false,
                 options: ((state["options"] as? [String: Any]) ?? [:]).compactMapValues(PluginValue.init(json:))
             )
         }
-        toolbarPosition = (stored?["toolbarPosition"] as? String).flatMap(FigmaToolbarPosition.init) ?? .bottom
-        isToolbarDocked = stored?["toolbarDocked"] as? Bool ?? false
-        toolbarSpansEdge = stored?["toolbarSpansEdge"] as? Bool ?? true
-        toolbarRespectsRulers = stored?["toolbarRespectsRulers"] as? Bool ?? true
-        showsToolbarMessage = stored?["showToolbarMessage"] as? Bool ?? false
-        toolbarMessage = stored?["toolbarMessage"] as? String ?? Self.defaultToolbarMessage
-        toolbarMessageSide = (stored?["toolbarMessagePosition"] as? String).flatMap(FigmaToolbarPosition.init)
-        loadedCanvasColor = canvasColor
+        toolbarPosition = (stored["toolbarPosition"] as? String).flatMap(FigmaToolbarPosition.init) ?? .bottom
+        isToolbarDocked = stored["toolbarDocked"] as? Bool ?? false
+        toolbarSpansEdge = stored["toolbarSpansEdge"] as? Bool ?? true
+        toolbarRespectsRulers = stored["toolbarRespectsRulers"] as? Bool ?? true
+        showsToolbarMessage = stored["showToolbarMessage"] as? Bool ?? false
+        toolbarMessage = stored["toolbarMessage"] as? String ?? Self.defaultToolbarMessage
+        toolbarMessageSide = (stored["toolbarMessagePosition"] as? String).flatMap(FigmaToolbarPosition.init)
     }
 
     /// The colour panel reports every step of a drag. The first change schedules one write a
@@ -468,6 +498,7 @@ final class InterfaceSettings: ObservableObject {
     }
 
     private func scheduleSave() {
+        guard isKept, !isTaking else { return }
         changes.send()
         guard pendingSave == nil else { return }
         pendingSave = Task { [weak self] in
@@ -483,9 +514,10 @@ final class InterfaceSettings: ObservableObject {
         save()
     }
 
-    private func save() {
-        pendingSave = nil
-        let json: [String: Any] = [
+    /// What the file holds of the settings: every one of them, under the file's own names. The
+    /// one place that writes, and what a setup is made of.
+    var stored: [String: Any] {
+        [
             "theme": theme.rawValue,
             "themeColor": themeColor ?? NSNull(),
             "accent": accent ?? NSNull(),
@@ -522,8 +554,12 @@ final class InterfaceSettings: ObservableObject {
             "toolbarMessage": toolbarMessage,
             "toolbarMessagePosition": toolbarMessageSide?.rawValue ?? NSNull(),
         ]
+    }
+
+    private func save() {
+        pendingSave = nil
         do {
-            try JSONSerialization.data(withJSONObject: json).write(to: Self.fileURL, options: .atomic)
+            try JSONSerialization.data(withJSONObject: stored).write(to: Self.fileURL, options: .atomic)
         } catch {
             NSLog("Figmod: Saving settings failed: \(error)")
         }

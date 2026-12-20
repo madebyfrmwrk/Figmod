@@ -7,9 +7,9 @@ import SwiftUI
 /// toolbar on macOS 26 and later, the classic sidebar before it.
 struct MainWindowView: View {
     @EnvironmentObject private var controller: FigmodController
+    @EnvironmentObject private var exchange: SetupExchange
     @AppStorage(OnboardingVersion.userDefaultsKey) private var completedVersion = 0
     @State private var selection: Page? = .home
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     /// A toolbar that cannot hold an item moves it into an overflow menu. The status gives up
     /// its words before that.
     @State private var isToolbarTight = false
@@ -17,6 +17,7 @@ struct MainWindowView: View {
     enum Page: String, CaseIterable, Identifiable {
         case home = "Home"
         case plugins = "Plugins"
+        case importExport = "Import & Export"
         case walkthroughs = "Walkthroughs"
         case help = "Help & Feedback"
         case supporters = "Supporters"
@@ -35,6 +36,7 @@ struct MainWindowView: View {
             switch self {
             case .home: return Image("FigmodMark")
             case .plugins: return Image(systemName: "puzzlepiece.extension.fill")
+            case .importExport: return Image(systemName: "arrow.up.arrow.down")
             case .walkthroughs: return Image(systemName: "play.rectangle.fill")
             case .help: return Image(systemName: "questionmark.circle.fill")
             case .supporters: return Image(systemName: "heart.fill")
@@ -64,18 +66,34 @@ struct MainWindowView: View {
             switch self {
             case .interface: return [.interface, .toolbar, .ai, .accessibility]
             case .canvas: return [.cursor, .selection, .guides]
-            case .advanced: return [.plugins, .shortcuts]
+            case .advanced: return [.plugins, .shortcuts, .importExport]
             case .help: return [.walkthroughs, .help]
             }
         }
     }
 
     var body: some View {
-        if completedVersion >= OnboardingVersion.current {
-            pages
-        } else {
-            WelcomeView()
+        Group {
+            if completedVersion >= OnboardingVersion.current {
+                pages
+            } else {
+                WelcomeView()
+            }
         }
+        // A setup opened from a file, from the Import & Export page or from Finder: the sheet
+        // is on the window itself, so it shows whatever page is up.
+        .sheet(item: $exchange.incoming) { setup in
+            SetupImportSheet(setup: setup)
+        }
+        .alert("Figmod Setup", isPresented: isTellingProblem, presenting: exchange.problem) { _ in
+            Button("OK") {}
+        } message: { problem in
+            Text(problem)
+        }
+    }
+
+    private var isTellingProblem: Binding<Bool> {
+        Binding { exchange.problem != nil } set: { if !$0 { exchange.problem = nil } }
     }
 
     private func row(_ page: Page) -> some View {
@@ -91,7 +109,10 @@ struct MainWindowView: View {
     }
 
     private var pages: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
+        // The sidebar is always there: it is how the pages are reached, and the owner wanted
+        // no way to fold it. Its visibility is given and never taken, so a drag of its edge
+        // past its least width leaves it where it was, and no button offers to hide it.
+        NavigationSplitView(columnVisibility: .constant(.all)) {
             List(selection: $selection) {
                 row(.home)
                 ForEach(PageGroup.allCases) { group in
@@ -112,9 +133,6 @@ struct MainWindowView: View {
             }
             .background(SidebarFocusRefusal())
             .darkModeBackground(.darkModeSidebar)
-            // Replaced by the button below. In a window hosted this way the system's own toggle
-            // is pushed into the toolbar's overflow menu for the length of the collapse
-            // animation, which flashes a ">>" button at the far end of the toolbar.
             .toolbar(removing: .sidebarToggle)
             // Outermost on the column: applied inside `toolbar(removing:)` it is ignored.
             .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
@@ -125,6 +143,8 @@ struct MainWindowView: View {
                     FigmodHomeView()
                 case .plugins:
                     PluginsView()
+                case .importExport:
+                    ImportExportView()
                 case .walkthroughs:
                     WalkthroughsView { selection = $0 }
                 case .help:
@@ -152,19 +172,13 @@ struct MainWindowView: View {
             .darkModeBackground(.darkModePage)
             .onGeometryChange(for: Bool.self) { $0.size.width < 520 } action: { isToolbarTight = $0 }
             .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    Button(action: toggleSidebar) {
-                        Label("Toggle Sidebar", systemImage: "sidebar.leading")
-                    }
-                    .help("Hide or show the sidebar")
-                }
                 statusItem
             }
         }
     }
 
     /// The status and its button, straight on the toolbar: on macOS 26 and later an item is
-    /// otherwise set on a glass plate of its own, and the button is glass already.
+    /// otherwise set on a glass plate of its own, and the button has a fill of its own.
     @ToolbarContentBuilder
     private var statusItem: some ToolbarContent {
         if #available(macOS 26.0, *) {
@@ -176,12 +190,6 @@ struct MainWindowView: View {
             ToolbarItem(placement: .primaryAction) {
                 StatusControl(controller: controller, isCompact: isToolbarTight)
             }
-        }
-    }
-
-    private func toggleSidebar() {
-        withAnimation {
-            columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
         }
     }
 }
