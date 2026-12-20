@@ -1,0 +1,141 @@
+/* Selection fonts: the section plugin.js puts in the Design panel, set out as Figma's
+ * Selection colors is (measured live and read from its rules, 21 December 2026): a section
+ * with 12px under it and a line at its foot, a heading row of 40px with its words 16px in at
+ * weight 550, and rows of 32px.
+ *
+ * A row is laid out from a row of Selection colors, which is a grid of 230px, 8px, 24px,
+ * 4px and 24px from 16px in: a field, and two places for a row's buttons. Ours has one
+ * button, so the field has the first place too, 262px, and ends 4px short of the button,
+ * as the fields of a row of Figma's with one button do. The field is Figma's field for a
+ * colour otherwise: 24px tall, the panel's second grey with a border of the same and 5px
+ * at the corners. In it is the family and, after it in the second grey, the styles of it
+ * that are used, cut short where they run out of the field, its words 8px in as a field's
+ * are. Where the rows are the styles of one family (data-styles), the style is what tells
+ * them apart, so it is in the colour of text and the family in the second grey.
+ *
+ * The button is in the second place, where Figma has the one that selects by a colour, and
+ * is Figma's icon button with the same mark: 24px, 5px at the corners, a see-through fill
+ * under the pointer and a darker one while pressed. As Figma's, it is not displayed until
+ * the pointer is over the row or the focus in it.
+ *
+ * Every font is listed, however many. With the option to limit the list's height (scroll)
+ * ten rows at most are shown and the rest scroll. A fade to the panel's colour lies over
+ * the last of them while there is more below: an element that stays at the list's foot,
+ * shown by the list's own scrolling (a scroll timeline, which runs only where there is
+ * something to scroll, so a list that fits has none) and gone over the last row's worth of
+ * it. No scroll bar is drawn: Figma's panels draw none of the system's.
+ */
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] > h2 {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  margin: 0;
+  padding: 0 16px;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-strong, 550);
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+html[data-figmod-plugins~="selection-fonts"][data-figmod-plugin-selection-fonts-scroll]:not([data-figmod-off]) [data-figmod-selection-fonts] > ul {
+  max-height: 320px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+html[data-figmod-plugins~="selection-fonts"][data-figmod-plugin-selection-fonts-scroll]:not([data-figmod-off]) [data-figmod-selection-fonts] > ul::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 32px;
+  margin-top: -32px;
+  background: linear-gradient(to bottom, transparent, var(--color-bg));
+  opacity: 0;
+  pointer-events: none;
+  animation: figmod-selection-fonts-fade linear both;
+  animation-timeline: scroll(nearest block);
+  animation-range: calc(100% - 32px) 100%;
+}
+@keyframes figmod-selection-fonts-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] li {
+  display: grid;
+  grid-template-columns: 262px 4px 24px;
+  align-items: center;
+  height: 32px;
+  padding: 0 8px 0 16px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] li > div {
+  display: flex;
+  box-sizing: border-box;
+  height: 24px;
+  border: 1px solid var(--color-bg-secondary);
+  border-radius: var(--radius-medium, 5px);
+  background-color: var(--color-bg-secondary);
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] p {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 7px;
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] p > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] p > span:first-child {
+  flex: none;
+  max-width: 60%;
+  color: var(--color-text);
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts][data-styles] p > span:first-child {
+  color: var(--color-text-secondary);
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts][data-styles] p > span:last-child {
+  color: var(--color-text);
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] button {
+  display: none;
+  grid-column: 3;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-medium, 5px);
+  background: none;
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] li:hover > button,
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] li:focus-within > button {
+  display: grid;
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] button:hover {
+  background-color: var(--color-bg-transparent-hover);
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] button:active {
+  background-color: var(--color-bg-transparent-pressed);
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] button:focus-visible {
+  outline: 1px solid var(--color-border-selected);
+  outline-offset: 1px;
+}
+html[data-figmod-plugins~="selection-fonts"]:not([data-figmod-off]) [data-figmod-selection-fonts] button > svg {
+  width: 24px;
+  height: 24px;
+  fill: var(--color-icon);
+  pointer-events: none;
+}

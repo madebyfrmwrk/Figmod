@@ -1,0 +1,41 @@
+<!doctype html>
+<html data-figmod-plugins="selection-fonts">
+<meta charset="utf-8">
+<title>Selection fonts</title>
+<link rel="stylesheet" href="preview.css">
+<link rel="stylesheet" href="../../plugins/selection-fonts/plugin.css">
+<style>
+  /* The Design panel where Selection colors ends: the last of Figma's rows as it is (read
+   * from the live panel: a row of 32px, the field for a colour 230px by 24px and 16px in,
+   * its 14px chip 5px into it, the value 24px in, and the opacity after a line, 55px from
+   * the field's end; then 12px and a line), and after it the plugin's own section, marked
+   * up as plugin.js builds it and drawn by the plugin's stylesheet. */
+  html { --font-weight-strong: 550; --color-bg-secondary: #383838; --color-icon: #ffffff; }
+  body { margin-top: -4px; }
+  .colors { padding-bottom: 12px; border-bottom: 1px solid var(--color-border); }
+  .colors > div { display: flex; align-items: center; height: 32px; padding-left: 16px; }
+  .colors p { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 230px; height: 24px; margin: 0; padding-left: 4px; border: 1px solid var(--color-bg-secondary); border-radius: 5px; background: var(--color-bg-secondary); }
+  .colors i { width: 14px; height: 14px; margin-right: 5px; border-radius: 2px; }
+  .colors span { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 53px; height: 22px; padding: 0 5px 0 7px; border-left: 1px solid var(--color-bg); }
+  .colors span b { color: var(--color-text-secondary); font-weight: inherit; }
+</style>
+
+<svg width="0" height="0" style="position: absolute">
+  <!-- Figma's own, from its code: the mark of its button that selects what has a colour. -->
+  <symbol id="target" viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14m0 1a6 6 0 1 0 0 12 6 6 0 0 0 0-12m0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 1a3 3 0 1 0 0 6 3 3 0 0 0 0-6m0 2a1 1 0 1 1 0 2 1 1 0 0 1 0-2"/></symbol>
+</svg>
+
+<div class="colors">
+  <div><p><i style="background: #0d99ff"></i>0D99FF<span>100<b>%</b></span></p></div>
+</div>
+<div data-figmod-selection-fonts>
+  <h2>Selection fonts</h2>
+  <ul>
+    <li><div><p><span>Inter</span><span>Regular, Semi Bold</span></p></div><button type="button"><svg viewBox="0 0 24 24"><use href="#target"/></svg></button></li>
+    <!-- The row the pointer is over: its button is displayed, as the stylesheet has it under :hover. -->
+    <li><div><p><span>Roboto Mono</span><span>Medium</span></p></div><button type="button" style="display: grid"><svg viewBox="0 0 24 24"><use href="#target"/></svg></button></li>
+    <li><div><p><span>Playfair Display</span><span>Bold Italic</span></p></div><button type="button"><svg viewBox="0 0 24 24"><use href="#target"/></svg></button></li>
+    <li><div><p><span>Georgia</span><span>Regular</span></p></div><button type="button"><svg viewBox="0 0 24 24"><use href="#target"/></svg></button></li>
+  </ul>
+</div>
+</html>

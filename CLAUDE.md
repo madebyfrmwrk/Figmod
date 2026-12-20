@@ -877,17 +877,151 @@ There is no build step and no test suite for the proxy and payload. Check change
       shaded cell the token is 4% lighter too, mixed from a copy kept on the table. Read
       back live: #404040 in a shaded row, #383838 in a plain one.
     - Not looked at: a group’s heading row, a row being renamed, Figma’s light mode.
-  - **No tooltips in the right panel** (`quiet-panel`, 21 December 2026), one rule, from
-    a request on Figma’s forum. Figma has one tooltip for the page, in
-    `.web_stacking--nonStaticLayer` outside the panels: an arrow and a plate, each with
-    `data-is-the-tooltip="true"` (the plate `data-is-the-tooltip-content` too), made as
-    the pointer rests on what has `data-tooltip` and placed by where that is. Found by
-    watching what was added to the page while such a control was under the pointer; two
-    recorders that looked for a role or a class named for a tooltip found nothing.
-    Nothing on it says whose it is, so it is not displayed while the pointer is in
-    `[data-testid="properties-panel"]` (`body:has(…:hover)`). The owner hovered: none in
-    the right panel, and the toolbar’s and the left panel’s as before. A tooltip shown
-    for the keyboard’s focus while the pointer rests in the panel is hidden with them.
+  - **No tooltips in the right panel** (`quiet-panel`, 21 December 2026), a script, from
+    a request on Figma’s forum.
+    - **How Figma shows a tooltip**, read in its code (`figma_app`, the functions round
+      `data-dropdown-tooltip`): listeners for `mouseover`, `mousemove`, `focusin` and
+      more, in the capture phase, go up from the event’s target to the first element
+      that asks for one (`data-tooltip`, or `data-dropdown-tooltip` beside an open
+      menu) and read the rest from attributes on that element. One of them is
+      `data-tooltip-ignore-mouse`: with it Figma stops there and does nothing, for the
+      pointer and for the focus (unless `data-tooltip-show-on-focus` is there too).
+      Its own controls have it here and there. An attribute on an ancestor cannot do
+      it: the nearest element that asks wins.
+    - **The plugin gives that attribute** to every element that asks for a tooltip
+      between the event’s target and `[data-testid="properties-panel"]`, on `mouseover`
+      and `focusin`, listening on `window` in the capture phase, so before the page’s
+      own listeners. What it gave is marked (`data-figmod-quiet-panel`) and taken back
+      when the plugin stops; an element that had the attribute from Figma is left.
+      React leaves an attribute it did not write. Were Figma to hear of an event
+      first, it would cancel the tooltip it had begun on the next `mousemove` (a
+      pending one is cancelled by any) and find the mark then.
+    - **It was first one rule**, `display: none` on Figma’s tooltip while the pointer
+      was in the panel. The tooltip is one element for the page
+      (`[data-is-the-tooltip="true"]`, an arrow and a plate, in
+      `.web_stacking--nonStaticLayer`, with nothing on it to say whose it is), and
+      Figma still made it: measured it while it had no size, so laid it out squeezed,
+      and kept it up for its 300 ms after the pointer was gone from the panel, where
+      the rule no longer held. The owner saw it flash, broken, on leaving the panel
+      quickly, and sent a picture.
+    - Run on a mock with Figma’s walk written out beside it: none for the pointer or
+      the focus in the panel, the toolbar’s as before, an element of Figma’s own with
+      the attribute untouched, everything back on stopping. Not seen in Figma by us:
+      no pointer is sent.
+  - **Selection fonts** (`selection-fonts`, 21 December 2026), from Figma’s forum: the
+    fonts of what is selected, as a section of the Design panel, which the owner chose
+    over a pill by the toolbar, each with a button that selects the layers that have it.
+    - **`figmod.selectedFonts()`** is `{ fonts: [{ family, layers, styles: [{ style,
+      weight, layers }] }], more }`, gone through as `selectedText` goes (visible text
+      layers, 2,000 at most, the highlighted part of a layer being edited): a family
+      once, with how many layers have it and each style of it that is used, lightest
+      first and an upright one before a slanted one of its weight. Of a text layer it
+      reads `fontNameOrMixed` and `fontWeightOrMixed`, `{ family, style }` and a number
+      for text in one font, and for text in several calls
+      `getStyledTextSegments(['fontName', 'fontWeight'])`, with a start and an end for a
+      highlighted part: a reader, read in Figma’s code (the engine’s
+      `_SceneNodeCpp_getStyledTextSegments`, handed the names to read), which Figma’s
+      own accessibility code calls the same way. `set fontName` is beside the getter and
+      nothing is assigned. Seen live: one family for a layer, three for a frame of
+      layers. A layer with two fonts in it was not among what the owner selected.
+    - **`figmod.selectFont(family, style)`**, which the owner asked for: Figma selects,
+      of those layers, the ones with a font of the family, or with the style of it
+      where one is named. The layers are found again at the call, by the names, only
+      while `navigator.userActivation.isActive`. Figma’s button for a colour
+      (`selection-paint-select-same`) calls `selectOnlySamePaint` of the engine, which
+      is for paints alone, so the selection is made as Figma’s own code makes one from
+      a click (its click on a code layer, read in its code):
+      `l7.user('click-to-select-code-layer', () => { Egt.replaceSelection([id], true);
+      glU.commit() })`. `Egt` is the binding `SceneGraphHelpers` and `glU` is
+      `Fullscreen`, both in `bindings`; `l7` is Figma’s wrapper for an edit, which
+      opens one of the user’s in the engine under a name (`EditScopeBindings`, the
+      name a free string: Figma has 483 of them), runs the function and closes it.
+      `figmaEdits` finds it through the module loader, in the module with
+      `editScopeCloseListener` in its text, by its shape: a function with `user` and
+      `autosave` (the export beside it, which only wraps, has no `autosave`). Ours is
+      named `select-layers-by-font`. The third thing of ours that acts on a file at the
+      user’s click, after export defaults and frame sizes, and the one that changes
+      what is selected and nothing in a layer. **Not clicked by us**: the owner
+      selected by family and by weight and both worked (21 December 2026).
+    - **The commit is what makes it a step to undo.** It was first `replaceSelection`
+      alone, as some of Figma’s own “Select” buttons have it (its image tools’ error
+      view), and the owner found that ⌘Z after it went back not to what was selected
+      before the click but to what was selected before that: with nothing committed,
+      undoing took the uncommitted selection and the last step together. Where the
+      wrapper is not found the selection is still made, without it.
+    - **A selection of one family is listed by style**, the owner’s idea, since Figma
+      has no way to select by weight: a row a style, with the button selecting the
+      layers of that style. So a click on a family’s button leaves that family alone
+      and its weights are then the rows. The family is still said, before the style,
+      in the second grey, and the style is in the colour of text (`data-styles` on the
+      section): what tells the rows apart is what is bright, in either listing. That
+      was my choice of how to say both; the owner asked for the weights to be listed.
+    - The host’s functions were run cut out of `figmod.js` on a stand-in scene: the
+      counts, the order of styles, a layer of two fonts, a highlighted part, a hidden
+      layer and a hidden frame passed over, selecting a family and a style, each as an edit of the
+      user’s with a commit in it, nothing selected without the user’s press, families named `__proto__` and `constructor`
+      (the tallies are objects with no prototype), and more layers than are read.
+      `figmaEdits` was run against Figma’s own module, cut from the saved bundle, with
+      a stand-in for the engine: found, and `user` opened and closed an edit round the
+      function.
+    - **The Design panel** is `[class*="properties_panel--propertiesPanel"]`, a flex
+      column whose children are `display: contents` wrappers, a section each, in order
+      (seen live): Position, Layout, Appearance, Fill, Stroke, Effects, Selection colors
+      (`selection-paints-panel`), Layout guide (`grids-panel`), Export
+      (`fullscreen-export-panel`). A section is a block with `padding-bottom: 12px` and
+      a line at its foot, its heading row 40px (an `<h2>`, 11px at 550, 16px in) and its
+      rows 32px (`padding: 0 8px 0 16px`).
+    - **Ours is put before the first of Layout guide and Export**, which is after
+      Selection colors when that is there, and a text layer alone has no Selection
+      colors (read back: between Effects and Export). Placed again as the page changes
+      (`figmod.observe`, once a frame) and at the half second.
+    - **A row is a row of Selection colors**, read from the live panel and from
+      Figma’s rules: a grid of `230px 8px 24px 4px 24px` in `padding: 0 8px 0 16px`,
+      the field and two places for buttons (`icon1`, `icon2`). The field is Figma’s
+      for a colour (`[data-testid^="paint-panel-color-value"]`): 230px by 24px,
+      `--color-bg-secondary` with a border of the same and 5px corners, its words 8px
+      in. The button is in the second place, where Figma’s that selects by a colour is
+      (`selection-paint-select-same`), with that button’s mark (rings, Figma’s module
+      `591191`) and as Figma’s icon button is: 24px, `--color-bg-transparent-hover`
+      under the pointer, `-pressed` while pressed. Figma holds its buttons in
+      `.paint_panels--iconVisibleOnHover`, `display: none` until the row’s `:hover` or
+      `:focus-within`, and ours is shown the same way. Its tooltip is Figma’s, by
+      `data-tooltip`, in the words Figma has for a colour: “Select 3 using this font”.
+    - **The field is 262px, not Figma’s 230px**: the grid is `262px 4px 24px`. With
+      the field at 230px the first place for a button stood empty beside it, and the
+      owner called the space awkward and pointed at Figma’s Appearance row, whose
+      fields run to 4px short of its one button.
+    - **How it came to that**, in the owner’s words each time: first plain text; then
+      “a split input like this”, the colour’s field in two parts, with the button as
+      the second part, always shown, and a crosshair asked for in place of the rings;
+      then, with Selection colors beside it, “we should have copied that”: the button
+      outside the field, on hover, and the rings again. The field in two parts had a
+      line before its second part (`::before`, 1px by 22px in `--color-bg`, and
+      `--color-border` under the pointer, as the border is), which a field with one
+      part has not; and a field nothing can be typed in has no border under the
+      pointer. Figma’s first place holds a button that changes the colour for all the
+      layers (styles and variables); the owner thought of the same for a font and
+      called it too much.
+    - **A style or a variable in Selection colors is not a field** but a button with
+      an outline (`style_title--ui3SelectionStyleItemTitle`: `outline: 1px solid
+      var(--color-border)`, 24px, `--color-bg-hover` under the pointer). Noted for
+      text styles, which the owner wondered about listing (a layer’s is in its runs as
+      `textStyleId`, and `getStyleNodeByRef` gives its name: both read in Figma’s
+      code, neither called). Not built: not decided.
+    - **Every font is listed, and with `scroll` on ten rows at most**, the rest
+      scrolling (`max-height: 320px`). The owner asked for a height and a scroll, found
+      five rows too few, and then had it an option that is off. On, there is a
+      fade over the last while there is more below and none at the end. The fade is the
+      list’s `::after`, sticky at its foot, with `opacity: 0` and an animation on the
+      list’s own scroll timeline (`scroll(nearest block)`, the last 32px of the range):
+      a list that fits has no timeline running and so no fade. Not a mask, which would
+      want a registered property, and a plugin’s stylesheet may not have `@property`.
+      Rendered in headless Chrome at the top, part of the way and the end: a scroll
+      timeline is sampled with a frame, so reading the opacity from a script with no
+      frame drawn gave 0 everywhere. No wheel was sent in Figma.
+    - Run on a mock of the panel with the real stylesheet and script: the place, the
+      sizes, a click on two rows, nine fonts, a family too long for its field, more
+      layers than are read, nothing selected, the plugin stopped.
   - **Already in Figma, and not built** (21 December 2026), of the six asked for from
     the forum: version history’s header is `position: sticky` and outside the list that
     scrolls (`version-history-scroll-contain`); and the font picker’s menu has
@@ -942,6 +1076,26 @@ There is no build step and no test suite for the proxy and payload. Check change
   is a tab marked unsaved (`setSaved(false)` from the page), whose dialog says “Close tab
   with unsaved changes?” and whose flag Figma also goes by for updates, so that is not done.
   ⌘W on the last file tab closes it and shows Home, on Home it does nothing, and ⌘⇧T reopens.
+- **A change Figmod has Figma make is an edit of the user’s, and committed.** Figma makes a
+  step to undo only of what is committed, and the engine does not commit by itself what a
+  script asks of it. So whatever of ours calls the engine to change something (the
+  selection, so far: `selectFont`) does it as Figma’s own click handlers do, read in its
+  code: `l7.user('<a name>', () => { …the change…; Fullscreen.commit() })`. `l7` is
+  Figma’s wrapper for an edit (`figmaEdits` in `figmod.js` finds it), which opens an edit
+  of the user’s in the engine under a name, any string, and closes it; `Fullscreen.commit`
+  is in `bindings`.
+  - **What goes wrong without the commit is not seen until ⌘Z.** The change holds and looks
+    right. Undoing then takes it together with the step before it: the owner selected a
+    text layer, then a frame, then by font, and ⌘Z went back to the text layer, past the
+    frame (21 December 2026). Some of Figma’s own buttons have the same slip (the
+    “Select” of its image tools’ error view calls `replaceSelection` and nothing after).
+  - **So the check for anything of ours that changes a file or the selection**: the owner
+    does something first, then ours, then ⌘Z once, which is to undo ours alone, and
+    ⌘Z again, which is to undo what he did before it. One ⌘Z is not the test: it looked
+    right with a single step behind it.
+  - A method of one of Figma’s own components needs neither from us, since Figma’s code
+    opens the edit and commits inside it: `addExportOfType` (export defaults) and
+    `onSelectPreset` (frame sizes), each one step to undo, as the owner saw.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a

@@ -1083,6 +1083,12 @@
   // more: the text of the visible text layers in the selection, a string each, with those in
   // the layers selected, or the text highlighted in a layer being edited.
   //
+  // figmod.selectedFonts() is the fonts of the same layers, as names: a family, how many
+  // layers have it, and its styles, each with its weight and how many layers have that.
+  // figmod.selectFont(family, style) has Figma select those of the layers that have a font
+  // of that family, or that style of it where one is named, and only on the user's own
+  // press of a key or a button.
+  //
   // figmod.memory() is how full the file's memory is, as Figma's own warning counts it.
   //
   // figmod.show(view) has Figma show a view of the file, by the action its own button for
@@ -1129,6 +1135,31 @@
     return scene;
   }
 
+  // Figma's own wrapper for a change the user makes, once found, and when it was last looked
+  // for: a function with one of the same for each kind of change (user, system, autosave…),
+  // which opens an edit of that kind in the engine under a name, runs what it is handed and
+  // closes it. It is in the module that reports a listener for an edit's close that threw,
+  // and is told by having autosave, which the one beside it, that only wraps, has not.
+  // Looked for as the scene is.
+  var edits = null, editsSought = 0;
+
+  function figmaEdits() {
+    if (edits || !bindings || Date.now() - editsSought < 5000) return edits;
+    editsSought = Date.now();
+    try {
+      var load = figmaModules(), ids = load ? Object.keys(load.m) : [];
+      for (var i = 0; i < ids.length && !edits; i++) {
+        if (String(load.m[ids[i]]).indexOf('editScopeCloseListener') < 0) continue;
+        var run = load.c ? load.c[ids[i]] && load.c[ids[i]].exports : load(ids[i]);
+        Object.keys(run || {}).forEach(function (name) {
+          var made = run[name];
+          if (typeof made === 'function' && typeof made.user === 'function' && typeof made.autosave === 'function') edits = made;
+        });
+      }
+    } catch (e) {}
+    return edits;
+  }
+
   // { text: [the characters of each visible text layer selected or in what is selected],
   // more: whether there were layers left when it stopped }, or null where there is no editor
   // or the scene is not to be had. Of a layer only four things are read, each a getter that
@@ -1160,6 +1191,131 @@
       }
       return { text: text, more: layers.length > LAYERS };
     } catch (e) { return null; }
+  }
+
+  // The visible text layers of the selection, those selected and those in what is selected,
+  // gone through as selectedText goes through them: { layers, more }. For the two functions
+  // below, and never handed on.
+  function textLayers(graph) {
+    var layers = graph.getDirectlySelectedNodes().slice(), text = [];
+    for (var at = 0; at < layers.length && at < LAYERS; at++) {
+      var layer = layers[at];
+      if (!layer.visible) continue;
+      if (layer.type === 'TEXT') text.push(layer);
+      else {
+        var inside = layer.childrenNodes;
+        for (var i = 0; i < inside.length; i++) layers.push(inside[i]);
+      }
+    }
+    return { layers: text, more: layers.length > LAYERS };
+  }
+
+  // The fonts of a text layer, or of a part of it, { family, style, weight } each, read as
+  // Figma's own code reads them: fontNameOrMixed and fontWeightOrMixed are the font and its
+  // weight for text that is in one, and for text in several the layer is asked for its runs
+  // (getStyledTextSegments, a reader: it is handed the names of what to read and hands back
+  // a list), each with its fontName and fontWeight. The same objects set a font as readily
+  // (set fontName): nothing is assigned.
+  function layerFonts(layer, start, end) {
+    if (start === undefined) {
+      var font = layer.fontNameOrMixed;
+      if (font && typeof font === 'object' && typeof font.family === 'string' && typeof font.style === 'string') {
+        return [{ family: font.family, style: font.style, weight: layer.fontWeightOrMixed }];
+      }
+    }
+    var read = ['fontName', 'fontWeight'];
+    var runs = start === undefined ? layer.getStyledTextSegments(read) : layer.getStyledTextSegments(read, start, end);
+    return runs.filter(function (run) {
+      return run.fontName && typeof run.fontName.family === 'string' && typeof run.fontName.style === 'string';
+    }).map(function (run) {
+      return { family: run.fontName.family, style: run.fontName.style, weight: run.fontWeight };
+    });
+  }
+
+  // { fonts: [{ family, layers, styles: [{ style, weight, layers }] }], more }: the fonts of
+  // the selection's text layers, or null as selectedText gives it. A family is listed once,
+  // in the order the families are come to, with each style of it that is used, the lightest
+  // first and an upright one before a slanted one of its weight, and layers is how many
+  // layers have the family, or the style. While text is edited with some of it highlighted,
+  // the fonts are those of that part. A plugin gets names and numbers.
+  function selectedFonts() {
+    try {
+      var get = figmaScene(), graph = get && get();
+      if (!graph) return null;
+      var fonts = [], byFamily = Object.create(null);
+      var add = function (found) {
+        var counted = Object.create(null);
+        found.forEach(function (font) {
+          var family = byFamily[font.family];
+          if (!family) fonts.push(family = byFamily[font.family] = { family: font.family, layers: 0, styles: [] });
+          var style = family.styles.filter(function (known) { return known.style === font.style; })[0];
+          if (!style) family.styles.push(style = { style: font.style, weight: typeof font.weight === 'number' ? font.weight : 400, layers: 0 });
+          // A layer is counted once for a family and once for a style, however many runs it has.
+          var name = font.family + '\n' + font.style;
+          if (!counted[font.family]) {
+            counted[font.family] = true;
+            family.layers++;
+          }
+          if (!counted[name]) {
+            counted[name] = true;
+            style.layers++;
+          }
+        });
+      };
+      var slanted = function (style) { return /italic|oblique/i.test(style.style) ? 1 : 0; };
+      var done = function (more) {
+        fonts.forEach(function (family) {
+          family.styles.sort(function (a, b) { return a.weight - b.weight || slanted(a) - slanted(b); });
+        });
+        return { fonts: fonts, more: more };
+      };
+      var page = graph.getCurrentPage(), range = page && page.getSelectedTextRange();
+      if (range && range.end > range.start) {
+        var edited = graph.getDirectlySelectedNodes();
+        for (var n = 0; n < edited.length; n++) {
+          if (edited[n].id === range.textNodeId && edited[n].type === 'TEXT') {
+            add(layerFonts(edited[n], range.start, range.end));
+            return done(false);
+          }
+        }
+      }
+      var text = textLayers(graph);
+      text.layers.forEach(function (layer) { add(layerFonts(layer)); });
+      return done(text.more);
+    } catch (e) { return null; }
+  }
+
+  // Has Figma select, of the selection's text layers, those with a font of this family, or
+  // with this style of it where one is named, and says whether it did. Only on the user's
+  // own press of a key or a button. The layers are found again here, by the names, and the
+  // selection is made as Figma's own code makes one from a click (its click on a code
+  // layer): inside an edit of the user's, replaceSelection of the engine's SceneGraphHelpers
+  // with the ids, and Fullscreen's commit, which is what makes it a step of its own to undo.
+  // Without the commit the selection held, but undoing went past it and past the selection
+  // before it, to the one before that. Where the wrapper for an edit is not to be had, the
+  // selection is made without it, and undoes that way. It changes what is selected and
+  // nothing in a layer.
+  function selectFont(family, style) {
+    try {
+      if (typeof family !== 'string' || (style !== undefined && typeof style !== 'string')) return false;
+      if (!navigator.userActivation || !navigator.userActivation.isActive) return false;
+      var helpers = bindings && bindings.SceneGraphHelpers, get = figmaScene(), graph = get && get();
+      if (!graph || !helpers || typeof helpers.replaceSelection !== 'function') return false;
+      var ids = textLayers(graph).layers.filter(function (layer) {
+        return layerFonts(layer).some(function (font) {
+          return font.family === family && (style === undefined || font.style === style);
+        });
+      }).map(function (layer) { return layer.guid; });
+      if (!ids.length) return false;
+      var edit = figmaEdits(), engine = bindings.Fullscreen;
+      if (edit && engine && typeof engine.commit === 'function') {
+        edit.user('select-layers-by-font', function () {
+          helpers.replaceSelection(ids, true);
+          engine.commit();
+        });
+      } else helpers.replaceSelection(ids, true);
+      return true;
+    } catch (e) { return false; }
   }
 
   // { used, limit }: the bytes of memory the file has in use and the most it may have, or
@@ -1459,6 +1615,8 @@
       plugin: function (hooks) { plugin.hooks = hooks || {}; },
       tab: function (note) { plugin.note = note && typeof note === 'object' ? note : null; },
       selectedText: function () { return plugin.running ? selectedText() : null; },
+      selectedFonts: function () { return plugin.running ? selectedFonts() : null; },
+      selectFont: function (family, style) { return plugin.running ? selectFont(family, style) : false; },
       memory: function () { return plugin.running ? memory() : null; },
       show: function (view) { return plugin.running ? show(view) : false; },
       framePresets: function () { return plugin.running ? framePresets() : null; },

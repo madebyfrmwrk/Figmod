@@ -1,0 +1,19 @@
+{
+  "name": "Selection fonts",
+  "description": "Lists the fonts used in what you select, in the Design panel, the way Figma lists selection colors. A font’s target selects the layers that use it, and a selection in one family is listed by weight.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "scroll",
+      "type": "boolean",
+      "title": "Limit the list’s height",
+      "description": "Show ten fonts at most and scroll for the rest, where every font is listed otherwise.",
+      "default": false
+    }
+  ]
+}
