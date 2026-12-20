@@ -461,7 +461,7 @@ There is no build step and no test suite for the proxy and payload. Check change
     draft beside a team’s file counts as two. `shell.css` draws the picture as the tab’s
     `::before`, 16px, first in the row, or in the icon’s place (`place`), and under `mixed`
     only while the strip is marked mixed. `mixed` is off until it is turned on: the owner
-    had it on at first and changed it, for the pictures to show with one team’s files too. A pinned tab is left alone: it has no room. Not
+    had it on at first and changed it, for the pictures to show with one team’s files too. A pinned tab has the picture too: it is as wide as what is in it (39px, and 56px with the picture, measured). It was left out at first, as having no room, and the owner asked why it had none. In the icon’s place the picture is where the icon was, by measurement: the icon is a 24px box at 8px with `margin-right: -4px`, so the picture is 4px in with nothing after. With 2px each side it was off the middle of a pinned tab, whose row is never under 40px (`min-width` on the tab’s wrapper), and the owner saw the space left over. In a pinned tab that place is itself half a pixel off the middle (12px one side and 11px the other, in a row of 39px), which an icon’s outline hides and a square tile shows, and the owner saw that too: so there the picture has `margin: 0 auto` and is in the middle whatever the width, 11.5px each side, which is whole pixels on a 2x display (measured). Not
     seen: two real teams at once (a second was stood in for by a request to the proxy), a
     draft, and a file in an organisation.
   - **The checker** also asks what can be told from the text: the gate on every rule, no
