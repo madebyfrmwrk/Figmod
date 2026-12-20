@@ -1103,6 +1103,12 @@
   // Figma make a frame of the nth, as a click on its row does, and only on the user's own
   // press of a key or a button.
   //
+  // figmod.chooseFont(family) has Figma's font picker, while it is open, give the selected
+  // text that family, as a click on its row does, and only on the user's own press of a key
+  // or a button.
+  // figmod.previewFont(family) has the picker show the text in that family without
+  // choosing it, as it does for the row under the pointer, and previewFont(null) ends that.
+  //
   // figmod.exportDefaults({ vector, frame, image, text }) names what the Export section's
   // "+" is to add for each kind of layer, { format, size }: the format 'png', 'jpg', 'svg'
   // or 'pdf', and for the first two a size as Figma's own row takes one typed ('2x', '512w',
@@ -1423,6 +1429,97 @@
     } catch (e) { return false; }
   }
 
+  // Figma's font picker, while it is open: { props, apply, flag, selected }, or null. props
+  // are what its component was handed, the fonts it has and onFontChange among them. apply
+  // is the one function it applies a font with, which every row is handed (applyFont): it is
+  // taken from a row that is in the page. flag and selected are the picker's own two for a
+  // font shown before it is chosen (below), read from its state where they are found by
+  // their shape, after the picker's filter: a holder of yes or no, and a name or none.
+  var FONT_PICKER = '[data-testid="font-picker-wrapper-div"]';
+  var FONT_ROW = FONT_PICKER + ' [data-testid="font-list-div"] button[data-family-name]';
+
+  function fiberOf(el) {
+    var key = el && Object.keys(el).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
+    return key ? el[key] : null;
+  }
+
+  function fontPicker() {
+    var fiber = fiberOf(document.querySelector(FONT_PICKER)), picker = null;
+    for (var up = 0; fiber && up < 12; fiber = fiber.return, up++) {
+      var props = fiber.memoizedProps;
+      if (props && props.fonts && typeof props.onFontChange === 'function' && typeof fiber.type === 'function') {
+        picker = { props: props, apply: null, flag: null, selected: null };
+        break;
+      }
+    }
+    if (!picker) return null;
+    // React keeps two records of a component and an element may lead to the older: the one
+    // in use is the one its root points at.
+    var root = fiber;
+    while (root.return) root = root.return;
+    if (root.stateNode && root.stateNode.current !== root && fiber.alternate) fiber = fiber.alternate;
+    for (var held = fiber.memoizedState; held && held.next && held.next.next; held = held.next) {
+      var flag = held.next.memoizedState, selected = held.next.next.memoizedState;
+      if (typeof held.memoizedState !== 'string' || !/^[a-z_]+$/.test(held.memoizedState)) continue;
+      if (!flag || typeof flag !== 'object' || typeof flag.current !== 'boolean' || Object.keys(flag).length !== 1) continue;
+      if (selected !== null && typeof selected !== 'string') continue;
+      picker.flag = flag;
+      picker.selected = selected;
+      break;
+    }
+    for (var row = fiberOf(document.querySelector(FONT_ROW)), n = 0; row && n < 6 && !picker.apply; row = row.return, n++) {
+      var handed = row.memoizedProps;
+      if (handed && typeof handed.applyFont === 'function' && handed.fontItem) picker.apply = handed.applyFont;
+    }
+    return picker;
+  }
+
+  function hasFont(picker, family) {
+    return typeof family === 'string' && Object.prototype.hasOwnProperty.call(picker.props.fonts, family);
+  }
+
+  // Has the picker give the selected text a font family, as a click on one of its rows does,
+  // and says whether it was asked to. Only on the user's own press of a key or a button, and
+  // only a family the picker has. applyFont takes the family's name: it checks the font can
+  // be had, ends a font being shown before it is chosen, changes the text in a step of its
+  // own to undo, and closes the picker. A plugin names a family.
+  function chooseFont(family) {
+    try {
+      if (!navigator.userActivation || !navigator.userActivation.isActive) return false;
+      var picker = fontPicker();
+      if (!picker || !picker.apply || !hasFont(picker, family)) return false;
+      picker.apply(family);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Has the picker show the selected text in a font family without choosing it, as it does
+  // for the row under the pointer, or, with null, end that: says whether it did. It is what
+  // Figma's own two functions for it do, read in its code, which a row cannot be handed:
+  // to show, the picker's flag is set and onFontChange called with no font and
+  // { fontFamily } to show, uncommitted; to end, the flag is cleared and onFontChange
+  // called with { fontFamily: '', selectedFontFamily: the font the text has }. The flag is
+  // the picker's own, and is set here so that Figma ends what we began wherever it ends its
+  // own: on a font being chosen, on a press on the canvas, on the picker closing. Without
+  // the flag and the name, which are found by their shape, nothing is shown. Not for more
+  // than 50 layers, which is Figma's limit too.
+  function previewFont(family) {
+    try {
+      var picker = fontPicker(), get = figmaScene(), graph = get && get();
+      if (!picker || !picker.flag) return false;
+      if (family === null) {
+        if (!picker.flag.current) return false;
+        picker.flag.current = false;
+        picker.props.onFontChange(undefined, { fontFamily: '', selectedFontFamily: picker.selected || '' }, 0);
+        return true;
+      }
+      if (!hasFont(picker, family) || !graph || graph.getDirectlySelectedNodes().length > 50) return false;
+      picker.flag.current = true;
+      picker.props.onFontChange(undefined, { fontFamily: family }, 0);
+      return true;
+    } catch (e) { return false; }
+  }
+
   // ---- the Export section's "+" ----
   // The "+" of the Design panel's Export section adds PNG, whatever is selected. The panel
   // is a class of Figma's whose instance has two methods: addProperty, which the "+" and a
@@ -1621,6 +1718,8 @@
       show: function (view) { return plugin.running ? show(view) : false; },
       framePresets: function () { return plugin.running ? framePresets() : null; },
       chooseFramePreset: function (n) { return plugin.running ? chooseFramePreset(n) : false; },
+      chooseFont: function (family) { return plugin.running ? chooseFont(family) : false; },
+      previewFont: function (family) { return plugin.running ? previewFont(family) : false; },
       exportDefaults: function (map) {
         plugin.exports = plugin.running ? exportsChecked(map) : null;
         syncExports();

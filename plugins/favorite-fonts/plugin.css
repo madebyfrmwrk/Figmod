@@ -1,0 +1,206 @@
+/* Favorite fonts: the stars in Figma's font picker, the button that lists the favorites, the
+ * list and the field that searches it (plugin.js has what each is for). Every size here is
+ * measured in the live picker (21 December 2026), which is 240px wide.
+ *
+ * The stars are Figma's own two, outlined and filled, 16px, from its code, kept here as
+ * masks so that they take a token's colour.
+ *
+ * A row of Figma's is 28px, with its font's name 38px in and 5.5px down, in a holder that
+ * Figma lifts over the row (z-index 2, and a loading bar at 1). Figma's own scroll bar is
+ * the list's last 10px. The star is the row's ::after, 14px from the row's end, so clear of
+ * that bar: there while the pointer is over the row, and, by a rule plugin.js writes for
+ * each favorite's name, filled and there always. A name can run to the row's end, so behind
+ * the star is the row's ::before, a fade to the row's own colour, there when the star is:
+ * the picker's colour, and its second grey for the row Figma has marked (data-faux-focused,
+ * which is the one under the pointer) or that has the focus. Both are lifted over the
+ * name's holder. No rule of Figma's uses either pseudo-element.
+ *
+ * The button is in the row of Figma's filter menu. That row is a grid of 28 columns whose
+ * one row of 40px is its height, and the menu in it has a width of its own, so it is set
+ * out anew, as a line 40px tall: the menu, which takes what room there is, and 8px on an
+ * icon button as Figma's are, 24px, with the outlined star, and the filled one in the
+ * selection's colours while the favorites are listed. The picker is a column that takes
+ * from its rows what the list wants, down to the least each can be: a grid's least is its
+ * row of 40px, and a line's is what is in it, 24px, which is what this row was until it
+ * was told to give nothing up (flex: none). Seen in the live picker: 24px, with 40px asked.
+ *
+ * The list lies over Figma's own, from under that row to the picker's foot, in the picker's
+ * colour, its rows as Figma's are. The field is in Figma's search field, in the place of
+ * Figma's input and of its button that empties it, neither displayed while ours is there:
+ * Figma's input has the text's font in it when the picker opens, so that button is there
+ * from the start. The field's own fill, icon and outline are Figma's still. What it says while empty is in the third grey, as Figma's is.
+ */
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] {
+  --figmod-favorite-fonts-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2a1 1 0 0 1 .952.694l.9 2.806h2.903a1 1 0 0 1 .58 1.814L11.006 8.97l.939 2.702a1 1 0 0 1-1.517 1.148L8 11.128 5.572 12.82l-.139.081a1 1 0 0 1-1.378-1.23l.938-2.701-2.327-1.656A1 1 0 0 1 3.245 5.5h2.903l.9-2.806.06-.148A1 1 0 0 1 8 2M6.877 6.5H3.245l2.938 2.09L5 12l3-2.09L11 12 9.817 8.59l2.94-2.09H9.122L8 3z'/%3E%3C/svg%3E");
+  --figmod-favorite-fonts-starred: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2a1 1 0 0 1 .952.694l.9 2.806h2.903a1 1 0 0 1 .58 1.814L11.006 8.97l.939 2.702a1 1 0 0 1-1.517 1.148L8 11.128 5.572 12.82a1 1 0 0 1-1.517-1.148l.938-2.702-2.327-1.656A1 1 0 0 1 3.245 5.5h2.903l.9-2.806.06-.148A1 1 0 0 1 8 2'/%3E%3C/svg%3E");
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"]:has(> [data-figmod-favorite-fonts-list]) {
+  position: relative;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-testid="font-list-div"] button[data-family-name],
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > button {
+  --figmod-favorite-fonts-ground: var(--color-bg);
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-testid="font-list-div"] button[data-family-name]:focus-within,
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-testid="font-list-div"] button[data-family-name][data-faux-focused="true"],
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > button[data-marked] {
+  --figmod-favorite-fonts-ground: var(--color-bg-secondary);
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-testid="font-list-div"] button[data-family-name]::before,
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 54px;
+  background: linear-gradient(to right, transparent, var(--figmod-favorite-fonts-ground) 20px);
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-testid="font-list-div"] button[data-family-name]::after,
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > button::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 14px;
+  z-index: 4;
+  width: 16px;
+  height: 16px;
+  background-color: var(--color-icon-secondary);
+  mask: var(--figmod-favorite-fonts-star) center / 16px no-repeat;
+  opacity: 0;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-testid="font-list-div"] button[data-family-name]:hover::before,
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-testid="font-list-div"] button[data-family-name]:hover::after,
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > button::before {
+  opacity: 1;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > button::after {
+  background-color: var(--color-icon);
+  mask-image: var(--figmod-favorite-fonts-starred);
+  opacity: 1;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [class*="font_picker--fontPickerFontSetRow"]:has(> [data-figmod-favorite-fonts]) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 8px;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [class*="font_picker--fontPickerFontSetRow"]:has(> [data-figmod-favorite-fonts]) > :not([data-figmod-favorite-fonts]) {
+  flex: 1;
+  min-width: 0;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-medium, 5px);
+  background: none;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts]::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background-color: var(--color-icon);
+  mask: var(--figmod-favorite-fonts-star) center / 16px no-repeat;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts]:hover {
+  background-color: var(--color-bg-transparent-hover);
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts][aria-pressed="true"] {
+  background-color: var(--color-bg-selected);
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts][aria-pressed="true"]::before {
+  background-color: var(--color-icon-brand);
+  mask-image: var(--figmod-favorite-fonts-starred);
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] :has(> [data-figmod-favorite-fonts-search]) > :is(input, button):not([data-figmod-favorite-fonts-search]) {
+  display: none;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] input[data-figmod-favorite-fonts-search] {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  letter-spacing: inherit;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] input[data-figmod-favorite-fonts-search]::placeholder {
+  color: var(--color-text-tertiary);
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] button[data-figmod-favorite-fonts-search] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] button[data-figmod-favorite-fonts-search][hidden] {
+  display: none;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] button[data-figmod-favorite-fonts-search] > svg {
+  width: 24px;
+  height: 24px;
+  fill: var(--color-icon);
+  pointer-events: none;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 8;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background-color: var(--color-bg);
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > button {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 18px 0 38px;
+  overflow: hidden;
+  border: 0;
+  background-color: var(--figmod-favorite-fonts-ground);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > button > svg {
+  flex: none;
+  margin-top: 5.5px;
+  fill: currentColor;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > button > span {
+  align-self: center;
+  white-space: nowrap;
+}
+html[data-figmod-plugins~="favorite-fonts"]:not([data-figmod-off]) [data-testid="font-picker-wrapper-div"] [data-figmod-favorite-fonts-list] > p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 32px;
+  color: var(--color-text-secondary);
+  text-align: center;
+}

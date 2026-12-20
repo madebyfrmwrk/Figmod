@@ -1022,6 +1022,81 @@ There is no build step and no test suite for the proxy and payload. Check change
     - Run on a mock of the panel with the real stylesheet and script: the place, the
       sizes, a click on two rows, nine fonts, a family too long for its field, more
       layers than are read, nothing selected, the plugin stopped.
+  - **Favorite fonts** (`favorite-fonts`, 21 December 2026), the most asked for on
+    Figma’s forum: a star on a font in the picker, and the starred fonts as a list.
+    - **Figma’s font picker**, read in its code (`eC` in the saved bundle) and measured
+      live: `[data-testid="font-picker-wrapper-div"]`, 240px wide, a flex column of a
+      search row (`font_picker--fontPickerSearchRow`, 32px and a line: a field of 224px
+      by 24px in `--color-bg-secondary`, with a 24px icon, the input
+      `font-picker-search-input` and a button that empties it), the row of its filter
+      menu (`font_picker--fontPickerFontSetRow`, 40px), and the list in a scroller
+      (`font-list-div`, rows of 28px, `button[data-family-name]`, absolutely placed).
+      **The list has only the rows in view** and uses each again for another font, so
+      nothing is put on a row. Figma’s own scroll bar is the list’s last 10px.
+    - **A star is the row’s `::after`** and the fade behind it its `::before`, both
+      drawn by the stylesheet: on `:hover`, and for a favorite by a rule the script
+      writes for its name (`[data-family-name="…"]`, the name escaped as a CSS string)
+      in a `<style>` of its own. A click in the row’s last 34px is the star’s, taken on
+      `window` in the capture phase and stopped, so that it does not choose the font.
+      The font’s name is in a holder Figma lifts (`z-index: 2`, a flex item), so the
+      fade and the star are at 3 and 4: at `auto` the fade was under the name. The star
+      is 14px from the row’s end, clear of Figma’s scroll bar.
+    - **The button is in the filter row**, which is a grid of 28 columns whose height
+      is its one row of 40px, with a menu that has a width of its own; so the row is
+      set out anew as a line: `display: flex; flex: none; height: 40px`. **`flex:
+      none` is what holds it at 40px**: the picker takes from its rows what the list
+      wants, down to the least each can be, a grid’s least being its track and a
+      line’s its content, 24px. Figma has no filter row while its own search has
+      something typed in it, and the button goes with the row.
+    - **The list of favorites lies over Figma’s list**, which stays in the page under
+      it, so that a row is there to take `applyFont` from. A favorite is drawn as
+      Figma draws a font, its name set in itself: the row’s own SVG, taken as its
+      sizes and paths when the font is starred or its row next seen, kept with the
+      name, and built again as elements (what is kept is checked, and never made
+      markup of).
+    - **`figmod.chooseFont(family)`**: every row is handed the one function the picker
+      applies a font with (`applyFont(family, close, commit)`: it checks the font can
+      be had, ends a preview, changes the text and commits, and closes the picker).
+      The host takes it from a row in the page, checks the family is one of the
+      picker’s `fonts`, and calls it, only while `navigator.userActivation.isActive`.
+      By Figma’s code, so one step to undo.
+    - **`figmod.previewFont(family | null)`**: Figma shows the text in the font under
+      the pointer by a hook of the picker’s that a row is not handed, driven by which
+      row of its own list is marked. Its two functions are, read in its code:
+      `onFontChange(undefined, { fontFamily }, 0)` with a flag set (a ref), and
+      `onFontChange(undefined, { fontFamily: '', selectedFontFamily }, 0)` with the
+      flag cleared, `selectedFontFamily` being the font the text had (a state). The
+      host does the same **with Figma’s own flag**, found in the picker’s state by its
+      shape after the filter’s (`fontPicker` in `figmod.js`: a string, then `{ current:
+      boolean }`, then a string or null; the record in use is the one the root points
+      at). Set by us, the flag has Figma end our preview wherever it ends its own: on
+      `applyFont`, on a press on the canvas, on the picker closing. Without the flag
+      and the name nothing is shown. `previewFontFamily` is a property of its own in
+      `updateSelectionProperties`, uncommitted. Not for more than 50 layers, as Figma.
+    - **The search of the favorites is a field of ours** in Figma’s search field, with
+      Figma’s input and its clear button not displayed meanwhile (Figma’s input has
+      the text’s font in it when the picker opens, so that button is there from the
+      start). Figma’s own input cannot be used: what is typed in it filters Figma’s
+      list under ours, shows the text in the first font it finds and has Return choose
+      that one. The arrows and Return are stopped at our input, so Figma’s picker does
+      not hear them, and Esc is left to it. With `searchall` on there is no field of
+      ours and typing in Figma’s goes back to its list, which is how it was first: the
+      owner asked for the search to be of the favorites, and for this to be kept as an
+      option that is off.
+    - **Kept in `localStorage`** for figma.com (`figmod.favoriteFonts`): on this Mac,
+      for every account, through updates of Figmod and of Figma, and gone if Figma’s
+      data is. The owner was told and left it there.
+    - **What went wrong, three rounds running**, and why: each fix was run on a mock of
+      the picker and said to be right, and the mock had in it what Figma has not. The
+      button was first given a grid column, and sat inside the menu, which has a width
+      of its own; then the row was made a line, and was 24px, on the line above it,
+      and the mock had the row at 40px because I had written `flex: none` into the
+      mock’s copy of Figma’s rules; the fade was under the name because the mock’s
+      rows had no lifted holder; the stray clear button because the mock’s search was
+      empty. The owner said “you said that last round too”. It was put right by a
+      mock that had only what was read from the live picker, which then showed the
+      bug before the fix, and by reading the fix in the live picker before asking him
+      to look.
   - **Already in Figma, and not built** (21 December 2026), of the six asked for from
     the forum: version history’s header is `position: sticky` and outside the list that
     scrolls (`version-history-scroll-contain`); and the font picker’s menu has
@@ -1124,6 +1199,13 @@ There is no build step and no test suite for the proxy and payload. Check change
   owner’s file (18 December 2026).
 - Figma allows one instance, whatever `--user-data-dir` says. Testing a launch change means
   quitting the running Figma, so say so before doing it.
+- **A mock of Figma has in it only what was read from Figma**, and a fix is not called
+  done from a mock. A rule of the mock’s that was not measured is an assumption, and it
+  hides the bug it assumes away: `flex: none` on a row, written into a mock, hid a row
+  that Figma shrank (favorite fonts, 21 December 2026, three rounds). Before a fix: the
+  mock shows the bug with the code as it was. After: the fix is read back in the live
+  page, with the thing open (ask the owner to open it and leave it), and only then is he
+  asked to look. Where it cannot be read back, say that it has not been seen.
 - Window captures are in the display’s colour space (Display P3 here). Convert to sRGB before
   comparing colours; greys are unaffected.
 - Stop only processes you started, by PID. Never `pkill` by name.

@@ -1,0 +1,19 @@
+{
+  "name": "Favorite fonts",
+  "description": "Star fonts in the font picker, and see only your favorites with the star beside its filter menu.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "searchall",
+      "type": "boolean",
+      "title": "Search all fonts from favorites",
+      "description": "Typing in the search while your favorites are listed goes back to all fonts. Otherwise it searches your favorites.",
+      "default": false
+    }
+  ]
+}
