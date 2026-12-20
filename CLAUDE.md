@@ -484,7 +484,13 @@ There is no build step and no test suite for the proxy and payload. Check change
       (`:has(+ [aria-level="n"])`, written out for 16 levels), and the row’s lines are
       pictures side by side: those that go on, those that end, the last. Shortening the lines
       on selected rows alone was tried first and left them standing out under a hovered row.
-    - **Tree** (`style`): a branch to each row and the last line ending at it as a corner. A
+    - **Tree** (`style`): a branch to each row and the last line ending at it as a corner.
+      The lines reach what they join, which the owner asked for after the first branches
+      stopped 9px out: the pseudo-element is 24px wider than the indent there, a branch runs
+      to 3px short of the chevron (17px) or, where a layer has none (`:not([aria-expanded])`),
+      through the chevron’s place to the icon (29px), and an open layer
+      (`[aria-expanded="true"]`) has the first 8px of its own line in its own row, under its
+      chevron. A layer at level 0 has no branch. Tree is the style a plugin starts with, by the owner’s choice once the branches reached, and what its picture shows. A
       line still runs beside everything in a layer: CSS sees the next row, not whether a
       layer further up is the last of its own, and the rows out of view are not in the page.
     - **On hover** is asked of `[data-fpl-scroll-y]`, the panel’s scroller: the grid is only

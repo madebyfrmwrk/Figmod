@@ -20,9 +20,9 @@
  * levels the lines all go on.
  *
  * As a tree, each row also has a branch to it from the line of the layer it is in, and where
- * that line ends in the row it ends at the branch, as a corner. So a row's lines are four
+ * that line ends in the row it ends at the branch, as a corner. So a row's lines are five
  * pictures: the ones that go on, the ones that end, the last, which may do either, and the
- * branch, which has no length unless the lines are a tree. What CSS can tell is the row
+ * branch and the stem, which have no length unless the lines are a tree. What CSS can tell is the row
  * after this one, not whether a layer further down is the last in its own: a line runs on
  * beside all that is in a layer, as the plain lines do, and turns the corner only at a layer
  * with nothing open under it.
@@ -43,23 +43,26 @@ html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="o
   top: 0;
   bottom: 0;
   left: var(--spacer-2);
-  width: var(--figmod-layer-guides-width);
+  width: calc(var(--figmod-layer-guides-width) + var(--figmod-layer-guides-reach, 0px));
   background-image:
     var(--figmod-layer-guides-line),
     var(--figmod-layer-guides-line),
     var(--figmod-layer-guides-line),
+    linear-gradient(var(--figmod-layer-guides-color), var(--figmod-layer-guides-color)),
     linear-gradient(var(--figmod-layer-guides-color), var(--figmod-layer-guides-color));
   background-repeat: no-repeat;
   background-position:
     0 0,
     var(--figmod-layer-guides-through) 0,
     var(--figmod-layer-guides-last) 0,
-    calc(var(--figmod-layer-guides-width) - 11px) 50%;
+    calc(var(--figmod-layer-guides-width) - 11px) 50%,
+    calc(var(--figmod-layer-guides-width) + 12px) 100%;
   background-size:
     var(--figmod-layer-guides-through) 100%,
     calc(var(--figmod-layer-guides-last) - var(--figmod-layer-guides-through)) calc(100% - var(--spacer-1)),
     24px calc(100% - var(--figmod-layer-guides-foot)),
-    var(--figmod-layer-guides-branch, 0px) 1px;
+    var(--figmod-layer-guides-branch, 0px) 1px,
+    1px var(--figmod-layer-guides-stem, 0px);
   pointer-events: none;
   transition: opacity var(--duration-md, 0.2s);
 }
@@ -83,10 +86,25 @@ html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="o
 html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="14"])::after { --figmod-layer-guides-next: 14; }
 html[data-figmod-plugins~="layer-guides"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has(+ [role="row"][aria-level="15"])::after { --figmod-layer-guides-next: 15; }
 
-/* As a tree: a branch to each row, and the last line ending at it. */
+/* As a tree: a branch to each row, and the last line ending at it. The lines reach what
+ * they join: the element is 24px wider than the indent, over the chevron's place, for that.
+ * A branch runs from the line to the layer: up to its chevron where it has one, 3px short of
+ * it, and through the chevron's empty place to its icon where it has none. A layer at the
+ * top has no line to branch from. And a layer that is open has the first 8px of its own
+ * line in its own row, from under its chevron, so that the line starts at the layer and
+ * not at the row after it. */
 html[data-figmod-plugins~="layer-guides"][data-figmod-plugin-layer-guides-style="tree"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]::after {
-  --figmod-layer-guides-branch: 9px;
+  --figmod-layer-guides-reach: 24px;
   --figmod-layer-guides-end: 50%;
+}
+html[data-figmod-plugins~="layer-guides"][data-figmod-plugin-layer-guides-style="tree"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:not([aria-level="0"])::after {
+  --figmod-layer-guides-branch: 29px;
+}
+html[data-figmod-plugins~="layer-guides"][data-figmod-plugin-layer-guides-style="tree"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][aria-expanded]:not([aria-level="0"])::after {
+  --figmod-layer-guides-branch: 17px;
+}
+html[data-figmod-plugins~="layer-guides"][data-figmod-plugin-layer-guides-style="tree"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][aria-expanded="true"]::after {
+  --figmod-layer-guides-stem: 8px;
 }
 
 /* Shown on hover: not there until the pointer is over the panel. The grid is only as tall as

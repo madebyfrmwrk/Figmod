@@ -12,16 +12,16 @@
       "id": "style",
       "type": "select",
       "title": "Style",
-      "description": "Lines down each level, or branches to each layer as a file tree has.",
-      "default": "lines",
+      "description": "Branches to each layer as a file tree has, or lines down each level.",
+      "default": "tree",
       "choices": [
-        {
-          "value": "lines",
-          "title": "Lines"
-        },
         {
           "value": "tree",
           "title": "Tree"
+        },
+        {
+          "value": "lines",
+          "title": "Lines"
         }
       ]
     },
