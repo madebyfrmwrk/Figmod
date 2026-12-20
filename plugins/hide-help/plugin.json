@@ -1,0 +1,10 @@
+{
+  "name": "Hide the help button",
+  "description": "Hides the round “?” button that floats over the bottom right of the editor and of Home. Help stays in Figma’s Help menu.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ]
+}

@@ -732,6 +732,17 @@ There is no build step and no test suite for the proxy and payload. Check change
       has nothing to come from. The bar under the foot is also cut off there
       (`clip-path`, moved in step with it): the strip’s page is taller than the strip
       while the pointer is over it, for Figma’s previews, so nothing ends at the foot.
+  - **Hide the help button** (`hide-help`, 20 December 2026), one rule. The round “?” is
+    `[data-testid="help-widget-button"]`, the same in the editor and in the file browser
+    (seen live in both), 32px, in `[data-testid="buzz-help-and-zoom-menu"]` in
+    `[data-testid="bottom-right-tools-container"]`, which is fixed 24px and 20px from the
+    window’s corner and so lies on the last rows of the Design panel: the owner’s own
+    screenshot had it over them. Only the button is hidden: the boxes round it draw nothing,
+    and by its name the menu may hold a zoom control in another editor. Its picture is the
+    window’s corner with the button drawn as Figma draws it, filled, as far from the foot as
+    from the side: the owner turned down a dashed ring for where it had been.
+    - **A plugin added to the folder is in a page only once that page loads again**: the
+      stylesheets go in with the document. Turning one on and off needs no reload.
 - **⌘ and a digit** (20 December 2026). Figma’s main process takes them as it takes ⌘W, in
   `before-input-event`, and `selectTabAtIndex(n)` is written out: `n === 1` is
   `showFileBrowser()`, then tab `n − 2`; ⌘9 is the last tab. The owner wanted ⌘1 to be his

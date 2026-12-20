@@ -1,0 +1,9 @@
+/* Hide the help button: the round "?" Figma floats over the bottom right corner of the
+ * editor and of Home, where it lies on whatever is under it, the last rows of the Design
+ * panel among them. Figma gives the button a test id, the same in both pages. Only the
+ * button goes: the box it is in is Figma's for that corner, and may hold other things in
+ * other editors. What the button opens is in the Help menu still.
+ */
+html[data-figmod-plugins~="hide-help"]:not([data-figmod-off]) [data-testid="help-widget-button"] {
+  display: none;
+}

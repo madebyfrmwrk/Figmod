@@ -7,6 +7,7 @@ Two to copy from:
 - [`layer-guides`](layer-guides): a stylesheet with an option. Lines in the Layers panel that show how deep each layer is nested.
 - [`layer-states`](layer-states): a stylesheet with two options. Hidden and locked layers marked in the Layers panel.
 - [`layer-names`](layer-names): a script. A tooltip with all of a layer’s name where it runs out of the Layers panel.
+- [`hide-help`](hide-help): one rule. The round “?” button over the bottom right corner, hidden.
 - [`team-tabs`](team-tabs): a script and a stylesheet for the tab strip. The picture of a file’s team on its tab.
 - [`memory-meter`](memory-meter): a script that reads how full a file’s memory is, and a stylesheet for the tab strip that draws it as a bar or a dial.
 - [`show-keys`](show-keys): a script that listens to the keyboard and the mouse, with two options. Each shortcut and click shown as it is made.

@@ -1,0 +1,37 @@
+<!doctype html>
+<html data-figmod-plugins="hide-help">
+<meta charset="utf-8">
+<title>Hide the help button</title>
+<link rel="stylesheet" href="preview.css">
+<style>
+  /* The foot of the Design panel in the window's corner, where Figma's help button floats
+   * over the last rows: the sections that have nothing in them yet, a heading and a plus
+   * each, as Figma has them (40px a row, the heading 11px at 550, read from the live
+   * panel). They are set down so that the last ends near the foot. */
+  body { padding-top: 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 20px 0 16px; border-bottom: 1px solid var(--color-border); color: var(--color-text-secondary); font-weight: 550; }
+  .row svg { width: 24px; height: 24px; fill: var(--color-text); }
+
+  /* The button itself, in the window's corner, as Figma draws it (its fill, its shadow and
+   * its mark read from the live page), 32px across and as far from the foot as from the
+   * side: it is what the plugin takes away, lying on the last row's plus. */
+  /* Placed from the top left of the picture's 320 by 180: from the right and the foot it
+   * comes out uneven under the page's zoom. */
+  .help { position: absolute; left: 272px; top: 132px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #2c2c2c; box-shadow: 0 3px 8px #00000059, 0 1px 3px #00000080, inset 0 0.5px 0 #ffffff14, inset 0 0 0.5px #ffffff4d; }
+  .help svg { width: 24px; height: 24px; fill: var(--color-text); }
+  /* The picture is the window's corner, and ends there: nothing runs off its foot to fade. */
+  html::after { display: none; }
+</style>
+
+<svg width="0" height="0" style="position: absolute">
+  <!-- Figma's own, from its page: the plus of a section, and the help button's mark. -->
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 6a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 12 6"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><path d="M11.69 16.572q.357 0 .61.254a.83.83 0 0 1 .26.616q0 .236-.12.435a.9.9 0 0 1-.315.32.84.84 0 0 1-.435.114.85.85 0 0 1-.615-.253.85.85 0 0 1-.254-.616.84.84 0 0 1 .254-.616.85.85 0 0 1 .615-.254m.332-10.884q1.002 0 1.763.416.76.41 1.19 1.13.428.712.428 1.635 0 .61-.193 1.111a2.9 2.9 0 0 1-.58.924 4.8 4.8 0 0 1-.953.797q-.543.362-.864.718a2.1 2.1 0 0 0-.459.815q-.138.453-.15 1.117c0 .18-.146.326-.326.326h-.44a.326.326 0 0 1-.327-.326q.006-.954.211-1.551.205-.598.604-1.009.405-.416 1.002-.797.447-.29.749-.61.308-.325.464-.711a2.2 2.2 0 0 0 .163-.852q0-.651-.307-1.14a2.04 2.04 0 0 0-.822-.755 2.45 2.45 0 0 0-1.153-.272q-.603 0-1.129.266a2.15 2.15 0 0 0-1.138 1.483c-.067.3-.312.545-.62.545-.322 0-.587-.269-.53-.587a3.12 3.12 0 0 1 1.679-2.268 3.7 3.7 0 0 1 1.738-.405"/></symbol>
+</svg>
+
+<div class="row">Stroke<svg><use href="#plus"/></svg></div>
+<div class="row">Effects<svg><use href="#plus"/></svg></div>
+<div class="row">Layout guide<svg><use href="#plus"/></svg></div>
+<div class="row">Export<svg><use href="#plus"/></svg></div>
+<div class="help"><svg><use href="#help"/></svg></div>
+</html>
