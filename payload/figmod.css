@@ -31,6 +31,7 @@
  *   data-figmod-tab-<id>="team:12"        on the tab: what it belongs to, by that plugin
  *   data-figmod-tab-<id>-image            on the tab: it has a picture, in --figmod-tab-<id>-image
  *   data-figmod-tab-<id>-text="F"         on the tab: a character or two for it
+ *   data-figmod-tab-<id>-level="62"       on the tab: a level from 0 to 100, also in --figmod-tab-<id>-level
  *   data-figmod-tabs-<id>-mixed           on <html>: the tabs so marked belong to more than one thing
  * and one on an element of payload/figmod.js's own:
  *   data-figmod-selection                 a scope as <body> is one, hidden, with a selection colour's ramps

@@ -1,0 +1,36 @@
+{
+  "name": "Memory meter",
+  "description": "Shows on a file’s tab how much of its memory is used, long before Figma warns that it is running out.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "style",
+      "type": "select",
+      "title": "Style",
+      "description": "A bar along the bottom edge of the tab, or a dial with the percentage in it, in place of the file’s icon.",
+      "default": "bar",
+      "choices": [
+        {
+          "value": "bar",
+          "title": "Bar along the bottom"
+        },
+        {
+          "value": "dial",
+          "title": "Dial in place of the icon"
+        }
+      ]
+    },
+    {
+      "id": "all",
+      "type": "boolean",
+      "title": "Show on all active tabs",
+      "description": "Show the meter on every tab whose file is loaded, not only on the tab you are in.",
+      "default": false
+    }
+  ]
+}

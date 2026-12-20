@@ -180,8 +180,8 @@ function settings(dir, stored) {
 }
 
 // What a plugin said of its tab, as far as it may be said, or nothing. It names what the tab
-// belongs to; a picture that is not one of Figma's own, or text that is too long, is left out
-// of it.
+// belongs to; a picture that is not one of Figma's own, text that is too long, or a level
+// that is not a whole number from 0 to 100, is left out of it.
 function note(raw) {
   if (!plain(raw) || typeof raw.group !== 'string' || !GROUP.test(raw.group)) return null;
   const checked = { group: raw.group };
@@ -192,6 +192,7 @@ function note(raw) {
   }
   if (typeof raw.text === 'string' && raw.text.trim() === raw.text && Array.from(raw.text).length >= 1 && Array.from(raw.text).length <= 2 &&
     !/[\u0000-\u001f\u007f]/.test(raw.text)) checked.text = raw.text;
+  if (Number.isInteger(raw.level) && raw.level >= 0 && raw.level <= 100) checked.level = raw.level;
   return checked;
 }
 

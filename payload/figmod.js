@@ -1075,12 +1075,15 @@
   // on this page's tab it says with figmod.tab({ group, image, text }): what the tab belongs
   // to, a picture of that and a character where there is none. It goes to the proxy with the
   // settings' request, the proxy checks it and tells the tab strip, and the plugin's shell.css
-  // draws it there. figmod.tab(null) takes it back, and so does the plugin stopping.
+  // draws it there. figmod.tab(null) takes it back, and so does the plugin stopping. A note
+  // can also carry a level, a whole number from 0 to 100, for a meter drawn there.
   //
   // What is selected a plugin cannot ask Figma: the objects Figma has for layers write to the
   // document as readily as they read it. figmod.selectedText() is what it is given, and no
   // more: the text of the visible text layers in the selection, a string each, with those in
   // the layers selected, or the text highlighted in a layer being edited.
+  //
+  // figmod.memory() is how full the file's memory is, as Figma's own warning counts it.
   var plugins = {};
   // Figma's own way to the scene, once found, and when it was last looked for. Not looked for
   // until the engine is up: the module loader gives up for the page if asked before then.
@@ -1140,6 +1143,19 @@
     } catch (e) { return null; }
   }
 
+  // { used, limit }: the bytes of memory the file has in use and the most it may have, or
+  // null where there is no engine or it names no limit. It is the pair Figma's own memory
+  // warning is worked out from, which reads the same three things every five seconds and
+  // warns once one is nine tenths of the other. They are on the engine's CorePerfInfo, where
+  // each is a reader that hands back a number. That object also has what resets its counts
+  // and what changes how much memory the engine may take: none of those is called.
+  function memory() {
+    try {
+      var info = bindings && bindings.CorePerfInfo, limit = info ? info.getHeapMemoryLimit() : 0;
+      return limit > 0 ? { used: info.getTotalUsedHeapMemory() + info.getFileLoadPeakMemoryDeltaBytes(), limit: limit } : null;
+    } catch (e) { return null; }
+  }
+
   // This page, to the proxy: an id of its own, made new with every load.
   var PAGE = Math.random().toString(36).slice(2, 12), tabsSaid = '{}';
 
@@ -1173,6 +1189,7 @@
       plugin: function (hooks) { plugin.hooks = hooks || {}; },
       tab: function (note) { plugin.note = note && typeof note === 'object' ? note : null; },
       selectedText: function () { return plugin.running ? selectedText() : null; },
+      memory: function () { return plugin.running ? memory() : null; },
       observe: function (fn) {
         if (!plugin.running || typeof fn !== 'function') return;
         var watch = new MutationObserver(function (changes) { try { fn(changes); } catch (e) {} });

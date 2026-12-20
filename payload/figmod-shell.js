@@ -18,7 +18,7 @@
  */
 window.__figmodShell = window.__figmodShell || (function () {
   'use strict';
-  var TAB = 'data-figmod-tab-', TABS = 'data-figmod-tabs-', IMAGE = '--figmod-tab-', STYLE = 'figmod-plugin-';
+  var TAB = 'data-figmod-tab-', TABS = 'data-figmod-tabs-', VARIABLE = '--figmod-tab-', STYLE = 'figmod-plugin-';
   var FILE_KEY = /^\/[a-z]+\/([0-9A-Za-z]{22,128})(?:\/|$)/;
   var notes = {}, watch = null, asked = false;
 
@@ -51,23 +51,29 @@ window.__figmodShell = window.__figmodShell || (function () {
     asked = false;
     var groups = {};
     [].forEach.call(document.querySelectorAll('[role="tab"]'), function (element) {
-      var key = fileKey(element), said = key && notes[key] || {}, attributes = {}, images = {};
+      var key = fileKey(element), said = key && notes[key] || {}, attributes = {}, variables = {};
       Object.keys(said).forEach(function (id) {
         var note = said[id];
         attributes[TAB + id] = note.group;
         if (note.text) attributes[TAB + id + '-text'] = note.text;
         if (note.image) {
           attributes[TAB + id + '-image'] = '';
-          images[IMAGE + id + '-image'] = 'url("' + note.image + '")';
+          variables[VARIABLE + id + '-image'] = 'url("' + note.image + '")';
+        }
+        // A level is said twice: as an attribute, for a rule to hang on, and as a number a
+        // stylesheet can reckon with.
+        if (typeof note.level === 'number') {
+          attributes[TAB + id + '-level'] = String(note.level);
+          variables[VARIABLE + id + '-level'] = String(note.level);
         }
         (groups[id] = groups[id] || {})[note.group] = true;
       });
       setAttributes(element, TAB, attributes);
       [].slice.call(element.style).forEach(function (name) {
-        if (name.indexOf(IMAGE) === 0 && !(name in images)) element.style.removeProperty(name);
+        if (name.indexOf(VARIABLE) === 0 && !(name in variables)) element.style.removeProperty(name);
       });
-      Object.keys(images).forEach(function (name) {
-        if (element.style.getPropertyValue(name) !== images[name]) element.style.setProperty(name, images[name]);
+      Object.keys(variables).forEach(function (name) {
+        if (element.style.getPropertyValue(name) !== variables[name]) element.style.setProperty(name, variables[name]);
       });
     });
     // The tabs a plugin marked belong to more than one thing, or they do not.

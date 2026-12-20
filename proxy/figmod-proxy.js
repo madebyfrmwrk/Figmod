@@ -207,8 +207,13 @@ const PAGES_LENGTH = 64;
 const NOTES_LENGTH = 4096;
 // A file's key, as Figma's addresses have it after the kind of file.
 const FILE_KEY = /^\/[a-z]+\/([0-9A-Za-z]{22,128})(?:\/|$)/;
-// How long a page is believed after it was last heard from, in ms.
-const PAGE_LIFE = 5000;
+// How long a page is believed after it was last heard from, in ms. A page whose tab is not
+// the one showing is hidden, and Chromium slows a hidden page's timers: within a few minutes
+// it asks once a minute, not once a second (measured: gaps of 60 s). So it is believed for
+// two and a half of those. At 5 s, which this was, what a plugin showed on a tab went from
+// every tab but the open one. A page that stops saying anything says so once and is
+// forgotten then; one that has gone is kept this long, with no tab left to be marked by it.
+const PAGE_LIFE = 150000;
 const pages = new Map();
 
 // Takes what a page said with its request. Only a plugin that is on is heard, and a page

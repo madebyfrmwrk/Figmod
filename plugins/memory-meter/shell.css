@@ -1,0 +1,173 @@
+/* Memory meter: how full a file's memory is, on its tab in the tab strip.
+ *
+ * plugin.js says it of each file's tab, and the tab strip marks the tab with it:
+ * data-figmod-tab-memory-meter-level is the percentage, which is also the number in
+ * --figmod-tab-memory-meter-level, and data-figmod-tab-memory-meter is its state: success,
+ * warning or danger, each drawn in the colour of Figma's that has that name.
+ *
+ * It is on the tab that is open, the one with aria-selected, and on every marked tab under
+ * "show on all active tabs" (data-figmod-plugin-memory-meter-all): so each rule that draws
+ * is written for the two cases.
+ *
+ * Two ways to draw it. A bar along the foot of the tab, from edge to edge. Or a dial in the
+ * place of the tab's icon, with the percentage in it; a tab with no icon showing keeps the bar.
+ */
+html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter="success"] {
+  --figmod-memory-meter-fill: var(--color-icon-success);
+}
+html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter="warning"] {
+  --figmod-memory-meter-fill: var(--color-icon-warning);
+}
+html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter="danger"] {
+  --figmod-memory-meter-fill: var(--color-icon-danger);
+}
+/* What is not yet filled: a little of the tab's own text colour, so it is there on any theme. */
+html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level] {
+  --figmod-memory-meter-track: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* The bar. A tab is held in a box that is placed, which the tab fills: the bar is that box's
+ * foot, from one edge to the other, 3px. The fill is a background as wide as the percentage,
+ * and never under 2px: a file just opened uses a hundredth or two, which under a pinned tab
+ * would be half a pixel.
+ *
+ * It is on every marked tab, and out of sight where the meter is not shown: moved down by its
+ * own height, under the tab's foot, and cut off at the foot, since the strip does not end
+ * there while the pointer is over it. So it comes up from under the foot as its tab becomes
+ * the open one, and goes back down as another does. */
+html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(var(--figmod-memory-meter-fill), var(--figmod-memory-meter-fill)) left / max(2px, calc(var(--figmod-tab-memory-meter-level) * 1%)) 100% no-repeat, var(--figmod-memory-meter-track);
+  translate: 0 100%;
+  clip-path: inset(0 0 100% 0);
+  pointer-events: none;
+  transition: background-size 0.3s ease-out, translate 0.2s ease-out, clip-path 0.2s ease-out;
+}
+/* The animation is for a bar drawn for the first time, already shown: a transition has
+ * nothing to come from then. */
+html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level][aria-selected="true"]::after,
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-all]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]::after {
+  translate: 0 0;
+  clip-path: inset(0);
+  animation: figmod-memory-meter-rise 0.2s ease-out;
+}
+@keyframes figmod-memory-meter-rise {
+  from { translate: 0 100%; clip-path: inset(0 0 100% 0); }
+}
+
+/* The dial. It is where the tab's icon is, in the icon's own box, so a tab is as wide with it
+ * as without and nothing in the strip moves as tabs are opened: Figma holds every tab's width
+ * while the pointer is over the strip, and a dial that took room of its own made its tab grow
+ * only once the pointer had left. The tabs that have it are those with an icon showing, a
+ * pinned tab among them. A tab without one keeps the bar: a tab in a strip so full that
+ * Figma has folded the icons away, and a pinned tab in a call, which has a mark of the call
+ * and no icon. */
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]):not(:has(> [class*="file_tab--fileIconCollapsed--"]))::after {
+  content: none;
+}
+/* The icon's box is 24px, placed and cut to its edge by Figma. What Figma draws in it is one
+ * element, which gives way to the dial; the ring is the box's ::before and the number its
+ * ::after, one over the other, since a ring cut out by a mask would cut the number out too.
+ * The number is the level, counted by a counter: attr() reads only the box's own attributes,
+ * and the level is on the tab. Both are there on every such tab, shrunk to nothing where the
+ * meter is not shown, so that they can go as they came. */
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"] {
+  counter-reset: figmod-memory-meter var(--figmod-tab-memory-meter-level);
+}
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"] > * {
+  transition: scale 0.2s ease-out, opacity 0.2s ease-out;
+}
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::before,
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::after {
+  position: absolute;
+  /* The tab's own colour for its name, not the icon's, which is the accent on the open tab:
+   * the number is written in it and the ring's unfilled part is a little of it. */
+  color: var(--color-text-secondary);
+  scale: 0;
+  opacity: 0;
+  transition: scale 0.2s ease-out, opacity 0.2s ease-out;
+}
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::before {
+  content: "";
+  /* 18px across: a little over the 16px of a team's picture beside it, which leaves the
+   * number room. */
+  inset: 3px;
+  border-radius: 50%;
+  /* Never less than a twentieth of the way round, so that there is always some of it. */
+  background: conic-gradient(var(--figmod-memory-meter-fill) calc(max(5, var(--figmod-tab-memory-meter-level)) * 1%), var(--figmod-memory-meter-track) 0);
+  /* Cut to a ring 2px thick. */
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+}
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::after {
+  content: counter(figmod-memory-meter);
+  inset: 0;
+  font-size: 7.5px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+  line-height: 24px;
+  text-align: center;
+}
+/* Three figures are a little wider than the ring's inside. */
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level="100"]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::after {
+  font-size: 6.5px;
+  letter-spacing: -0.3px;
+}
+
+/* Where the meter is shown: what Figma drew in the box shrinks away and the dial grows in
+ * its place, from the middle. An icon that is a character, as an emoji in a file's name is,
+ * is no element of its own and is given no size. */
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level][aria-selected="true"]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"],
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"][data-figmod-plugin-memory-meter-all]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"] {
+  font-size: 0;
+}
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level][aria-selected="true"]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"] > *,
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"][data-figmod-plugin-memory-meter-all]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"] > * {
+  scale: 0;
+  opacity: 0;
+}
+/* The animation is for a dial drawn for the first time, already shown: a transition has
+ * nothing to come from then. */
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level][aria-selected="true"]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::before,
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level][aria-selected="true"]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::after,
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"][data-figmod-plugin-memory-meter-all]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::before,
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"][data-figmod-plugin-memory-meter-all]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::after {
+  scale: 1;
+  opacity: 1;
+  animation: figmod-memory-meter-grow 0.2s ease-out;
+}
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level][aria-selected="true"]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::before,
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level][aria-selected="true"]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"]::after {
+  color: var(--color-text);
+}
+@keyframes figmod-memory-meter-grow {
+  from { scale: 0; opacity: 0; }
+}
+
+/* Team pictures can stand in the icon's place, with the icon's box not displayed. The dial
+ * takes that place then as it takes the icon's: the box is brought back for it, which is as
+ * wide as the picture and its margin were, and the picture is not drawn. */
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"][data-figmod-plugin-team-tabs-place="replace"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level][aria-selected="true"]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"],
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"][data-figmod-plugin-memory-meter-all][data-figmod-plugin-team-tabs-place="replace"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"]) > [class*="tab--icon--"] {
+  display: flex !important;
+}
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"][data-figmod-plugin-team-tabs-place="replace"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level][aria-selected="true"]:has(> [class*="tab--icon--"])::before,
+html[data-figmod-plugins~="memory-meter"][data-figmod-plugin-memory-meter-style="dial"][data-figmod-plugin-memory-meter-all][data-figmod-plugin-team-tabs-place="replace"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]:has(> [class*="tab--icon--"])::before {
+  content: none !important;
+}
+
+/* Nothing moves for someone who has asked the system for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level]::after,
+  html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level] > [class*="tab--icon--"] > *,
+  html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level] > [class*="tab--icon--"]::before,
+  html[data-figmod-plugins~="memory-meter"]:not([data-figmod-off]) [role="tab"][data-figmod-tab-memory-meter-level] > [class*="tab--icon--"]::after {
+    transition: none;
+    animation: none;
+  }
+}

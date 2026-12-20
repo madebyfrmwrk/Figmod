@@ -8,6 +8,7 @@ Two to copy from:
 - [`layer-states`](layer-states): a stylesheet with two options. Hidden and locked layers marked in the Layers panel.
 - [`layer-names`](layer-names): a script. A tooltip with all of a layer’s name where it runs out of the Layers panel.
 - [`team-tabs`](team-tabs): a script and a stylesheet for the tab strip. The picture of a file’s team on its tab.
+- [`memory-meter`](memory-meter): a script that reads how full a file’s memory is, and a stylesheet for the tab strip that draws it as a bar or a dial.
 - [`show-keys`](show-keys): a script that listens to the keyboard and the mouse, with two options. Each shortcut and click shown as it is made.
 - [`letter-count`](letter-count): a script that reads the selection, and a stylesheet. The words and characters of the selected text, over the toolbar.
 
@@ -127,6 +128,7 @@ figmod.plugin({
 - **`figmod.options`** is what the options are set to, by id: `true` or `false`, or a choice’s value. It is a copy made at each start.
 - **`figmod.tab(note)`** says something of this page’s tab for the tab strip to show. It is under [The tab strip](#the-tab-strip-figmodtab-and-shellcss).
 - **`figmod.selectedText()`** gives the text that is selected: `{ text: [a string for each layer], more: false }`, or `null` where there is no editor yet. The text is that of the visible text layers selected and of those inside the layers selected, or, while a text layer is being edited with some of it highlighted, that part alone. It goes through 2,000 layers at most and says with `more` that there were others. This is the one thing a plugin can read of the file: the objects Figma keeps for layers change the document as readily as they read it, so a plugin is never handed one.
+- **`figmod.memory()`** gives how full the file’s memory is: `{ used, limit }`, the bytes in use and the most the file may have, or `null` where there is no editor yet. It is what Figma’s own memory warning is worked out from, which comes once `used` is nine tenths of `limit`.
 - **`figmod.observe(fn)`** calls `fn` whenever the page’s elements change, with the changes as a `MutationObserver` gives them. It is ended for you when the plugin stops. A function that changes the page is called for its own changes too, so it writes only what differs.
 - **`start` runs early**: before the page has a `<body>`, and seconds before an editor is up. A listener on `document` needs nothing more. Anything that needs an element waits for it with `figmod.observe`.
 - A plugin runs in the page itself, in top-level pages only, and its errors are its own: one that throws stops nothing else.
@@ -139,6 +141,7 @@ Its script, in a file’s page, can say something of that page’s tab:
 
 ```js
 figmod.tab({ group: 'team:' + team.id, image: team.img_url, text: 'F' });
+figmod.tab({ group: 'warning', level: 62 });
 figmod.tab(null); // takes it back, as stopping does
 ```
 
@@ -147,13 +150,14 @@ figmod.tab(null); // takes it back, as stopping does
 | `group` | required | What the tab belongs to: letters, digits, `:`, `_` and `-`, 64 at most. |
 | `image` | optional | A picture of that, by its `https` address on one of Figma’s own picture hosts. Any other address is left out. |
 | `text` | optional | One or two characters, for where there is no picture. |
+| `level` | optional | A whole number from 0 to 100, for a meter. |
 
 Figmod carries it to the tab strip and marks the tab of that file with it. For a plugin `my-plugin`:
 
-- on the tab, which is the element with `role="tab"`: `data-figmod-tab-my-plugin` with the group, `data-figmod-tab-my-plugin-image` where it has a picture, which is in the variable `--figmod-tab-my-plugin-image`, and `data-figmod-tab-my-plugin-text` with the text;
+- on the tab, which is the element with `role="tab"`: `data-figmod-tab-my-plugin` with the group, `data-figmod-tab-my-plugin-image` where it has a picture, which is in the variable `--figmod-tab-my-plugin-image`, `data-figmod-tab-my-plugin-text` with the text, and `data-figmod-tab-my-plugin-level` with the level, which is also the number in the variable `--figmod-tab-my-plugin-level`, for a stylesheet to reckon with;
 - on the strip’s `<html>`: `data-figmod-tabs-my-plugin-mixed` while the tabs so marked belong to more than one group.
 
-`shell.css` is the plugin’s stylesheet for that page, and draws from those marks. It is written and gated exactly as `plugin.css` is: the gate and the options are on that page’s `<html>` too. Nothing can be put into a tab but what a stylesheet draws, a `::before` or `::after` among it.
+`shell.css` is the plugin’s stylesheet for that page, and draws from those marks. It is written and gated exactly as `plugin.css` is: the gate and the options are on that page’s `<html>` too. Nothing can be put into a tab but what a stylesheet draws, a `::before` or `::after` among it. Two plugins cannot draw with the same one: `team-tabs` has the tab’s `::before`, and `memory-meter` its `::after` and both of the icon’s box (`[class*="tab--icon--"]`). And what is drawn takes no room of its own: Figma holds every tab’s width while the pointer is over the strip, so a tab that needs more room for a mark gets it only once the pointer has left.
 
 The tab strip is reached only when the proxy starts Figma itself, which the Mac app does and `scripts/dev.sh` does not: under `dev.sh` a `shell.css` shows nothing.
 

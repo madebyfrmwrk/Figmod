@@ -438,7 +438,12 @@ There is no build step and no test suite for the proxy and payload. Check change
       (`plugins.note`: a group of a set form, a picture only by an `https` address on
       `s3-alpha.figma.com` in the characters those have, since it goes into a CSS `url()`,
       and one or two characters of text), keeps it by page under the file’s key, and forgets
-      a page not heard from for 5 s. Each second it compares what the tabs are to show with
+      a page not heard from for 150 s. It was 5 s, and what a plugin showed went from every
+      tab but the open one: a tab not showing is a hidden page, whose timers Chromium
+      slows, to one a minute within a few minutes (measured with a recorder in two hidden
+      tabs, 20 December 2026: gaps of 2 s, then 20 to 60 s, then 60 s). The owner’s team
+      pictures had been going from background tabs unnoticed. A level on a hidden tab can
+      so be a minute old. Each second it compares what the tabs are to show with
       what it last told, and tells the shells when it differs (`mark`, beside `theme`).
     - **In the strip**, `payload/figmod-shell.js` puts each plugin’s `shell.css` in a
       `<style>` of its own and marks the tabs. A tab is `[role="tab"]`; React’s record on it
@@ -636,6 +641,89 @@ There is no build step and no test suite for the proxy and payload. Check change
       never seen, so never shown. It shows the keys pressed, not the action: a shortcut
       changed in Figmod shows as pressed. No key or click is sent by us to try it, which
       would be input into Figma: the owner tried it.
+  - **Memory meter** (`memory-meter`, 20 December 2026): how full a file’s memory is, on
+    its tab. `plugin.js` asks every 5 s and says a level of its tab; `shell.css` draws it.
+    - **The number is the one Figma’s own warning is worked out from**, read in its code
+      (module `479890` on that day): used over limit as a percentage, polled every 5 s, its
+      panel’s “limit” mark and its warning at 90. `figmod.memory()` gives the pair,
+      `{ used, limit }`, from three readers of the engine’s `CorePerfInfo`, which is in the
+      object handed to `tsapi_init` (`bindings`): `getTotalUsedHeapMemory()` and
+      `getFileLoadPeakMemoryDeltaBytes()`, added, over `getHeapMemoryLimit()`. Each is
+      `return _CorePerfInfo_…() >>> 0` in the engine’s glue. **The same object has
+      writers** (`setHeapMemoryMode`, `resetLocalMax`, `resetFileLoadPeakMemory`,
+      `captureFileLoadPeakMemory`, `resetAllocCountsAndTotal`): none is called. Seen live:
+      46 MB of 2,147,483,648, which is 2%.
+    - **Not the tab strip’s own figure.** A tab as Figma’s main process describes it has
+      `memory`, megabytes of the page’s process, which Figma shows in a tab’s hover preview
+      (“Memory usage: 512MB”). The page reports it only under Figma’s feature gate
+      `desktop_tab_hover_memory_info` (`pollProcessMemory`, once a minute), so it is 0 for
+      most, and megabytes have no limit to be a share of. I had told the owner the data
+      was already in the strip, and it was not.
+    - **A note’s level.** `figmod.tab({ group, level })`: a whole number from 0 to 100,
+      checked in `plugins.note`, put on the tab as `data-figmod-tab-<id>-level` and
+      `--figmod-tab-<id>-level`. The group is the state, named for Figma’s colour that
+      says it: `success`, `warning` from 60, `danger` from 90. The colours are
+      `--color-icon-success`, `-warning` and `-danger` (#7cd797, #f7d15f, #fca397 in the
+      strip’s dark mode, read live), which the owner asked for in place of the accent.
+      Figma’s `--color-bg-*` of the same names were tried on a mock strip: a stronger red
+      (#e03e1a), but a green (#198f51) too dull at 2px on a dark tab.
+    - **A tab’s anatomy**, from `desktop_shell.js` and seen live: the wrapper
+      (`.file_tab--fileTab`, with `tab--pinnedTab--…`, `tab--nestedTab--…` for a tab in a
+      group or one of a split pair) is `position: relative`, 38px high, 40px wide at
+      least; in it the `<button role="tab">` with `aria-selected`, which fills it and has
+      `padding: 0 8px`; in that the icon, a `<div>` of 24px, and, unless the tab is
+      pinned, the row the name is in (`[class*="tab--tabTextContainer--"]`, a flex row
+      with Figma’s mask over its end). The button to close it is in an overlay beside the
+      button, over the tab’s right end. No rule of Figma’s draws with the tab’s `::after`
+      or with either pseudo-element of the name’s row.
+    - **The bar** is the tab’s `::after`, placed in the wrapper: its foot, from edge to
+      edge, 3px, the owner’s idea. It was first a bar of 2px afloat under the tab’s
+      content, 4px from the foot, and under a pinned tab’s icon, with the icon moved up
+      3px so that the two sat in the middle together: the owner asked for that and then
+      for the docked bar in its place, which needs neither. The fill is a background as
+      wide as the level and 2px at least: at 2% of a pinned tab it was half a pixel.
+    - **The dial** (`style`), which the owner asked for as a second style, is in the
+      place of the tab’s icon, in the icon’s own box (a `<div>` of 24px, `display: flex`,
+      `position: relative`, `overflow: hidden`, with one `<span>` in it, seen live): the
+      ring is the box’s `::before`, 18px: the owner found 20px large beside a team’s picture
+      of 16px, then 16px small, and asked for between the two (a conic gradient cut to a ring by a mask), and
+      the number its `::after`. One box cannot be both: a mask that cuts the ring cuts the
+      number. The number comes from a CSS counter set from the level’s variable, since
+      `attr()` reads only the element the pseudo-element is of, and the mark is on the
+      tab. It is in the tab’s colour for its name, set outright: the icon’s own colour is
+      the accent on the open tab. A pinned tab has it too: it kept the bar at first, from when the dial
+      was beside a name, and the owner asked why. A tab with no icon showing keeps the
+      bar: one whose icon Figma has folded away in a full strip
+      (`file_tab--fileIconCollapsed--…`) and a pinned tab in a call, which has no icon
+      (neither seen).
+    - **Why not beside the name**, where it was first, pushing the name along: **Figma
+      holds every tab’s width while the pointer is over the strip** (`freezeItemWidths:
+      isTabBarHovered` on its sortable, which writes each item’s width inline and lets go
+      100 ms after the pointer leaves), as a browser does so that tabs do not move under
+      the pointer. A dial that took 26px of its own was drawn in a tab held at its old
+      width, and the tab grew only on the pointer leaving, which the owner saw and asked
+      about. A tab that changes width with being opened also moves every tab between the
+      old one and the new on each change. So the rule: **what a plugin draws on a tab
+      takes no room**. Offered beside it and turned down: the room kept spare on every
+      tab (26px of nothing after each name), Figma’s hold overridden, and a dial on every
+      tab. Read back live, team pictures on and off and in either place: every tab the
+      same width under the bar and under the dial (57, 265 and 182.4px; 40, 245 and 182.4).
+    - **With team pictures in the icon’s place** the icon’s box is not displayed. The dial
+      takes the picture’s place there: on its tab the box is displayed again
+      (`!important`, over that plugin’s rule), which is as wide as the picture and its
+      margin were, and the picture is not drawn. This stylesheet names the other plugin’s
+      option for it (`data-figmod-plugin-team-tabs-place="replace"`), the one place a
+      plugin knows of another.
+    - **On the tab that is open** (`[aria-selected="true"]`), and on every marked tab
+      under `all`, which is off until asked for: the owner’s choice. The meter comes in as
+      its tab becomes the open one, which the owner asked for. The bar rises from under
+      the tab’s foot and goes back down, and the dial and the icon change places, each
+      from and to nothing at its middle. What draws them is on every marked tab, out of
+      sight where the meter is not shown, so that it goes as it came, by transitions; a
+      keyframe animation is only for one first drawn already shown, which a transition
+      has nothing to come from. The bar under the foot is also cut off there
+      (`clip-path`, moved in step with it): the strip’s page is taller than the strip
+      while the pointer is over it, for Figma’s previews, so nothing ends at the foot.
 - **⌘W cannot be asked about** (looked into for a plugin, 20 December 2026, in
   `Figma.app/Contents/Resources/app.asar`, `main.js`). Figma’s main process takes the key in
   `before-input-event` on a tab’s web contents, from a table of its own
