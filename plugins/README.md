@@ -5,9 +5,10 @@ A plugin is something more Figmod does to Figma, which a user turns on from the 
 Two to copy from:
 
 - [`layer-guides`](layer-guides): a stylesheet with an option. Lines in the Layers panel that show how deep each layer is nested.
+- [`layer-states`](layer-states): a stylesheet with two options. Hidden and locked layers marked in the Layers panel.
 - [`layer-names`](layer-names): a script. A tooltip with all of a layer’s name where it runs out of the Layers panel.
 - [`team-tabs`](team-tabs): a script and a stylesheet for the tab strip. The picture of a file’s team on its tab.
-- [`word-count`](word-count): a script that reads the selection, and a stylesheet. The words and characters of the selected text, over the toolbar.
+- [`letter-count`](letter-count): a script that reads the selection, and a stylesheet. The words and characters of the selected text, over the toolbar.
 
 ## Write one
 

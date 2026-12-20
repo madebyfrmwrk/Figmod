@@ -60,7 +60,7 @@ This repository holds all of it: the proxy, the payload it injects, the plugins,
 - **Ruler guides.** The guides dragged out of the rulers can have a colour of your own in place of Figma’s red.
 - **Keyboard shortcuts.** Figma’s actions can have shortcuts of your own, or none, and Figma’s own menus and tooltips show them. Figma’s keyboard layout can be set from the app too.
 - **AI features.** Figma’s AI features can be hidden, all of them or one by one: Agents and its mark beside a selection, the suggestions of AI tools, the image and text tools, Rename layers, Add interactions, visual search, Figma Make and the MCP section.
-- **Plugins.** Smaller additions, each one a folder of this repository that anyone can write, and each turned on by itself: lines in the Layers panel that show how deep a layer is nested, a tooltip with all of a layer’s name where it runs out of the panel, the picture of a file’s team on its tab, and a count of the words and characters selected. [Write your own](plugins/README.md).
+- **Plugins.** Smaller additions, each one a folder of this repository that anyone can write, and each turned on by itself: lines in the Layers panel that show how deep a layer is nested, a tooltip with all of a layer’s name where it runs out of the panel, the picture of a file’s team on its tab, a count of the words and characters selected, and a mark on the layers that are hidden or locked. [Write your own](plugins/README.md).
 - **Live changes.** A change to the settings file reaches an open Figma in about a second, without a reload.
 
 ## Install

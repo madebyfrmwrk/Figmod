@@ -1,10 +1,10 @@
 <!doctype html>
-<html data-figmod-plugins="word-count">
+<html data-figmod-plugins="letter-count">
 <meta charset="utf-8">
-<title>Word count</title>
+<title>Letter count</title>
 <link rel="stylesheet" href="preview.css">
 <!-- The plugin's own stylesheet draws the count. -->
-<link rel="stylesheet" href="../../plugins/word-count/plugin.css">
+<link rel="stylesheet" href="../../plugins/letter-count/plugin.css">
 <style>
   /* The canvas, with a text layer selected on it and Figma's toolbar under it. */
   html { --color-bg: #1e1e1e; --elevation-200-canvas: 0 0 0.5px #0000004d, 0 1px 3px #00000059, 0 5px 12px #00000040; }
@@ -51,7 +51,7 @@
   .tool svg { width: 24px; height: 24px; fill: currentColor; }
 
   /* The count, where plugin.js puts it: 8px over the toolbar, in the middle of it. */
-  [data-figmod-word-count] { position: absolute !important; left: 50%; top: 80px; }
+  [data-figmod-letter-count] { position: absolute !important; left: 50%; top: 80px; }
 </style>
 
 <!-- Figma's own toolbar icons, as its page draws them. -->
@@ -66,7 +66,7 @@
 </svg>
 
 <div class="layer">The quick brown...<i></i><i></i><i></i><i></i></div>
-<div data-figmod-word-count data-shown><span>3 words · 18 characters</span></div>
+<div data-figmod-letter-count data-shown><span>3 words · 18 characters</span></div>
 <div class="toolbar">
     <span class="tool" data-current><svg><use href="#move"/></svg></span>
     <span class="tool"><svg><use href="#frame"/></svg></span>

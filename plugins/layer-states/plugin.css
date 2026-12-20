@@ -1,0 +1,80 @@
+/* Hidden and locked layers: a layer that is hidden or locked is marked in the Layers panel,
+ * its icon in a strong colour and its row in a faint tint of that colour.
+ *
+ * Which rows they are needs no script. A row's lock holds the icon Figma names "locked-icon"
+ * while the layer is locked, and its eye the icon "hidden-icon" while it is hidden; a layer
+ * that is only inside one has neither. The icon is filled from --fpl-icon-color, as all of
+ * Figma's are, and is given Figma's own colour for a warning, or for danger.
+ *
+ * The tint is not drawn over the row. A row's fill, and the plate behind its icon, are
+ * painted in --color-bg, and in --color-bg-hover under the pointer, so those two tokens are
+ * given a tinted value on the row alone: the panel's colour with a little of the icon's
+ * mixed in. They are mixed from the panel's values, kept in variables on the panel, since a
+ * token cannot be made from itself. Selected, a row is filled in --color-bg-selected, or in
+ * --color-bg-selected-secondary where it is in what is selected, and those are given more of
+ * the same colour: selected, a marked row is a stronger amber or red, not Figma's accent,
+ * which would hide the mark just when the layer is looked at. Tokens on a row are never the
+ * canvas's: Figma takes those from <body>.
+ */
+html[data-figmod-plugins~="layer-states"]:not([data-figmod-off]) [data-testid="objects-panel"] {
+  --figmod-layer-states-bg: var(--color-bg);
+  --figmod-layer-states-hover: var(--color-bg-hover);
+}
+
+/* Locked: amber. */
+html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-locked]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has([data-testid="locked-icon"]) {
+  --color-bg: color-mix(in srgb, var(--figmod-layer-states-bg) 86%, var(--color-icon-warning));
+  --color-bg-hover: color-mix(in srgb, var(--figmod-layer-states-hover) 86%, var(--color-icon-warning));
+  --color-bg-selected: color-mix(in srgb, var(--figmod-layer-states-bg) 68%, var(--color-icon-warning));
+  --color-bg-selected-secondary: color-mix(in srgb, var(--figmod-layer-states-bg) 76%, var(--color-icon-warning));
+}
+html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-locked]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"] [data-testid="locked-icon"] {
+  --fpl-icon-color: var(--color-icon-warning);
+}
+
+/* A locked layer's lock stands where the eye would be while the eye is not shown. Figma keeps
+ * the lock in the place before the eye's, and the eye comes only with the pointer, which
+ * left a gap after the lock. Figma has the row's two ends as two boxes, one for the row at
+ * rest, with the lock alone, and one for the row under the pointer, with the lock and the
+ * eye, and shows one or the other: so the lock at rest is moved the eye's 24px over, and
+ * each box's lock is brought to its place as the box comes to be shown, the eye with it.
+ * A layer that is hidden too has its eye at rest, and its lock stays. */
+html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-locked]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"] div:not(:has([data-testid="visible-icon"], [data-testid="hidden-icon"])) > [role="gridcell"] [data-testid="locked-icon"] {
+  translate: 24px 0;
+  animation: figmod-layer-states-out 0.15s ease-out;
+}
+html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-locked]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"] div:has([data-testid="visible-icon"]) > [role="gridcell"] [data-testid="locked-icon"] {
+  animation: figmod-layer-states-in 0.15s ease-out;
+}
+html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-locked]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has([data-testid="locked-icon"]) [data-testid="visible-icon"] {
+  animation: figmod-layer-states-show 0.15s ease-out;
+}
+@keyframes figmod-layer-states-out {
+  from { translate: 0 0; }
+}
+@keyframes figmod-layer-states-in {
+  from { translate: 24px 0; }
+}
+@keyframes figmod-layer-states-show {
+  from { opacity: 0; }
+}
+
+/* Nothing moves for someone who has asked the system for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-locked]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"] div:not(:has([data-testid="visible-icon"], [data-testid="hidden-icon"])) > [role="gridcell"] [data-testid="locked-icon"],
+  html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-locked]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"] div:has([data-testid="visible-icon"]) > [role="gridcell"] [data-testid="locked-icon"],
+  html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-locked]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has([data-testid="locked-icon"]) [data-testid="visible-icon"] {
+    animation: none;
+  }
+}
+
+/* Hidden: red, and after the locked so that a layer that is both is red. */
+html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-hidden]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"]:has([data-testid="hidden-icon"]) {
+  --color-bg: color-mix(in srgb, var(--figmod-layer-states-bg) 86%, var(--color-icon-danger));
+  --color-bg-hover: color-mix(in srgb, var(--figmod-layer-states-hover) 86%, var(--color-icon-danger));
+  --color-bg-selected: color-mix(in srgb, var(--figmod-layer-states-bg) 68%, var(--color-icon-danger));
+  --color-bg-selected-secondary: color-mix(in srgb, var(--figmod-layer-states-bg) 76%, var(--color-icon-danger));
+}
+html[data-figmod-plugins~="layer-states"][data-figmod-plugin-layer-states-hidden]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"] [data-testid="hidden-icon"] {
+  --fpl-icon-color: var(--color-icon-danger);
+}

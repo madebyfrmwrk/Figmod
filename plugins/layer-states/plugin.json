@@ -1,0 +1,21 @@
+{
+  "name": "Hidden and locked layers",
+  "description": "Marks the layers that are hidden or locked in the Layers panel, so they are easy to spot.",
+  "authors": [{ "name": "Frmwrk", "github": "madebyfrmwrk" }],
+  "options": [
+    {
+      "id": "hidden",
+      "type": "boolean",
+      "title": "Mark hidden layers",
+      "description": "A red eye and a red tint on a layer that is hidden.",
+      "default": true
+    },
+    {
+      "id": "locked",
+      "type": "boolean",
+      "title": "Mark locked layers",
+      "description": "An amber lock and an amber tint on a layer that is locked.",
+      "default": true
+    }
+  ]
+}

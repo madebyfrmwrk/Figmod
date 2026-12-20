@@ -1,5 +1,6 @@
 'use strict';
-// Word count: how many words and characters the selected text has, over the toolbar.
+// Letter count: how many words and characters the selected text has, over the toolbar, and
+// how long it takes to read where that is asked for.
 //
 // Twice a second it asks what text is selected (figmod.selectedText: the visible text layers
 // selected and those in what is selected, or the part highlighted in a layer being edited),
@@ -19,7 +20,7 @@
 // of its words, since a width left to the text cannot be eased from one to the next. Where
 // it is and how wide are set before it is marked as shown, so that it comes in where it
 // belongs and does not travel there.
-var MARK = 'data-figmod-word-count';
+var MARK = 'data-figmod-letter-count';
 var SHOWN = 'data-shown';
 var GAP = 8;
 var words = new Intl.Segmenter(undefined, { granularity: 'word' });
@@ -36,11 +37,22 @@ function count(texts) {
   return counted;
 }
 
-// "128 words · 742 characters", with a plus after a number that is of a part only.
+// How long the words take to read, at the pace of silent reading in English: in seconds
+// under a minute, which most of an interface's text is, and in minutes from there.
+var PACE = 238;
+
+function reading(count, more) {
+  var seconds = Math.max(1, Math.round(count / PACE * 60));
+  return (seconds < 60 ? seconds + (more ? '+' : '') + ' sec' : Math.round(seconds / 60) + (more ? '+' : '') + ' min') + ' read';
+}
+
+// "128 words · 742 characters · 32 sec read", with a plus after a number that is of a part only.
 function say(counted, more) {
   function part(n, one, many) { return number.format(n) + (more ? '+' : '') + ' ' + (n === 1 && !more ? one : many); }
-  var said = part(counted.words, 'word', 'words');
-  return figmod.options.characters ? said + ' · ' + part(counted.characters, 'character', 'characters') : said;
+  var said = [part(counted.words, 'word', 'words')];
+  if (figmod.options.characters) said.push(part(counted.characters, 'character', 'characters'));
+  if (figmod.options.reading) said.push(reading(counted.words, more));
+  return said.join(' · ');
 }
 
 // Where the element's middle and its top are to be, or null where there is no toolbar.

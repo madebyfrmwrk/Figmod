@@ -495,6 +495,32 @@ There is no build step and no test suite for the proxy and payload. Check change
       layer further up is the last of its own, and the rows out of view are not in the page.
     - **On hover** is asked of `[data-fpl-scroll-y]`, the panel’s scroller: the grid is only
       as tall as its rows.
+  - **Hidden and locked layers** (`layer-states`, 20 December 2026), a stylesheet alone. A
+    row’s lock holds the icon `[data-testid="locked-icon"]` while its layer is locked and
+    its eye `[data-testid="hidden-icon"]` while it is hidden, pointer over it or not (seen
+    live); a layer that is only inside one has a dot with no test id, and is not marked. The
+    icon is given Figma’s `--color-icon-warning` (#f7d15f) or `--color-icon-danger`
+    (#fca397) through `--fpl-icon-color`. **The row’s tint is the row’s own tokens**, not
+    anything drawn: a row’s fill and the plate behind its icon are painted in `--color-bg`,
+    `--color-bg-hover`, and selected in `--color-bg-selected` or
+    `--color-bg-selected-secondary` (through a hashed variable Figma’s rules set from them),
+    so the plugin gives the row those four as `color-mix()` of the panel’s colour and the
+    icon’s: 14% of it at rest and under the pointer, 24% and 32% selected. The panel’s
+    colours are kept in variables on the panel, since a token cannot be mixed from itself.
+    The selected ones were added when the owner saw the accent take a marked row over: read
+    back live, the fills went from #32394d and #394360 to reds. Nothing is put on the row,
+    so the indent guides’ `::after` is left alone, and nothing reaches the canvas, whose
+    colours Figma takes from `<body>`.
+    - **The lock at rest is where the eye would be.** Figma has the end of a row as two
+      boxes in a sticky grid (seen live): one for the row under the pointer, with a
+      gridcell for the lock and one for the eye, `display: none` at rest, and one for the
+      row at rest, with what is set alone. So a locked layer at rest had its lock a place
+      short of the edge and a gap after it, which the owner found odd. The lock in the box
+      at rest (the one with no eye in it) is moved the eye’s 24px over, and since the two
+      boxes are swapped, not changed, each lock is brought to its place by a keyframe
+      animation as its box comes to be shown, and the eye fades in. A layer that is hidden
+      too has its eye at rest and its lock stays. A row comes into the page out of sight
+      (the grid makes 20 beyond the view), so the animation of a row arriving is not seen.
   - **Full layer names** (`layer-names`). Figma does not shorten a long name: the panel
     scrolls sideways and the name runs under its edge, and Figma has no tooltip of its own
     there (seen live). A name is the element whose test id ends `-layers-panel-row`, which is
@@ -558,9 +584,10 @@ There is no build step and no test suite for the proxy and payload. Check change
       owner asked for it on first trying the plugin: it had counted the whole layer.
     - 2,000 layers at most are gone through, breadth first, and a hidden layer is passed
       over with what is in it.
-  - **Word count** (`word-count`) asks twice a second, counts with `Intl.Segmenter` (words
+  - **Letter count** (`letter-count`; it was `word-count` until the owner renamed it, before
+    any release had it) asks twice a second, counts with `Intl.Segmenter` (words
     as the text’s language has them, a character as a grapheme, line ends left out) and
-    says so on an element of its own on `<body>`. It is placed by the script, 8px from
+    says so on an element of its own on `<body>`. With `reading` on it adds how long the words take to read, at 238 words a minute (the measured pace of silent reading in English): in seconds under a minute, in minutes from there. It is placed by the script, 8px from
     `[data-testid="design-toolbelt-wrapper"]` on the canvas’s side and in its middle, past
     `[data-secondary-toolbelt]` where that shows, and at the foot of `#fullscreen-root > .view`
     beside a toolbar that stands (`#fullscreen-root` itself has no height). Not by a CSS
