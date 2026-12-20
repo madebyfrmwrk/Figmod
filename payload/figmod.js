@@ -1091,6 +1091,12 @@
   // its menus can, editing a file among it, so a plugin names a view from a list kept here
   // and never an action. It answers whether the action was run.
   //
+  // figmod.framePresets() is the list of sizes Figma offers for a new frame while its Frame
+  // tool is the one in hand, every group of them, open or not: [{ group, name, width,
+  // height }], or null while the list is not in the page. figmod.chooseFramePreset(n) has
+  // Figma make a frame of the nth, as a click on its row does, and only on the user's own
+  // press of a key or a button.
+  //
   // figmod.exportDefaults({ vector, frame, image, text }) names what the Export section's
   // "+" is to add for each kind of layer, { format, size }: the format 'png', 'jpg', 'svg'
   // or 'pdf', and for the first two a size as Figma's own row takes one typed ('2x', '512w',
@@ -1182,6 +1188,81 @@
       var actions = figmaActions();
       if (!actions || (actions.can && !actions.can(VIEWS[view]))) return false;
       actions.run(VIEWS[view], { source: 'toolbar' });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---- the Frame tool's sizes ----
+  // With the Frame tool in hand the right panel lists sizes for a new frame, in groups of
+  // which one is open at a time. The panel hands each group's list its sizes and one
+  // function, onSelectPreset, which a click on a row calls with that row's size and which
+  // makes the frame. React keeps what each group was handed whether it is open or not, so
+  // all of them are read from the record of what holds the groups, found from the panel's
+  // heading upward by the shape of what it was handed.
+  //
+  // A plugin is given the sizes as words and numbers. The sizes themselves, and the
+  // function, stay here: a plugin names one by its place in the list it was last given, and
+  // Figma's own function is called with Figma's own size. Only while the browser says the
+  // user has just pressed something (a plugin cannot have frames made by itself), and with
+  // the list looked for again, so that nothing is called that is no longer in the page.
+  var PRESETS_HEAD = '[class*="frame_presets--panelTitleRowOuter--"]';
+
+  // The groups as the panel handed them on: [{ name, sizes, choose }], or null.
+  function presetGroups() {
+    var head = document.querySelector(PRESETS_HEAD);
+    if (!head) return null;
+    var key = Object.keys(head).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
+    for (var fiber = key && head[key], up = 0; fiber && up < 12; fiber = fiber.return, up++) {
+      var groups = presetGroupsOf(fiber.memoizedProps);
+      if (groups) return groups;
+      // What holds the groups is beside the heading, under the same record.
+      for (var child = fiber.child; child; child = child.sibling) {
+        groups = presetGroupsOf(child.memoizedProps);
+        if (groups) return groups;
+      }
+    }
+    return null;
+  }
+
+  // What a record was handed, if it is the groups: elements whose second part holds a list
+  // with sizes and the function that makes a frame of one.
+  function presetGroupsOf(props) {
+    var held = props && props.children;
+    if (!Array.isArray(held) || !held.length) return null;
+    var groups = [];
+    for (var i = 0; i < held.length; i++) {
+      var parts = held[i] && held[i].props && held[i].props.children;
+      var list = Array.isArray(parts) && parts[1] && parts[1].props && parts[1].props.children && parts[1].props.children.props;
+      if (!list || !Array.isArray(list.framePresets) || typeof list.onSelectPreset !== 'function') return null;
+      groups.push({ name: String(held[i].key), sizes: list.framePresets, choose: list.onSelectPreset });
+    }
+    return groups;
+  }
+
+  // Every size as [group, size, choose], in the panel's order.
+  function presetList() {
+    var groups = presetGroups(), all = [];
+    (groups || []).forEach(function (group) {
+      group.sizes.forEach(function (size) { all.push([group.name, size, group.choose]); });
+    });
+    return groups ? all : null;
+  }
+
+  function framePresets() {
+    try {
+      var all = presetList();
+      return all && all.map(function (one) {
+        var size = one[1];
+        return { group: one[0], name: String(typeof size.i18nName === 'function' ? size.i18nName() : size.name), width: Number(size.width), height: Number(size.height) };
+      });
+    } catch (e) { return null; }
+  }
+
+  function chooseFramePreset(n) {
+    try {
+      var all = navigator.userActivation && navigator.userActivation.isActive ? presetList() : null;
+      if (!all || !Number.isInteger(n) || !all[n]) return false;
+      all[n][2](all[n][1]);
       return true;
     } catch (e) { return false; }
   }
@@ -1380,6 +1461,8 @@
       selectedText: function () { return plugin.running ? selectedText() : null; },
       memory: function () { return plugin.running ? memory() : null; },
       show: function (view) { return plugin.running ? show(view) : false; },
+      framePresets: function () { return plugin.running ? framePresets() : null; },
+      chooseFramePreset: function (n) { return plugin.running ? chooseFramePreset(n) : false; },
       exportDefaults: function (map) {
         plugin.exports = plugin.running ? exportsChecked(map) : null;
         syncExports();

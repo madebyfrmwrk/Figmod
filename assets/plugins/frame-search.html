@@ -1,0 +1,37 @@
+<!doctype html>
+<html data-figmod-plugins="frame-search">
+<meta charset="utf-8">
+<title>Frame size search</title>
+<link rel="stylesheet" href="preview.css">
+<!-- The plugin's own stylesheet draws the field and what it finds. -->
+<link rel="stylesheet" href="../../plugins/frame-search/plugin.css">
+<style>
+  /* The right panel with the Frame tool in hand: its heading as Figma has it (40px, read from
+   * the live panel, which is 314px wide), then the plugin's field with something typed and
+   * the sizes found, marked up as plugin.js makes them. The colours are Figma's own in dark
+   * mode, the accent's for text among them. */
+  html { --color-icon: #ffffff; --color-bg-secondary: #383838; --color-text-tertiary: #ffffff66; --color-text-brand: #7cc4f8; --color-border-selected: #0c8ce9; --color-icon-secondary: #ffffffb2; }
+  .panel { width: 314px; }
+  h2 { height: 40px; margin: 0; padding-left: 16px; font: inherit; font-weight: 550; line-height: 40px; }
+  /* The field as it is while typed in: the text, and no placeholder. */
+  [data-figmod-frame-search] .typed { flex: 1; }
+</style>
+
+<div class="panel">
+  <h2>Frame</h2>
+  <div data-figmod-frame-search data-searching>
+    <label>
+      <!-- Figma's own magnifier, as plugin.js has it. -->
+      <svg viewBox="0 0 24 24"><path d="M11.5 6a5.5 5.5 0 0 1 4.226 9.019l2.127 2.127a.5.5 0 1 1-.707.707l-2.127-2.127A5.5 5.5 0 1 1 11.5 6m0 1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9"/></svg>
+      <span class="typed">iphone 16</span>
+    </label>
+    <ol>
+      <li data-group>Phone</li>
+      <li><button type="button" data-marked><span data-name><mark>iPhone</mark> <mark>16</mark> &amp; 17 Pro</span><span data-size>402 × 874</span></button></li>
+      <li><button type="button"><span data-name><mark>iPhone</mark> <mark>16</mark></span><span data-size>393 × 852</span></button></li>
+      <li><button type="button"><span data-name><mark>iPhone</mark> <mark>16</mark> &amp; 17 Pro Max</span><span data-size>440 × 956</span></button></li>
+      <li><button type="button"><span data-name><mark>iPhone</mark> <mark>16</mark> Plus</span><span data-size>430 × 932</span></button></li>
+    </ol>
+  </div>
+</div>
+</html>

@@ -1,0 +1,98 @@
+/* Frame size search: the field plugin.js puts under the heading of the panel that lists
+ * sizes for a new frame, and the list of what it finds.
+ *
+ * The field is Figma's own Find field, measured in the left panel (21 December 2026): 24px
+ * high, the panel's second grey, 5px at the corners and no border; its magnifier in a box
+ * of 24px with the text straight after it, 7px short of the field's end; and a line of 1px
+ * round it, in the colour of a selection, while it has the focus.
+ * While there is something in it, Figma's own list, which is what follows, is not shown,
+ * and ours is: a row a size, 32px, its name and its width and height where Figma's rows
+ * have theirs, under the name of its group. What matched is in the accent's colour for
+ * text. The row that Return would choose has the fill of one under the pointer.
+ */
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search][data-searching] + [role="group"] {
+  display: none;
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] > label {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 24px;
+  margin: 0 8px 8px;
+  border-radius: 5px;
+  background-color: var(--color-bg-secondary);
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] > label:focus-within {
+  outline: 1px solid var(--color-border-selected);
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] > label > svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: var(--color-icon);
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 7px 0 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: text;
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] input::placeholder {
+  color: var(--color-text-tertiary);
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] > ol {
+  display: none;
+  margin: 0;
+  padding: 0 0 12px;
+  list-style: none;
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search][data-searching] > ol {
+  display: block;
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] li[data-group],
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] li[data-none] {
+  height: 32px;
+  padding: 0 8px;
+  color: var(--color-text-secondary);
+  line-height: 32px;
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] li > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px 0 24px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] li > button:hover,
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] li > button[data-marked] {
+  background-color: var(--color-bg-hover);
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] [data-name] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] [data-size] {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] mark {
+  background: none;
+  color: var(--color-text-brand);
+}

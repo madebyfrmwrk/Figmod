@@ -430,6 +430,43 @@ There is no build step and no test suite for the proxy and payload. Check change
     plugin stops. The registry is deleted at `DOMContentLoaded`, and answers each id once. A
     script is refused if it has `</script` or `<!--` in it or is not, by itself, a function’s
     body (compiled, never run): text that closed the function early would run in every page.
+  - **Frame size search** (`frame-search`, 21 December 2026): a field over the sizes the
+    right panel lists while the Frame tool is in hand, which the owner asked for, with
+    what matches in the accent’s colour.
+    - **Figma’s panel** (`FramePresetPanel`, read in its code and seen live): a heading
+      (`[class*="frame_presets--panelTitleRowOuter--"]`, 40px) and after it a
+      `[role="group"]` of nine groups, of which **one is open at a time**: which is a
+      preference (`editorPreferences().expandedFramePresetType`). So Figma’s own rows
+      cannot be filtered across groups, and the plugin lists what it finds itself.
+    - **Every group’s sizes are in React’s records whether open or not**: each group’s
+      element holds a list handed `framePresets` (objects with `name`, `i18nName()`,
+      `width`, `height`) and `onSelectPreset`, the function a row’s click calls, which
+      makes the frame (`createFrame`, in a user action named `select-frame-preset`).
+      `presetGroups` in `figmod.js` finds what holds the groups from the heading’s
+      record upward, by that shape. Seen live: 73 sizes in nine groups.
+    - **`figmod.framePresets()`** hands a plugin the sizes as words and numbers, and
+      **`figmod.chooseFramePreset(n)`** calls Figma’s function with Figma’s size: the
+      list is found again at the call, and only while
+      `navigator.userActivation.isActive`, so a plugin cannot have frames made by
+      itself. The second thing of ours that leads to a write in a document, after
+      export defaults, and by Figma’s code as that is.
+    - **The plugin’s field and list are its own elements**, put after the heading; while
+      something is typed Figma’s `[role="group"]`, the next element, is not displayed.
+      A word is looked for in a name, and in a width and height only if it is three or
+      more figures (“1920”, “402x874”): one figure was in nearly every size. Marked
+      with `<mark>` elements built as nodes, never markup, in `--color-text-brand`. The
+      arrows move a mark, Return chooses, Esc empties and then leaves.
+    - Run in headless Chrome on a mock of the panel with the 73 real sizes: every
+      search, the arrows, Return, Esc, a click, and markup typed. Rows are laid out
+      where Figma’s are (32px, names 24px in, measured live).
+    - **The field is Figma’s Find field, measured** in the left panel when the owner
+      asked whether the heights matched (they did, 24px): a `<textarea>` in a box of
+      `--color-bg-secondary` with 5px corners and no border, the magnifier in a 24px
+      box in `--color-icon`, the text straight after it and 7px short of the end, and
+      `outline: 1px solid` in the selection’s colour on focus. Ours had a smaller icon
+      in a dimmer grey and a border for the focus.
+    - The owner typed in it in Figma and it worked (21 December 2026): what is typed
+      stays in the field. No key was sent by us.
   - **Present and Preview buttons** (`prototype-buttons`, 21 December 2026). At the head
     of the right panel Figma has one play button and a menu’s arrow
     (`prototype-view-flyout` in its code): the button runs `present-as-prototype` or
