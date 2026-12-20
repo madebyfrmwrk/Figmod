@@ -1,25 +1,58 @@
 import SwiftUI
 
-/// The "Plugins" page: what the plugins the app was built with are, who wrote each, and a
-/// switch to turn each on. A plugin that is on shows its options under it.
+/// The "Plugins" page: the plugins the app was built with, a card each, with a picture of what
+/// the plugin does, who wrote it and a switch to turn it on. A plugin's options open in a
+/// sheet from its card.
 struct PluginsView: View {
     @EnvironmentObject private var settings: InterfaceSettings
 
+    @State private var search = ""
+    /// The plugin whose options are open.
+    @State private var configuring: Plugin?
+
+    /// The plugins the search leaves: all of them while nothing is searched for.
+    private var shown: [Plugin] {
+        let wanted = search.trimmingCharacters(in: .whitespaces)
+        guard !wanted.isEmpty else { return Plugin.all }
+        return Plugin.all.filter { plugin in
+            ([plugin.name, plugin.description] + plugin.authors.map(\.name)).contains { $0.localizedCaseInsensitiveContains(wanted) }
+        }
+    }
+
     var body: some View {
         PageLayout {
-            ForEach(Plugin.all) { plugin in
-                PageSection {
-                    PluginRow(plugin: plugin, isOn: isEnabled(plugin))
-                    if isEnabled(plugin).wrappedValue {
-                        ForEach(plugin.options) { option in
-                            Divider()
-                            row(for: option, of: plugin)
-                        }
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Plugins")
+                        .font(.title2.weight(.semibold))
+                    Text("Small additions to Figma, each written by someone who wanted it and read by us before it shipped. Turn on the ones you want.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                TextField("Search", text: $search)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: PluginMetrics.searchWidth)
+            }
+
+            if shown.isEmpty {
+                Text("No plugin matches “\(search)”.")
+                    .foregroundStyle(.secondary)
+            } else {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: PluginMetrics.cardWidth), spacing: PluginMetrics.gap, alignment: .top)],
+                    spacing: PluginMetrics.gap
+                ) {
+                    ForEach(shown) { plugin in
+                        PluginCard(plugin: plugin, isOn: isEnabled(plugin)) { configuring = plugin }
                     }
                 }
             }
         }
         .navigationTitle("Plugins")
+        .sheet(item: $configuring) { plugin in
+            PluginOptionsSheet(plugin: plugin)
+        }
     }
 
     private func isEnabled(_ plugin: Plugin) -> Binding<Bool> {
@@ -29,14 +62,132 @@ struct PluginsView: View {
             settings.plugins[plugin.id, default: PluginState()].isEnabled = isEnabled
         }
     }
+}
 
-    /// An option's row: a switch, or a menu of its choices.
+/// A plugin's card: its picture over its name, what it does and who wrote it, with its switch
+/// and, where it has options, the button that opens them.
+private struct PluginCard: View {
+    let plugin: Plugin
+    @Binding var isOn: Bool
+    let configure: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            picture
+                .aspectRatio(16 / 9, contentMode: .fit)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Text(plugin.name)
+                            .font(.headline)
+                            .lineLimit(1)
+                        if plugin.isVerified {
+                            Image(systemName: "checkmark.seal.fill")
+                                .foregroundStyle(.blue)
+                                .help("Made by Frmwrk")
+                                .accessibilityLabel("Verified: made by Frmwrk")
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if !plugin.options.isEmpty {
+                        Button(action: configure) {
+                            Image(systemName: "gearshape")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Options")
+                        .accessibilityLabel("Options for \(plugin.name)")
+                    }
+                    Toggle(plugin.name, isOn: $isOn)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.mini) // the size a form gives its switches
+                }
+                // Two lines in every card, so that the cards of a row are one height. All of
+                // a longer one is in its tooltip.
+                Text(plugin.description)
+                    .font(.rowSubtitle)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2, reservesSpace: true)
+                    .help(plugin.description)
+                HStack(spacing: 4) {
+                    Text("By")
+                        .foregroundStyle(.secondary)
+                    ForEach(Array(plugin.authors.enumerated()), id: \.offset) { index, author in
+                        if let profile = author.profile {
+                            Link(author.name + (index < plugin.authors.count - 1 ? "," : ""), destination: profile)
+                        }
+                    }
+                }
+                .font(.rowSubtitle)
+            }
+            .padding(PluginMetrics.cardPadding)
+        }
+        .background(.fill.quaternary)
+        .clipShape(RoundedRectangle(cornerRadius: PluginMetrics.cardRadius))
+    }
+
+    /// The plugin's picture, or the page's own mark where it has none.
     @ViewBuilder
-    private func row(for option: Plugin.Option, of plugin: Plugin) -> some View {
+    private var picture: some View {
+        if let preview = plugin.preview {
+            Image(nsImage: preview)
+                .resizable()
+                .accessibilityHidden(true)
+        } else {
+            Rectangle()
+                .fill(.fill.tertiary)
+                .overlay {
+                    Image(systemName: "puzzlepiece.extension.fill")
+                        .font(.system(size: 28))
+                        .foregroundStyle(.tertiary)
+                }
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The sheet a plugin's options are set in: what the plugin is, and a row for each option, a
+/// switch or a menu of its choices. They can be set while the plugin is off, and are kept.
+private struct PluginOptionsSheet: View {
+    let plugin: Plugin
+
+    @EnvironmentObject private var settings: InterfaceSettings
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PluginMetrics.sheetMargin) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(plugin.name)
+                    .font(.headline)
+                Text(plugin.description)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            PageSection {
+                ForEach(plugin.options) { option in
+                    if option.id != plugin.options.first?.id {
+                        Divider()
+                    }
+                    row(for: option)
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(PluginMetrics.sheetMargin)
+        .frame(width: PluginMetrics.sheetWidth)
+        .onExitCommand { dismiss() }
+    }
+
+    @ViewBuilder
+    private func row(for option: Plugin.Option) -> some View {
         switch option.kind {
         case .boolean(let standard):
             ToggleRow(title: option.title, subtitle: option.description, isOn: Binding {
-                if case .boolean(let isOn) = value(of: option, in: plugin) { isOn } else { standard }
+                if case .boolean(let isOn) = value(of: option) { isOn } else { standard }
             } set: { isOn in
                 settings.plugins[plugin.id, default: PluginState()].options[option.id] = .boolean(isOn)
             })
@@ -47,7 +198,7 @@ struct PluginsView: View {
                     Spacer(minLength: 0)
                     Picker(option.title, selection: Binding {
                         // A choice the plugin no longer offers is the one it starts with.
-                        if case .choice(let choice) = value(of: option, in: plugin), choices.contains(where: { $0.value == choice }) {
+                        if case .choice(let choice) = value(of: option), choices.contains(where: { $0.value == choice }) {
                             choice
                         } else {
                             standard
@@ -67,38 +218,19 @@ struct PluginsView: View {
     }
 
     /// What the user set an option to, if they have.
-    private func value(of option: Plugin.Option, in plugin: Plugin) -> PluginValue? {
+    private func value(of option: Plugin.Option) -> PluginValue? {
         settings.plugins[plugin.id]?.options[option.id]
     }
 }
 
-/// A plugin's own row: its name over what it does and who wrote it, and its switch.
-private struct PluginRow: View {
-    let plugin: Plugin
-    @Binding var isOn: Bool
-
-    var body: some View {
-        PageRow {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    RowTitle(title: plugin.name, subtitle: plugin.description)
-                    HStack(spacing: 4) {
-                        Text("By")
-                            .foregroundStyle(.secondary)
-                        ForEach(Array(plugin.authors.enumerated()), id: \.offset) { index, author in
-                            if let profile = author.profile {
-                                Link(author.name + (index < plugin.authors.count - 1 ? "," : ""), destination: profile)
-                            }
-                        }
-                    }
-                    .font(.rowSubtitle)
-                }
-                Spacer(minLength: 0)
-                Toggle(plugin.name, isOn: $isOn)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.mini) // the size a form gives its switches
-            }
-        }
-    }
+private enum PluginMetrics {
+    /// The narrowest a card is: the grid has as many across as fit at that.
+    static let cardWidth: CGFloat = 240
+    static let gap: CGFloat = 12
+    static let cardPadding: CGFloat = 12
+    /// A section's plate has this radius.
+    static let cardRadius: CGFloat = 12.5
+    static let searchWidth: CGFloat = 180
+    static let sheetMargin: CGFloat = 20
+    static let sheetWidth: CGFloat = 470
 }

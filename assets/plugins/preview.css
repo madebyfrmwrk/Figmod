@@ -1,0 +1,83 @@
+/* The look the plugins' pictures share: a piece of Figma's interface in its dark mode, drawn at
+ * Figma's own sizes and shown at one and a half times them, in a 480 × 270 page that
+ * scripts/plugin-preview.sh renders at 2x. CLAUDE.md has the guidelines.
+ *
+ * The tokens are Figma's own values in dark mode, under its names, so that a plugin's real
+ * stylesheet can be linked into its picture and draws there as it does in Figma.
+ */
+html {
+  width: 480px;
+  height: 270px;
+  overflow: hidden;
+  background: var(--color-bg);
+  --color-bg: #2c2c2c;
+  --color-bg-hover: #383838;
+  --color-bg-selected: #394360;
+  --color-border: #444444;
+  --color-bordertranslucentstrong: #ffffff33;
+  --color-text: #ffffff;
+  --color-text-secondary: #ffffffb2;
+  --color-icon-tertiary: #ffffff66;
+  --spacer-1: 4px;
+  --spacer-2: 8px;
+  --radius-medium: 5px;
+}
+
+body {
+  margin: 0;
+  zoom: 1.5;
+  color: var(--color-text);
+  font: 450 11px/16px Inter, -apple-system, "SF Pro Text", sans-serif;
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The picture runs off its foot, as a panel does, under a fade to the panel's own colour. */
+html::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  height: 25%;
+  background: linear-gradient(to bottom, transparent, var(--color-bg));
+  pointer-events: none;
+}
+
+/* The Layers panel: Figma's grid of rows, a layer each, 32px tall. A row is marked up as
+ * Figma's is (role, aria-level, the indent as an inline variable), which is what a plugin's
+ * stylesheet finds it by. */
+[data-testid="objects-panel"] {
+  position: relative;
+  padding-top: var(--spacer-1);
+}
+[role="row"] {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 var(--spacer-2);
+  white-space: nowrap;
+}
+/* A row's fill: there under every row, and coloured on the one hovered or selected. */
+[role="row"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--spacer-1) var(--spacer-2);
+  border-radius: var(--radius-medium);
+}
+[role="row"][data-hovered]::before { background: var(--color-bg-hover); }
+[role="row"][data-selected]::before { background: var(--color-bg-selected); }
+.indent { flex: none; width: var(--internal_only_do_not_use_fpl-indent-width, 0px); }
+/* The chevron's place, 24px, whether the layer has one or not, then the layer's icon. */
+.caret, .icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--color-icon-tertiary);
+  stroke-width: 1;
+}
+.icon { margin-left: -4px; stroke: var(--color-text-secondary); }
+.name { margin-left: 4px; }

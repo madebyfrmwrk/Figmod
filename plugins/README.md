@@ -21,7 +21,7 @@ Two to copy from:
 4. Check it: `node scripts/check-plugins.js`.
 5. Open a pull request with the plugin template (add `?template=plugin.md` to the address of the page that opens it).
 
-The Mac app shows whatever is in this folder when it is built, so a plugin needs no Swift: its row, its switch and its options are drawn from the manifest.
+The Mac app shows whatever is in this folder when it is built, so a plugin needs no Swift: its card, its switch and its options are drawn from the manifest. A plugin written by the project itself (`madebyfrmwrk` among its authors) is marked as verified there.
 
 ## The folder
 
@@ -30,9 +30,12 @@ plugins/my-plugin/
   plugin.json    what it is, who wrote it, its options
   plugin.css     optional
   plugin.js      optional
+  preview.png    the picture on the plugin’s card in the app
 ```
 
-Those three names and nothing else. A plugin has at least one of the stylesheet and the script.
+Those names and nothing else. A plugin has at least one of the stylesheet and the script.
+
+You need not send the picture. It is made when the plugin is merged, by the people who merge it, so that every card in the app is drawn the same way; until it has one, a plugin’s card shows a plain mark. If you want to make it yourself, `CLAUDE.md` has what it is to show, and `scripts/plugin-preview.sh` renders it from a page in `assets/plugins/`.
 
 ## `plugin.json`
 

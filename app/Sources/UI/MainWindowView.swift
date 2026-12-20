@@ -50,21 +50,21 @@ struct MainWindowView: View {
         }
     }
 
-    /// What the sidebar puts the pages under. Home and Plugins come before them all, under
-    /// none, and Supporters has no row: the card at the sidebar's foot opens it.
+    /// What the sidebar puts the pages under. Home comes before them all, under none, and
+    /// Supporters has no row: the card at the sidebar's foot opens it.
     enum PageGroup: String, CaseIterable, Identifiable {
         case interface = "Interface"
         case canvas = "Canvas"
-        case input = "Input"
+        case advanced = "Advanced"
         case help = "Help"
 
         var id: Self { self }
 
         var pages: [Page] {
             switch self {
-            case .interface: return [.interface, .toolbar, .ai, .accessibility]
+            case .interface: return [.interface, .toolbar, .ai, .accessibility, .shortcuts]
             case .canvas: return [.cursor, .selection, .guides]
-            case .input: return [.shortcuts]
+            case .advanced: return [.plugins]
             case .help: return [.walkthroughs, .help]
             }
         }
@@ -94,7 +94,6 @@ struct MainWindowView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $selection) {
                 row(.home)
-                row(.plugins)
                 ForEach(PageGroup.allCases) { group in
                     Section {
                         ForEach(group.pages) { page in row(page) }

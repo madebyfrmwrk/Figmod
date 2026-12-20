@@ -14,8 +14,11 @@ const path = require('path');
 const plugins = require('../proxy/figmod-plugins');
 
 const DIR = path.resolve(process.argv[2] || path.join(__dirname, '..', 'plugins'));
+// The picture the app shows on a plugin's card (scripts/plugin-preview.sh), and its size.
+const PREVIEW = 'preview.png';
+const PREVIEW_SIZE = [960, 540];
 // What a plugin's folder holds, and what plugins/ holds beside the plugins.
-const OWN = ['plugin.json', plugins.FILES.css, plugins.FILES.js];
+const OWN = ['plugin.json', plugins.FILES.css, plugins.FILES.js, PREVIEW];
 const BESIDE = ['README.md'];
 // The at-rules a stylesheet may have: the two that hold rules, and animations of its own.
 const HOLDERS = ['@media', '@supports'];
@@ -112,6 +115,14 @@ function jsProblems(source) {
     .map((name) => plugins.FILES.js + ': names ' + name + ', which a plugin does not use');
 }
 
+// A picture is a PNG of the one size: its first bytes say so, and its width and height follow.
+function previewProblems(file) {
+  const head = fs.readFileSync(file).subarray(0, 24);
+  if (head.length < 24 || head.toString('latin1', 0, 8) !== '\x89PNG\r\n\x1a\n') return [PREVIEW + ' is not a PNG'];
+  const size = [head.readUInt32BE(16), head.readUInt32BE(20)];
+  return size[0] === PREVIEW_SIZE[0] && size[1] === PREVIEW_SIZE[1] ? [] : [PREVIEW + ' is ' + size.join(' × ') + ', not ' + PREVIEW_SIZE.join(' × ')];
+}
+
 const problems = [];
 const report = (id, found) => found.forEach((problem) => problems.push('plugins/' + id + ': ' + problem));
 
@@ -125,6 +136,7 @@ found.forEach((plugin) => {
   const folder = path.join(DIR, plugin.id);
   report(plugin.id, plugin.problems);
   report(plugin.id, fs.readdirSync(folder).filter((name) => name !== '.DS_Store' && !OWN.includes(name)).map((name) => name + ' does not belong in a plugin’s folder'));
+  if (fs.existsSync(path.join(folder, PREVIEW))) report(plugin.id, previewProblems(path.join(folder, PREVIEW)));
   if (!plugin.css && !plugin.js) report(plugin.id, ['has neither ' + plugins.FILES.css + ' nor ' + plugins.FILES.js]);
   ['css', 'js'].filter((which) => plugin[which]).forEach((which) => {
     const source = fs.readFileSync(path.join(folder, plugins.FILES[which]), 'utf8');

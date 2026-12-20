@@ -1,10 +1,15 @@
-import Foundation
+import AppKit
 
 /// A plugin: something more the mod does to Figma, which the user turns on. Each is a folder
 /// of the repository's `plugins/`, written by whoever thought of it, reviewed, and bundled
 /// with the app: a manifest, and the stylesheet or script the proxy puts into Figma's pages.
-/// The app reads the manifest alone, for what to call the plugin and which options to offer.
+/// The app reads the manifest, for what to call the plugin and which options to offer, and
+/// the picture of it beside the manifest.
 struct Plugin: Identifiable {
+    /// The project's own account on GitHub: a plugin with it among its authors is the
+    /// project's, and is marked so.
+    private static let project = "madebyfrmwrk"
+
     /// Who wrote a plugin, by their name and their GitHub login.
     struct Author: Decodable {
         let name: String
@@ -63,6 +68,14 @@ struct Plugin: Identifiable {
     let description: String
     let authors: [Author]
     let options: [Option]
+    /// What the plugin does, shown on a piece of Figma: `preview.png` in its folder, made by
+    /// `scripts/plugin-preview.sh`. A plugin can be without one.
+    let preview: NSImage?
+
+    /// Whether the project itself wrote the plugin.
+    var isVerified: Bool {
+        authors.contains { $0.github.caseInsensitiveCompare(Self.project) == .orderedSame }
+    }
 
     /// The plugins the app was built with, in the order of their ids: every folder of the
     /// bundle's `plugins` whose manifest reads. The proxy asks more of a manifest than its
@@ -72,10 +85,18 @@ struct Plugin: Identifiable {
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("plugins", isDirectory: true),
               let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
         return names.sorted().compactMap { name in
+            let plugin = folder.appendingPathComponent(name, isDirectory: true)
             guard name.wholeMatch(of: /[a-z0-9]+(-[a-z0-9]+)*/) != nil,
-                  let data = try? Data(contentsOf: folder.appendingPathComponent(name).appendingPathComponent("plugin.json")),
+                  let data = try? Data(contentsOf: plugin.appendingPathComponent("plugin.json")),
                   let manifest = try? JSONDecoder().decode(Manifest.self, from: data) else { return nil }
-            return Plugin(id: name, name: manifest.name, description: manifest.description, authors: manifest.authors, options: manifest.options ?? [])
+            return Plugin(
+                id: name,
+                name: manifest.name,
+                description: manifest.description,
+                authors: manifest.authors,
+                options: manifest.options ?? [],
+                preview: NSImage(contentsOf: plugin.appendingPathComponent("preview.png"))
+            )
         }
     }()
 

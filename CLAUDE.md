@@ -22,7 +22,9 @@ payload/figmod-cursors.js  Figma’s cursors as its engine holds them: shapes, n
 plugins/                 the plugins, a folder each; plugins/README.md is the guide to writing one
 scripts/dev.sh           start/stop the proxy and relaunch Figma through it
 scripts/check-plugins.js what CI asks of every plugin
-assets/                  README banner and logo artwork
+scripts/plugin-preview.sh  renders a plugin's picture for the app
+assets/                  README banner and logo artwork; assets/plugins/ has the pages the
+                         plugins' pictures are rendered from
 app/                     the Mac app (Swift 6, SwiftUI, XcodeGen)
 ```
 
@@ -455,6 +457,35 @@ There is no build step and no test suite for the proxy and payload. Check change
     `display: contents`, so its first child’s box is compared with the scroller’s
     (`[data-fpl-scroll-x]`) when the pointer comes over it, and the tooltip is a `title`. A
     title that is not the plugin’s is left alone.
+  - **A plugin’s picture** (`plugins/<id>/preview.png`) is what its card in the app shows.
+    Contributors are not asked for one: it is made when a plugin is merged, so that every
+    card is drawn alike, and a plugin without one shows a plain mark. It is rendered by
+    `scripts/plugin-preview.sh <id>` (Chrome with no window) from `assets/plugins/<id>.html`,
+    which builds on `assets/plugins/preview.css`: Figma’s dark tokens under Figma’s own
+    names, and the Layers panel’s rows marked up as Figma’s are. What a picture is to be:
+    - **960 × 540, a PNG**: a page of 480 × 270 at 2x, 16:9, which is a card’s picture area.
+      The checker refuses any other size.
+    - **One piece of Figma’s interface, with the plugin on**, at its default options: the
+      panel or the part of the canvas the plugin changes, and nothing round it. No window,
+      no app chrome, no pointer.
+    - **At Figma’s own sizes, shown at one and a half times them** (`zoom: 1.5` on the
+      page’s body), so that it reads on a small card. Rows are 32px, an indent 24px, text
+      11px, as measured.
+    - **Stock Figma in dark mode**: the Default theme and Figma’s own blue, not a Figmod
+      theme or accent. A picture is of the plugin, not of the settings it was taken under.
+    - **A stylesheet plugin’s picture links the plugin’s real `plugin.css`**, with the gate
+      and the options as attributes on `<html>`, so the picture cannot drift from what the
+      plugin draws. A script plugin’s effect is drawn by hand (a tooltip, a mark).
+    - **No words about the plugin**: no caption, no arrows, no labels. The card has its name
+      and what it does. The only text is what Figma would show there.
+    - **What the plugin changes is near the middle**, and one row is hovered or selected
+      only where the plugin looks different on it.
+    - **Made-up layers** with plain names (Home, Card, Cover, Title): nothing from a real
+      file, a real person or a real brand.
+    - The page runs off the foot of the picture, as a panel does, under a fade to the
+      colour of what is drawn (`--color-bg` for a panel), which `preview.css` lays over the
+      last quarter. A picture of something on another ground sets that colour for itself.
+      Nothing is cut at the sides that matters.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a
@@ -614,15 +645,21 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   were. Read at most once in ten minutes, however often the page is shown. A long list shows
   its first 54 and a button for the rest.
 - Help & Feedback is troubleshooting, the known limits and the version, written out in
-  `HelpView.swift`. The sidebar is Home and Plugins, then the groups Interface, Canvas, Input and Help.
+  `HelpView.swift`. The sidebar is Home, then the groups Interface, Canvas, Advanced and Help. Shortcuts is under
+  Interface, and Plugins is what Advanced holds.
   Supporters has no row: the card at the sidebar’s foot opens it, and is lit while it is the
   page shown.
-- The Plugins page (`PluginsView`) lists the plugins the app was built with (`Plugin.all`, the
-  manifests in the bundle’s `plugins` folder), a section each: its name, what it does, who
-  wrote it with a link to their GitHub, and a switch. While it is on its options are rows
-  under it, drawn from the manifest: a switch, or a menu as the Shortcuts page’s layout is.
-  `InterfaceSettings.plugins` keeps only what the user changed, and keeps a plugin’s options
-  while it is off. A plugin needs no Swift.
+- The Plugins page (`PluginsView`) has its title and a line on what plugins are, a search
+  field (names, descriptions and authors), and the plugins the app was built with
+  (`Plugin.all`, the manifests in the bundle’s `plugins` folder) as a grid of cards, as many
+  across as fit at 240pt: the plugin’s picture, its name, what it does in two lines (all of
+  it in a tooltip), who wrote it with a link to their GitHub, and a switch. A plugin with
+  `madebyfrmwrk` among its authors has the verified seal beside its name; the rule is in the
+  app, not the manifest, where anyone could claim it. Options are not on the card, so the
+  cards of a row stay one height: a gear button opens them in a sheet
+  (`PluginOptionsSheet`), a switch or a menu each, as the Shortcuts page’s layout is, and
+  they can be set while the plugin is off. `InterfaceSettings.plugins` keeps only what the
+  user changed. A plugin needs no Swift.
 - The AI Features page has a switch that hides all of them and, under it, one a feature
   (`FigmaAIFeature`), on for shown. While all are hidden those show off and cannot be
   changed (the switches alone are disabled, so a long subtitle still opens); the features
