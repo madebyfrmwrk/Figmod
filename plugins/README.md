@@ -8,6 +8,7 @@ Two to copy from:
 - [`layer-states`](layer-states): a stylesheet with two options. Hidden and locked layers marked in the Layers panel.
 - [`layer-names`](layer-names): a script. A tooltip with all of a layer’s name where it runs out of the Layers panel.
 - [`team-tabs`](team-tabs): a script and a stylesheet for the tab strip. The picture of a file’s team on its tab.
+- [`show-keys`](show-keys): a script that listens to the keyboard and the mouse, with two options. Each shortcut and click shown as it is made.
 - [`letter-count`](letter-count): a script that reads the selection, and a stylesheet. The words and characters of the selected text, over the toolbar.
 
 ## Write one

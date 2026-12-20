@@ -1,0 +1,32 @@
+<!doctype html>
+<html data-figmod-plugins="show-keys">
+<meta charset="utf-8">
+<title>Show keys</title>
+<link rel="stylesheet" href="preview.css">
+<!-- The plugin's own stylesheet draws the keys. -->
+<link rel="stylesheet" href="../../plugins/show-keys/plugin.css">
+<style>
+  /* The canvas, with a frame that has just been duplicated, and the shortcut that did it. */
+  html { --color-bg: #1e1e1e; --color-bg-tertiary: #444444; --elevation-200-canvas: 0 0 0.5px #0000004d, 0 1px 3px #00000059, 0 5px 12px #00000040; }
+  body { --color-bg: #2c2c2c; }
+  /* Nothing here runs off the picture's foot, so there is nothing to fade. */
+  html::after { display: none; }
+
+  .frame { position: absolute; top: 28px; width: 96px; height: 64px; border-radius: 2px; background: #2c2c2c; }
+  .frame:nth-of-type(1) { left: 56px; }
+  /* The copy, selected as Figma leaves it: its outline and its four handles, in Figma's blue. */
+  .frame:nth-of-type(2) { left: 168px; outline: 1px solid #0c8ce9; }
+  .frame i { position: absolute; width: 5px; height: 5px; border: 1px solid #0c8ce9; background: #ffffff; }
+  .frame i:nth-of-type(1) { left: -4px; top: -4px; }
+  .frame i:nth-of-type(2) { right: -4px; top: -4px; }
+  .frame i:nth-of-type(3) { left: -4px; bottom: -4px; }
+  .frame i:nth-of-type(4) { right: -4px; bottom: -4px; }
+
+  /* The keys, where plugin.js puts them: 16px in from the window's bottom left. */
+  [data-figmod-show-keys] { position: absolute !important; left: 16px; top: 122px; }
+</style>
+
+<div class="frame"></div>
+<div class="frame"><i></i><i></i><i></i><i></i></div>
+<div data-figmod-show-keys data-shown><kbd>⌘</kbd><kbd>D</kbd></div>
+</html>

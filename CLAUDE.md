@@ -596,9 +596,46 @@ There is no build step and no test suite for the proxy and payload. Check change
     left, and over the message’s card. It comes, goes and changes by the stylesheet’s
     transitions (the owner found it abrupt): it stays on the page while the plugin runs and
     is marked `data-shown`, its width is written out from its words’ width so that it can
-    ease, and where it is and how wide are set before it is marked, so it comes in in place. In a regular expression of a plugin a line or
+    ease, and where it is and how wide are set before it is marked, so it comes in in place.
+    - **It gives way to what Figma puts in its place.** Over the toolbar is where Figma
+      shows its short messages (`[data-testid="visual-bell-root"]`), a tool’s menu, the
+      Actions panel and tooltips, and the count sat over “Copied as PNG” until the owner
+      saw it: placement had been tried against the toolbar’s positions and never against
+      those. They are told all at once, not listed: left alone, what is under the count’s
+      place is the engine’s `<canvas>` (watched live through a message, three kinds of menu,
+      the Actions panel and the bar of selection tools, each of which was on top there), so
+      `document.elementFromPoint` at three points of it must give a canvas or the count is
+      not shown. The count is out of that question, the pointer going through it. It is
+      asked again as the page changes (`figmod.observe`, once a frame), not at the half
+      second. A mode that laid something over all of the canvas would keep it hidden.
+    - **Past the bars Figma leaves on the toolbar**, and still shown, which the owner asked
+      for: `[data-secondary-toolbelt]` and `[data-testid="quick-actions-v2"]` while that is
+      a bar (“Missing 5 layer names”, 40px). The same element is the Actions panel once
+      opened (354px), told by its height, over 100px, and given way to. In a regular expression of a plugin a line or
     paragraph separator is written by its class (`\p{Zl}`), never as an escape that a tool
     may turn into the character itself, which ends the line and the expression with it.
+  - **Show keys** (`show-keys`, 20 December 2026), a script and a stylesheet with nothing of
+    the host’s. A capture `keydown` and `mousedown` on `window`, and the keys as `<kbd>`s in
+    an element of its own on `<body>`, shown for 1.5 s.
+    - **Typing is told from shortcuts by where the focus is**, watched live while the owner
+      did each: with nothing typed the editor keeps the focus in a hidden field of its own,
+      `input.focus-target` (1px wide); while a text layer is edited it is in
+      `div.focus-target[contenteditable]`; a panel’s field is an ordinary `<input>`. So a
+      key without ⌘, ⌥ or ⌃ is shown only while the focus is in that hidden input, and what
+      is typed never is. `focus-target` is a plain class name, not a hashed one.
+    - A key is named by `event.code`, so ⌥D is D and not the sign it types: right on a US
+      layout, and on another it is the US letter of that place.
+    - A right or middle click always, a left click with a key held (“⇧ Click”), which turns
+      to “Drag” once it has travelled 4px; every click or none by `clicks`.
+    - `position` is a corner of the window (16px in; the default is its bottom left, the
+      owner’s choice) or of the canvas (from `#left-panel-container` and
+      `[data-testid="properties-panel"]`, 32px in to clear the rulers), and past the toolbar
+      where that lies across the corner. The page’s top is under the tab strip, which is
+      another page.
+    - What Figma’s main process takes before a page (⌘W, ⌘T, ⌘ and a digit, see below) is
+      never seen, so never shown. It shows the keys pressed, not the action: a shortcut
+      changed in Figmod shows as pressed. No key or click is sent by us to try it, which
+      would be input into Figma: the owner tried it.
 - **⌘W cannot be asked about** (looked into for a plugin, 20 December 2026, in
   `Figma.app/Contents/Resources/app.asar`, `main.js`). Figma’s main process takes the key in
   `before-input-event` on a tab’s web contents, from a table of its own

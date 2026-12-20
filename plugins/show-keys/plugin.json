@@ -1,0 +1,74 @@
+{
+  "name": "Show keys",
+  "description": "Shows each shortcut and click as you make it, for anyone watching your screen.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "position",
+      "type": "select",
+      "title": "Position",
+      "description": "A corner of the Figma window, or a corner of the canvas inside it.",
+      "default": "window-bottom-left",
+      "choices": [
+        {
+          "value": "window-bottom-left",
+          "title": "Bottom left of the window"
+        },
+        {
+          "value": "window-bottom-right",
+          "title": "Bottom right of the window"
+        },
+        {
+          "value": "window-top-left",
+          "title": "Top left of the window"
+        },
+        {
+          "value": "window-top-right",
+          "title": "Top right of the window"
+        },
+        {
+          "value": "canvas-bottom-left",
+          "title": "Bottom left of the canvas"
+        },
+        {
+          "value": "canvas-bottom-right",
+          "title": "Bottom right of the canvas"
+        },
+        {
+          "value": "canvas-top-left",
+          "title": "Top left of the canvas"
+        },
+        {
+          "value": "canvas-top-right",
+          "title": "Top right of the canvas"
+        }
+      ]
+    },
+    {
+      "id": "clicks",
+      "type": "select",
+      "title": "Mouse clicks",
+      "description": "A right or middle click, and a click with a key held, or every click, or none.",
+      "default": "some",
+      "choices": [
+        {
+          "value": "some",
+          "title": "Right, middle and with a key"
+        },
+        {
+          "value": "all",
+          "title": "Every click"
+        },
+        {
+          "value": "none",
+          "title": "None"
+        }
+      ]
+    }
+  ]
+}

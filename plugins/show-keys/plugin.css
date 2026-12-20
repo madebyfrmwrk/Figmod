@@ -1,0 +1,48 @@
+/* Show keys: the plugin's own element, which plugin.js puts on <body> and places in a part of
+ * the canvas. Each key is a cap of its own, large enough to be read in a recording, in
+ * Figma's tokens so that it follows the theme. The pointer goes through it to the canvas.
+ *
+ * It is on the page while the plugin runs and seen while it is marked as shown: it comes in
+ * rising 4px as it clears and goes the same way back.
+ */
+html[data-figmod-plugins~="show-keys"]:not([data-figmod-off]) [data-figmod-show-keys] {
+  position: fixed;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 10px;
+  background-color: var(--color-bg);
+  box-shadow: var(--elevation-200-canvas);
+  translate: 0 4px;
+  opacity: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.15s ease-out, translate 0.15s ease-out;
+}
+html[data-figmod-plugins~="show-keys"]:not([data-figmod-off]) [data-figmod-show-keys][data-shown] {
+  translate: 0 0;
+  opacity: 1;
+}
+html[data-figmod-plugins~="show-keys"]:not([data-figmod-off]) [data-figmod-show-keys] > kbd {
+  box-sizing: border-box;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: var(--color-bg-tertiary);
+  color: var(--color-text);
+  font-family: var(--text-body-medium-font-family, Inter, sans-serif);
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 30px;
+  text-align: center;
+}
+
+/* Nothing moves for someone who has asked the system for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-figmod-plugins~="show-keys"]:not([data-figmod-off]) [data-figmod-show-keys] {
+    transition: none;
+  }
+}
