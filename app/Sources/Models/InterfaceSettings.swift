@@ -152,6 +152,7 @@ enum FigmaAIFeature: String, CaseIterable, Identifiable {
     case visualSearch = "visual-search"
     case make
     case mcp
+    case homePrompt = "home-prompt"
 
     var id: Self { self }
 }

@@ -1841,8 +1841,13 @@ html[data-figmod-ai-hidden~="image-tools"][data-figmod-ai-hidden~="visual-search
 html[data-figmod-ai-hidden~="add-interactions"]:not([data-figmod-off]) .propertiesPanel:has(> div > div > [data-figmod-ai="add-interactions"]),
 html[data-figmod-ai-hidden~="make"]:not([data-figmod-off]) .propertiesPanel:has(> div > div > [data-figmod-ai="make"]) { display: none !important; }
 
+/* Home, the file browser. Over the files there is a box to describe a file in for Figma to
+ * make, in a shelf of its own with its padding, which Figma gives a test id. Nothing is left
+ * where it was: the shelf is all there is of it. */
+html[data-figmod-ai-hidden~="home-prompt"]:not([data-figmod-off]) [data-testid="make-prompt-box-shelf"] { display: none !important; }
+
 /* The main menu's AI balance is no one feature's: it goes when every one of them is hidden. */
-html[data-figmod-ai-hidden~="agents"][data-figmod-ai-hidden~="canvas-agents"][data-figmod-ai-hidden~="suggestions"][data-figmod-ai-hidden~="image-tools"][data-figmod-ai-hidden~="text-tools"][data-figmod-ai-hidden~="rename-layers"][data-figmod-ai-hidden~="add-interactions"][data-figmod-ai-hidden~="visual-search"][data-figmod-ai-hidden~="make"][data-figmod-ai-hidden~="mcp"]:not([data-figmod-off]) [data-testid="main-menu"] [id^="mainMenu.ai-balance-"] { display: none !important; }
+html[data-figmod-ai-hidden~="agents"][data-figmod-ai-hidden~="canvas-agents"][data-figmod-ai-hidden~="suggestions"][data-figmod-ai-hidden~="image-tools"][data-figmod-ai-hidden~="text-tools"][data-figmod-ai-hidden~="rename-layers"][data-figmod-ai-hidden~="add-interactions"][data-figmod-ai-hidden~="visual-search"][data-figmod-ai-hidden~="make"][data-figmod-ai-hidden~="mcp"][data-figmod-ai-hidden~="home-prompt"]:not([data-figmod-off]) [data-testid="main-menu"] [id^="mainMenu.ai-balance-"] { display: none !important; }
 
 /* Figma MCP: the section the Design tab has for it while nothing is selected. */
 html[data-figmod-ai-hidden~="mcp"]:not([data-figmod-off]) [data-onboarding-key="design-mode-mcp-agents-panel-callout-target"] { display: none !important; }

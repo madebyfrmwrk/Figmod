@@ -40,6 +40,7 @@ const tls = require('tls');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const readline = require('readline');
 const plugins = require('./figmod-plugins');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -81,7 +82,7 @@ const CURSOR_SIZES = new Set([1.5, 2, 2.5, 3, 3.5, 4]);
 
 // The AI features that can be hidden, each wherever Figma offers it.
 const AI_FEATURES = ['agents', 'canvas-agents', 'suggestions', 'image-tools', 'text-tools', 'rename-layers', 'add-interactions',
-  'visual-search', 'make', 'mcp'];
+  'visual-search', 'make', 'mcp', 'home-prompt'];
 
 // Which hosts to intercept. Everything else is tunnelled blind.
 const TARGETS = new Set(['www.figma.com', 'figma.com']);
@@ -214,6 +215,8 @@ const FILE_KEY = /^\/[a-z]+\/([0-9A-Za-z]{22,128})(?:\/|$)/;
 // every tab but the open one. A page that stops saying anything says so once and is
 // forgotten then; one that has gone is kept this long, with no tab left to be marked by it.
 const PAGE_LIFE = 150000;
+// How long an answer from Figma's pipe is waited for, in ms.
+const ANSWER_WAIT = 1000;
 const pages = new Map();
 
 // Takes what a page said with its request. Only a plugin that is on is heard, and a page
@@ -370,6 +373,18 @@ function launchFigma() {
   const shells = new Map(); // target id -> session id, null until attached
   let id = 0;
   const send = (method, params, sessionId) => figma.stdio[3].write(JSON.stringify({ id: ++id, method, params, sessionId }) + '\0');
+  // Most of what is sent wants no answer. What does is kept by the id it went under until
+  // its answer comes, and no longer than ANSWER_WAIT.
+  const answers = new Map();
+  const ask = (method, params, sessionId) => new Promise((resolve) => {
+    send(method, params, sessionId);
+    const asked = id;
+    answers.set(asked, resolve);
+    setTimeout(() => { if (answers.delete(asked)) resolve(null); }, ANSWER_WAIT);
+  });
+  // What an expression comes to in a shell page, or null.
+  const evaluate = (sessionId, expression) => ask('Runtime.evaluate', { expression, returnByValue: true }, sessionId)
+    .then((answer) => (answer && answer.result && 'value' in answer.result ? answer.result.value : null));
 
   const theme = (sessionId) => {
     if (!sessionId) return;
@@ -392,6 +407,12 @@ function launchFigma() {
   const show = (sessionId) => { theme(sessionId); mark(sessionId); };
 
   function receive(msg) {
+    if (answers.has(msg.id)) {
+      const answered = answers.get(msg.id);
+      answers.delete(msg.id);
+      answered(msg.result || null);
+      return;
+    }
     const p = msg.params;
     switch (msg.method) {
       case 'Target.targetCreated':
@@ -424,6 +445,31 @@ function launchFigma() {
     }
   });
 
+  // ---- a tab by its number ----
+  // Figma's main process takes Command with a digit before any page has it, and has the
+  // first of them be Home. The Mac app can have the digits count from the first tab after
+  // Home: it takes the key before Figma does and says here which tab is wanted, with the
+  // frame of Figma's window in front. Told down this process's own input, a line of JSON a
+  // press, which nobody but the app that started it can write to.
+  //
+  // Each window has a strip, and the one to act is the strip of the window in front. Figma
+  // marks that strip, so where one is marked it is the one. A window that fills the screen
+  // keeps the mark while another is in front, so of several the strip whose own window has
+  // the frame the app gave is taken, and where none has, nothing is done: better a press
+  // lost than a tab changed in a window nobody is looking at.
+  async function showTab(number, frame) {
+    const strips = await Promise.all([...shells.values()].filter(Boolean).map((sessionId) =>
+      evaluate(sessionId, '(' + stripFrame + ')()').then((own) => ({ sessionId, frame: own }))));
+    const inFront = strips.filter((strip) => Array.isArray(strip.frame));
+    const strip = inFront.length === 1 ? inFront[0]
+      : inFront.find((one) => one.frame.every((edge, i) => Math.abs(edge - frame[i]) <= 1));
+    if (strip) send('Runtime.evaluate', { expression: '(' + stripShowTab + ')(' + number + ')' }, strip.sessionId);
+  }
+  readline.createInterface({ input: process.stdin }).on('line', (line) => {
+    const wanted = tabWanted(line);
+    if (wanted) showTab(wanted.tab, wanted.window);
+  });
+
   send('Target.setDiscoverTargets', { discover: true });
   if (SETTINGS) fs.watchFile(SETTINGS, { interval: 1000 }, () => shells.forEach(show));
   // The pages speak each second, and one that has gone says nothing: so what the tabs are to
@@ -450,6 +496,40 @@ function themeShell(css, settings) {
   }
   if (!style) { style = document.createElement('style'); style.id = 'figmod-style'; (document.head || document.documentElement).appendChild(style); }
   style.textContent = css;
+}
+
+// What a line from the app asks for, { tab, window }, or null where it asks for nothing this
+// knows: a tab is a number from 1 to 8, as the keys are, and a window four numbers.
+function tabWanted(line) {
+  let said = null;
+  try { said = JSON.parse(line); } catch (e) {}
+  if (!said || typeof said !== 'object' || !Number.isInteger(said.tab) || said.tab < 1 || said.tab > 8) return null;
+  if (!Array.isArray(said.window) || said.window.length !== 4 || !said.window.every(Number.isFinite)) return null;
+  return { tab: said.tab, window: said.window };
+}
+
+// Runs in a shell page. The frame of the window the strip is in, [x, y, width, height] as the
+// system has it (seen equal to it, 20 December 2026), where Figma has the strip marked as
+// that of the window in front; null otherwise.
+function stripFrame() {
+  return document.querySelector('[class*="shell--foreground"]') ? [window.screenX, window.screenY, window.outerWidth, window.outerHeight] : null;
+}
+
+// Runs in a shell page. Shows the tab of that number, counted from the first after Home, by
+// the call a click on a tab makes, with the tab's id, which is its element's. The tabs are
+// those of the strip as it stands, in its order: not Home's, not the page a new tab is
+// chosen in, and not one folded away in a group, which Figma has disabled and passes over
+// itself. Figma keeps a second, unseen copy of the tabs while it holds their widths, so they
+// are taken from the strip that shows and each id once. A number past the last does nothing.
+function stripShowTab(number) {
+  var shell = window.__figmaShell, seen = {};
+  if (!shell || typeof shell.showTab !== 'function') return;
+  var tabs = [].filter.call(document.querySelectorAll('[data-testid="sortable-container"] [role="tab"]'), function (tab) {
+    if (!tab.id || tab.id === '__FILE_BROWSER_TAB__' || tab.id === 'new-tab-menu' || tab.disabled || seen[tab.id]) return false;
+    seen[tab.id] = true;
+    return true;
+  });
+  if (tabs[number - 1]) shell.showTab(tabs[number - 1].id, null, 'tab');
 }
 
 // Without its port the proxy is of no use, and Figma is not to be launched.

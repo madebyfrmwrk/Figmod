@@ -58,8 +58,8 @@ This repository holds all of it: the proxy, the payload it injects, the plugins,
 - **Cursor.** The cursors Figma draws over its canvas can be up to four times their size, and take a fill and an outline colour of your own, as the Mac’s pointer does. The Mac’s own cursors can stand in for Figma’s, where it has them.
 - **Selection.** What is selected on the canvas can have a colour of its own, apart from the accent: its outline, its handles, the plate its size is on and what else the canvas draws in that colour. Or it can be not drawn at all, while it stays selected.
 - **Ruler guides.** The guides dragged out of the rulers can have a colour of your own in place of Figma’s red.
-- **Keyboard shortcuts.** Figma’s actions can have shortcuts of your own, or none, and Figma’s own menus and tooltips show them. Figma’s keyboard layout can be set from the app too.
-- **AI features.** Figma’s AI features can be hidden, all of them or one by one: Agents and its mark beside a selection, the suggestions of AI tools, the image and text tools, Rename layers, Add interactions, visual search, Figma Make and the MCP section.
+- **Keyboard shortcuts.** Figma’s actions can have shortcuts of your own, or none, and Figma’s own menus and tooltips show them. Figma’s keyboard layout can be set from the app too, and ⌘1 can be made your first tab, where Figma has it be Home.
+- **AI features.** Figma’s AI features can be hidden, all of them or one by one: Agents and its mark beside a selection, the suggestions of AI tools, the image and text tools, Rename layers, Add interactions, visual search, Figma Make, the MCP section and the prompt at the top of Home.
 - **Plugins.** Smaller additions, each one a folder of this repository that anyone can write, and each turned on by itself: lines in the Layers panel that show how deep a layer is nested, a tooltip with all of a layer’s name where it runs out of the panel, the picture of a file’s team on its tab, a meter there of how much of a file’s memory is used, a count of the words and characters selected, a mark on the layers that are hidden or locked, and the shortcuts and clicks you make shown for whoever is watching. [Write your own](plugins/README.md).
 - **Live changes.** A change to the settings file reaches an open Figma in about a second, without a reload.
 
@@ -123,7 +123,7 @@ Three keys are for a selection on the canvas. `overrideSelectionColor` set to `t
 
 `overrideGuideColor` set to `true` gives the rulers’ guides `guideColor`, a `#rrggbb`, in place of Figma’s red.
 
-Two keys hide Figma’s AI features. `hideAI` set to `true` hides all of them. `withoutAI` lists the ones to hide while it is not: `agents`, `canvas-agents`, `suggestions`, `image-tools`, `text-tools`, `rename-layers`, `add-interactions`, `visual-search`, `make` and `mcp`. Two of those are preferences of Figma’s own, its mark for Agents beside a selection and its suggestions of AI tools: Figmod turns the preference off through Figma’s own action, and turns back on what it turned off.
+Two keys hide Figma’s AI features. `hideAI` set to `true` hides all of them. `withoutAI` lists the ones to hide while it is not: `agents`, `canvas-agents`, `suggestions`, `image-tools`, `text-tools`, `rename-layers`, `add-interactions`, `visual-search`, `make`, `mcp` and `home-prompt`. Two of those are preferences of Figma’s own, its mark for Agents beside a selection and its suggestions of AI tools: Figmod turns the preference off through Figma’s own action, and turns back on what it turned off.
 
 `plugins` turns plugins on and sets their options, by each plugin’s id, which is its folder’s name in `plugins/`: `{"layer-guides": {"enabled": true, "options": {"show": "hover"}}}`. A plugin that is not named is off, and an option that is not named is as the plugin’s manifest has it.
 

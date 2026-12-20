@@ -9,6 +9,7 @@ import SwiftUI
 final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
     private let userSettings = UserSettings()
     private let controller = FigmodController()
+    private var tabHotkeys: TabHotkeys?
     private var statusItem: NSStatusItem?
     private var statusObserver: AnyCancellable?
     private let interfaceSettings = InterfaceSettings()
@@ -28,6 +29,8 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
 
         // Starts Sparkle, which looks for an update on its own schedule from here on.
         _ = Updater.shared
+
+        tabHotkeys = TabHotkeys(controller: controller)
 
         if showInMenuBar {
             setupStatusItem()

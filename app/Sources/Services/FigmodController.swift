@@ -124,6 +124,13 @@ final class FigmodController: ObservableObject {
         engine.shutdown(restoreFigma: quitRestartsFigma)
     }
 
+    /// Has Figma show the tab of that number, counted from the first after Home, in the window
+    /// with that frame.
+    func showTab(_ number: Int, inWindow frame: CGRect) {
+        guard status == .modded else { return }
+        engine.showTab(number, inWindow: frame)
+    }
+
     /// Figma has gone without being asked to, and the proxy with it.
     private func figmaExited() {
         guard status == .modded || status == .starting else { return }
@@ -145,6 +152,8 @@ private final class ProxyEngine: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "com.frmwrk.figmod.proxy-engine")
     private var proxy: Process?
+    /// The proxy's standard input, which it is told things down: nobody else can write to it.
+    private var proxyInput: FileHandle?
 
     // MARK: - Locations
 
@@ -177,12 +186,14 @@ private final class ProxyEngine: @unchecked Sendable {
         _ args: [String],
         env: [String: String]? = nil,
         wait: Bool = false,
+        input: Pipe? = nil,
         whenDone: (@Sendable (Process) -> Void)? = nil
     ) -> Process? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = args
         process.terminationHandler = whenDone
+        if let input { process.standardInput = input }
         if let env {
             var merged = ProcessInfo.processInfo.environment
             for (key, value) in env { merged[key] = value }
@@ -256,6 +267,10 @@ private final class ProxyEngine: @unchecked Sendable {
         guard let figma else { return "Figma not found" }
         stopFigma()
         try? FileManager.default.removeItem(at: devProfile)
+        let input = Pipe()
+        // A proxy that has gone leaves a pipe nobody reads, and writing to one ends the
+        // writer unless it has said it would sooner be told.
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         // The proxy takes any free port and points Figma at it, so none can be taken already.
         proxy = run(node.path, [proxyScript.path,
                            "--ignore-certificate-errors-spki-list=\(spkiPin())",
@@ -269,10 +284,11 @@ private final class ProxyEngine: @unchecked Sendable {
             "FIGMOD_SETTINGS": InterfaceSettings.fileURL.path,
             "FIGMOD_FIGMA": figma.path,
             "FIGMOD_LAUNCHER": launcher.path,
-        ], whenDone: { [weak self] process in
+        ], input: input, whenDone: { [weak self] process in
             guard let self else { return }
             queue.async { self.proxyExited(process) }
         })
+        proxyInput = proxy == nil ? nil : input.fileHandleForWriting
         if let proxy {
             // The proxy launches Figma once it listens, and exits if it cannot do either.
             for _ in 0..<100 where proxy.isRunning {
@@ -296,12 +312,14 @@ private final class ProxyEngine: @unchecked Sendable {
     private func stopProxy() {
         proxy?.terminate()
         proxy = nil
+        proxyInput = nil
     }
 
     /// Only the proxy in use counts: one that was told to stop is no longer `proxy`.
     private func proxyExited(_ process: Process) {
         guard process === proxy else { return }
         proxy = nil
+        proxyInput = nil
         whenFigmaExits?()
     }
 
@@ -327,6 +345,15 @@ private final class ProxyEngine: @unchecked Sendable {
             self.openFigma()
             self.awaitFigmaWindow()
             completion()
+        }
+    }
+
+    /// Tells the proxy to have Figma show a tab: a line of JSON, the tab's number and the
+    /// frame of the window it is wanted in, as the system has it.
+    func showTab(_ number: Int, inWindow frame: CGRect) {
+        queue.async {
+            let line = "{\"tab\":\(number),\"window\":[\(frame.minX),\(frame.minY),\(frame.width),\(frame.height)]}\n"
+            try? self.proxyInput?.write(contentsOf: Data(line.utf8))
         }
     }
 

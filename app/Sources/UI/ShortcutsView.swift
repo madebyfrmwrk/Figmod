@@ -10,6 +10,7 @@ import SwiftUI
 struct ShortcutsView: View {
     @EnvironmentObject private var settings: InterfaceSettings
     @StateObject private var recorder = ShortcutRecorder()
+    @AppStorage(UserSettings.tabNumbersSkipHomeKey) private var tabNumbersSkipHome = false
     @State private var search = ""
     @State private var conflict: Conflict?
     @State private var refused: FigmaShortcut?
@@ -48,6 +49,12 @@ struct ShortcutsView: View {
                         .fixedSize()
                     }
                 }
+                Divider()
+                ToggleRow(
+                    title: "Number keys skip Home",
+                    subtitle: "⌘1 to ⌘8 open your first to eighth tab. Figma has ⌘1 open Home and counts the tabs from ⌘2. ⌘O still opens Home, and ⌘9 your last tab.",
+                    isOn: $tabNumbersSkipHome
+                )
             }
 
             PageSection {

@@ -26,4 +26,7 @@ final class UserSettings: ObservableObject {
 
     /// Whether opening the app enables Figmod, which relaunches Figma.
     static let enableAtLaunchKey = "enableAtLaunch"
+
+    /// Whether ⌘1 to ⌘8 in Figma count its tabs from the first after Home (`TabHotkeys`).
+    static let tabNumbersSkipHomeKey = "tabNumbersSkipHome"
 }

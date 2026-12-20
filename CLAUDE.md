@@ -392,7 +392,15 @@ There is no build step and no test suite for the proxy and payload. Check change
     area). Read in Figma’s code and not seen: the Prototype tab’s other two buttons (Build
     this with code where the agent’s gate is off, Send to Figma Make), the More menu’s
     Separate into layers and Make text editable, and the Export panel’s rename. Not looked
-    at: the file browser, FigJam, Slides and Dev Mode.
+    at: FigJam, Slides and Dev Mode.
+  - **Home’s prompt** (`home-prompt`, 20 December 2026), which the owner found left out:
+    the box over the files, “Describe what you want to build”. It is
+    `[data-testid="make-prompt-box-shelf"]` in the file browser’s page (seen live, with
+    `prompt-box`, `prompt-box-submit-button` and `prompt-box-dismiss-button` in it), a
+    shelf with its own padding and the one child of a `display: contents` element, so
+    hiding it leaves nothing. Figma’s code calls it `file_browser_prompt_box`. A feature
+    of its own, the owner’s choice over putting it under Make or Agents. The Make button
+    among Home’s new-file buttons is left: not asked for.
 - **Plugins.** A plugin is a folder of `plugins/` named by its id, with `plugin.json` (name,
   description, authors, options of type `boolean` or `select`) and any of `plugin.css` and
   `plugin.js`, for the pages, and `shell.css`, for the tab strip. `proxy/figmod-plugins.js` reads them, fresh on every use, and is the one place that
@@ -724,6 +732,34 @@ There is no build step and no test suite for the proxy and payload. Check change
       has nothing to come from. The bar under the foot is also cut off there
       (`clip-path`, moved in step with it): the strip’s page is taller than the strip
       while the pointer is over it, for Figma’s previews, so nothing ends at the foot.
+- **⌘ and a digit** (20 December 2026). Figma’s main process takes them as it takes ⌘W, in
+  `before-input-event`, and `selectTabAtIndex(n)` is written out: `n === 1` is
+  `showFileBrowser()`, then tab `n − 2`; ⌘9 is the last tab. The owner wanted ⌘1 to be his
+  first file. Nothing in Figma can change it, so the key is taken before Figma has it and
+  the tab shown by other means, in three parts:
+  - **The Mac app** (`TabHotkeys`) registers ⌘1 to ⌘8 as system hot keys
+    (`RegisterEventHotKey`), which needs no permission, only while the setting is on, Figma
+    runs through Figmod and Figma is the app in front. A press goes to the proxy with the
+    frame of Figma’s window in front (`CGWindowListCopyWindowInfo`, front to back).
+  - **Down the proxy’s standard input**, a line of JSON a press
+    (`{"tab":1…8,"window":[x,y,w,h]}`): a pipe only the app that started it can write to,
+    so nothing new listens on the proxy’s port.
+  - **The proxy** (`showTab`) has the strip of the window in front show the tab, by
+    `window.__figmaShell.showTab(id, null, 'tab')`, which is what a click on a tab calls
+    and whose id is the tab element’s. Which strip: Figma marks the one whose window is in
+    front (`.shell--foreground`, on while its `windowState` is not INACTIVE), and a
+    fullscreen window keeps the mark while another is in front, so of several the one
+    whose own frame (`screenX`, `screenY`, `outerWidth`, `outerHeight`) is the app’s is
+    taken, and with none matching nothing is done. Seen live: the strip’s frame and the
+    system’s equal, 0, 33, 1728, 991. For this the proxy reads answers from the pipe
+    (`ask`), which it had not.
+  - The tabs are `[data-testid="sortable-container"] [role="tab"]` in order, without
+    Home’s (`__FILE_BROWSER_TAB__`), the new-tab page’s (`new-tab-menu`) and any that is
+    `disabled`, as one in a collapsed group is; each id once, since Figma keeps a second,
+    unseen copy of the tabs while it holds their widths.
+  - It calls into Figma’s tab strip, the one thing of ours that does: a call that shows a
+    tab, never one that closes or opens. If Figma renames it the keys do nothing until
+    the setting is turned off. Not seen: a collapsed group, two windows, fullscreen.
 - **⌘W cannot be asked about** (looked into for a plugin, 20 December 2026, in
   `Figma.app/Contents/Resources/app.asar`, `main.js`). Figma’s main process takes the key in
   `before-input-event` on a tab’s web contents, from a table of its own
@@ -916,6 +952,9 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   (`FigmaAIFeature`), on for shown. While all are hidden those show off, and turning one on ends
   that: “hide all” goes off and the others stay hidden, each by itself. The owner asked for
   that after the switches were first disabled while all were hidden, which read as stuck.
+- The Shortcuts page has “Number keys skip Home” under the keyboard layout
+  (`UserSettings.tabNumbersSkipHomeKey`, in `UserDefaults`: it is the app’s own doing, and
+  no page reads it). `TabHotkeys` is what it turns on.
 - The Shortcuts page lists Figma’s own shortcuts from `Resources/FigmaShortcuts.json`: the rows
   of Figma’s shortcut panel that are single actions, the defaults of every action under each
   layout, and Figma’s table of Mac input sources. It was written from three things read in
