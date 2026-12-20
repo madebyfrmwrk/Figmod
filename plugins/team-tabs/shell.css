@@ -1,0 +1,43 @@
+/* Team pictures in tabs: the picture of the team a tab's file is in, in the tab strip.
+ *
+ * plugin.js says of each file's tab which team it is in, and the tab strip marks the tab
+ * with it: data-figmod-tab-team-tabs is the team, -image says it has a picture, which is in
+ * --figmod-tab-team-tabs-image, and -text is its initial where it has none. A draft's tab is
+ * marked with neither, and has nothing drawn.
+ *
+ * A tab is a row: Figma's icon for the kind of file, then the file's name. The picture is
+ * the row's ::before, so it comes first and takes its place in the row, 16px with half the
+ * row's gap after it. A pinned tab is its icon alone, with no name and no room, and is left as
+ * it is.
+ *
+ * Under "only with tabs from different teams" (data-figmod-plugin-team-tabs-mixed) nothing
+ * is drawn until the strip is marked as having tabs of more than one team
+ * (data-figmod-tabs-team-tabs-mixed), so each rule is written for the two cases.
+ */
+html[data-figmod-plugins~="team-tabs"][data-figmod-tabs-team-tabs-mixed]:not([data-figmod-off]) [role="tab"]:is([data-figmod-tab-team-tabs-image], [data-figmod-tab-team-tabs-text]):has(> [class*="tab--tabTextContainer--"])::before,
+html[data-figmod-plugins~="team-tabs"]:not([data-figmod-off], [data-figmod-plugin-team-tabs-mixed]) [role="tab"]:is([data-figmod-tab-team-tabs-image], [data-figmod-tab-team-tabs-text]):has(> [class*="tab--tabTextContainer--"])::before {
+  content: attr(data-figmod-tab-team-tabs-text);
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  /* Figma's icon has room of its own round it, so the row's gap is taken in by half. */
+  margin-right: -4px;
+  background: var(--figmod-tab-team-tabs-image, none) center / cover no-repeat, var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* In place of Figma's icon: the icon is not shown, and the picture has the room it had. */
+html[data-figmod-plugins~="team-tabs"][data-figmod-plugin-team-tabs-place="replace"][data-figmod-tabs-team-tabs-mixed]:not([data-figmod-off]) [role="tab"]:is([data-figmod-tab-team-tabs-image], [data-figmod-tab-team-tabs-text]):has(> [class*="tab--tabTextContainer--"]) > [class*="tab--icon--"],
+html[data-figmod-plugins~="team-tabs"][data-figmod-plugin-team-tabs-place="replace"]:not([data-figmod-off], [data-figmod-plugin-team-tabs-mixed]) [role="tab"]:is([data-figmod-tab-team-tabs-image], [data-figmod-tab-team-tabs-text]):has(> [class*="tab--tabTextContainer--"]) > [class*="tab--icon--"] {
+  display: none;
+}
+html[data-figmod-plugins~="team-tabs"][data-figmod-plugin-team-tabs-place="replace"][data-figmod-tabs-team-tabs-mixed]:not([data-figmod-off]) [role="tab"]:is([data-figmod-tab-team-tabs-image], [data-figmod-tab-team-tabs-text]):has(> [class*="tab--tabTextContainer--"])::before,
+html[data-figmod-plugins~="team-tabs"][data-figmod-plugin-team-tabs-place="replace"]:not([data-figmod-off], [data-figmod-plugin-team-tabs-mixed]) [role="tab"]:is([data-figmod-tab-team-tabs-image], [data-figmod-tab-team-tabs-text]):has(> [class*="tab--tabTextContainer--"])::before {
+  margin: 0 2px;
+}

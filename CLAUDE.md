@@ -19,6 +19,7 @@ payload/figmod-apply.js  settings -> attributes on <html> + the accent's colour 
 payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, toolbar buttons
 payload/figmod-tools.js  the toolbar's tools and actions: where Figma keeps each, and its icon
 payload/figmod-cursors.js  Figma’s cursors as its engine holds them: shapes, not pictures
+payload/figmod-shell.js  marks the tab strip’s tabs with what plugins’ scripts said of them
 plugins/                 the plugins, a folder each; plugins/README.md is the guide to writing one
 scripts/dev.sh           start/stop the proxy and relaunch Figma through it
 scripts/check-plugins.js what CI asks of every plugin
@@ -393,8 +394,8 @@ There is no build step and no test suite for the proxy and payload. Check change
     Separate into layers and Make text editable, and the Export panel’s rename. Not looked
     at: the file browser, FigJam, Slides and Dev Mode.
 - **Plugins.** A plugin is a folder of `plugins/` named by its id, with `plugin.json` (name,
-  description, authors, options of type `boolean` or `select`) and `plugin.css`, `plugin.js` or
-  both. `proxy/figmod-plugins.js` reads them, fresh on every use, and is the one place that
+  description, authors, options of type `boolean` or `select`) and any of `plugin.css` and
+  `plugin.js`, for the pages, and `shell.css`, for the tab strip. `proxy/figmod-plugins.js` reads them, fresh on every use, and is the one place that
   says what a sound manifest is: the proxy leaves out a plugin with anything wrong, and
   `scripts/check-plugins.js` reports it. It is a file of its own because the proxy starts
   listening when it is loaded and cannot be required; the two land side by side in the app.
@@ -424,8 +425,45 @@ There is no build step and no test suite for the proxy and payload. Check change
   - **What a plugin is not given** (20 December 2026): Figma’s action dispatcher.
     `figmaActions()` gives up for the page if it is asked before the editor is up, which a
     plugin’s `start` is, and it reaches every action, the ones that edit the document among
-    them. It is to come, guarded, with the first plugin that needs it. Nor are plugin files
-    given to the tab strip.
+    them. It is to come, guarded, with the first plugin that needs it.
+  - **The tab strip.** No plugin’s script runs there: the page has `window.__figmaShell`,
+    which closes tabs and windows and opens files. A plugin has two narrow things. Its page
+    script says something of its page’s tab, `figmod.tab({ group, image, text })`, and it has
+    a stylesheet for the strip, `shell.css`, gated and checked as `plugin.css` is (`apply`
+    runs in the strip too, so the plugins’ attributes are on its `<html>`).
+    - **How a note travels.** `figmod.js` sends the running plugins’ notes with its request
+      for the settings each second (`?page=<id>&path=<pathname>&tabs=<json>`), while there
+      is one and once after, under an id made new with each load. The proxy hears it only
+      from a figma.com origin and only for plugins that are on, checks each note
+      (`plugins.note`: a group of a set form, a picture only by an `https` address on
+      `s3-alpha.figma.com` in the characters those have, since it goes into a CSS `url()`,
+      and one or two characters of text), keeps it by page under the file’s key, and forgets
+      a page not heard from for 5 s. Each second it compares what the tabs are to show with
+      what it last told, and tells the shells when it differs (`mark`, beside `theme`).
+    - **In the strip**, `payload/figmod-shell.js` puts each plugin’s `shell.css` in a
+      `<style>` of its own and marks the tabs. A tab is `[role="tab"]`; React’s record on it
+      leads, within five steps up, to the tab as Figma’s main process describes it, whose
+      `path` is `/file/<key>` whatever the page’s own address says (`/design/<key>/…`). The
+      marks are `data-figmod-tab-<id>` (the group), `-image` with the picture in
+      `--figmod-tab-<id>-image`, `-text`, and on `<html>` `data-figmod-tabs-<id>-mixed`
+      while the marked tabs have more than one group. Nothing is put into React’s tree, and
+      a `MutationObserver` marks again as React redraws. Home’s tab has no file and no mark.
+    - Only with `FIGMOD_FIGMA` is there a pipe: under `scripts/dev.sh` none of it shows.
+    - Seen live (20 December 2026, Figma 126.13.7): a file tab is a flex row with an 8px
+      gap, Figma’s icon (`[class*="tab--icon--"]`, 24px, `aria-hidden`) then the name
+      (`[class*="tab--tabTextContainer--"]`); a pinned tab is the icon alone, 39px; no rule
+      of Figma’s uses the tab’s `::before`. The strip’s policy lets a picture come from
+      anywhere (`img-src *`), which is why the proxy names the host.
+  - **Team pictures in tabs** (`team-tabs`). A file’s page is handed the file at load,
+    `window.INITIAL_OPTIONS.editing_file`, with `team` in it: `id`, `name`, `img_url`
+    (`https://s3-alpha.figma.com/profile/…`). Nothing is fetched for it. A team with no
+    picture is its initial; a file in no team is the group `drafts` with nothing drawn, so a
+    draft beside a team’s file counts as two. `shell.css` draws the picture as the tab’s
+    `::before`, 16px, first in the row, or in the icon’s place (`place`), and under `mixed`
+    only while the strip is marked mixed. `mixed` is off until it is turned on: the owner
+    had it on at first and changed it, for the pictures to show with one team’s files too. A pinned tab is left alone: it has no room. Not
+    seen: two real teams at once (a second was stood in for by a request to the proxy), a
+    draft, and a file in an organisation.
   - **The checker** also asks what can be told from the text: the gate on every rule, no
     `@import`, `image-set()`, backslash or `url()` that is not `data:`, no at-rule but
     `@media`, `@supports` and `@keyframes`, and no name in a script that sends or fetches. It
@@ -481,11 +519,29 @@ There is no build step and no test suite for the proxy and payload. Check change
     - **What the plugin changes is near the middle**, and one row is hovered or selected
       only where the plugin looks different on it.
     - **Made-up layers** with plain names (Home, Card, Cover, Title): nothing from a real
-      file, a real person or a real brand.
+      file or a real person.
+    - **Figma’s own icons, never ones drawn for the picture.** They are taken from Figma’s
+      code as paths: the tab strip’s from `desktop_shell.js` in the app’s archive (the Home
+      tab’s, a design file’s), the editor’s from its page. The owner turned down a pen drawn
+      by hand in a tab (20 December 2026). The Layers panel’s (frame, image, text and the
+      two chevrons, 16px, in `--color-icon-tertiary`) were read from the live panel.
+    - **A team’s picture is a mark anyone knows**: Google’s G on white and Netflix’s N on
+      black, from Wikimedia Commons (`File:Google Favicon 2025.svg`,
+      `File:Netflix 2015 N logo.svg`), which the owner asked for in place of a made-up dot
+      and a made-up initial.
     - The page runs off the foot of the picture, as a panel does, under a fade to the
       colour of what is drawn (`--color-bg` for a panel), which `preview.css` lays over the
       last quarter. A picture of something on another ground sets that colour for itself.
       Nothing is cut at the sides that matters.
+- **⌘W cannot be asked about** (looked into for a plugin, 20 December 2026, in
+  `Figma.app/Contents/Resources/app.asar`, `main.js`). Figma’s main process takes the key in
+  `before-input-event` on a tab’s web contents, from a table of its own
+  (`"CommandOrControl+W": "CloseTab"`), runs `closeActiveTab()` and prevents the default: no
+  page and not the tab strip sees it, and the File menu’s item calls the same function. That
+  process cannot be reached without changing `Figma.app`. The one thing that makes Figma ask
+  is a tab marked unsaved (`setSaved(false)` from the page), whose dialog says “Close tab
+  with unsaved changes?” and whose flag Figma also goes by for updates, so that is not done.
+  ⌘W on the last file tab closes it and shows Home, on Home it does nothing, and ⌘⇧T reopens.
 - **Pinned tokens.** `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and
   `--color-fsShapeDefaultFill` stay at Figma’s values under every theme. They are the fills
   given to new pages, frames and shapes, and a theme must never change what is written into a

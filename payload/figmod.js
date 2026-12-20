@@ -1070,7 +1070,31 @@
   // seconds before an editor is up, so what it needs it waits for: figmod.observe(fn) calls fn
   // as the page changes, and is ended for it when it stops. figmod.options is a copy of what
   // its options are set to, made each time it starts. Whatever a plugin throws is its own.
+  //
+  // The tab strip is another page, which no plugin's script is in. What a plugin wants shown
+  // on this page's tab it says with figmod.tab({ group, image, text }): what the tab belongs
+  // to, a picture of that and a character where there is none. It goes to the proxy with the
+  // settings' request, the proxy checks it and tells the tab strip, and the plugin's shell.css
+  // draws it there. figmod.tab(null) takes it back, and so does the plugin stopping.
   var plugins = {};
+  // This page, to the proxy: an id of its own, made new with every load.
+  var PAGE = Math.random().toString(36).slice(2, 12), tabsSaid = '{}';
+
+  // What the running plugins say of this page's tab, by plugin, as the proxy is told it: with
+  // the request for the settings while there is something said, and once more when there no
+  // longer is.
+  function tabsQuery() {
+    var notes = {};
+    Object.keys(plugins).forEach(function (id) {
+      if (plugins[id].running && plugins[id].note) notes[id] = plugins[id].note;
+    });
+    var said = JSON.stringify(notes), query = '';
+    if (said !== '{}' || tabsSaid !== '{}') {
+      query = '?page=' + PAGE + '&path=' + encodeURIComponent(location.pathname) + '&tabs=' + encodeURIComponent(said);
+    }
+    tabsSaid = said;
+    return query;
+  }
 
   // Ends what a plugin was left watching the page with.
   function unwatch(plugin) {
@@ -1084,6 +1108,7 @@
     return {
       options: {},
       plugin: function (hooks) { plugin.hooks = hooks || {}; },
+      tab: function (note) { plugin.note = note && typeof note === 'object' ? note : null; },
       observe: function (fn) {
         if (!plugin.running || typeof fn !== 'function') return;
         var watch = new MutationObserver(function (changes) { try { fn(changes); } catch (e) {} });
@@ -1104,6 +1129,7 @@
     if (plugin.running) {
       try { if (plugin.hooks.stop) plugin.hooks.stop(); } catch (e) {}
       plugin.running = false;
+      plugin.note = null;
       unwatch(plugin);
     }
     plugin.started = wanted;
@@ -1119,6 +1145,7 @@
     } catch (e) {
       try { if (plugin.hooks.stop) plugin.hooks.stop(); } catch (e) {}
       plugin.running = false;
+      plugin.note = null;
       unwatch(plugin);
     }
   }
@@ -1132,7 +1159,7 @@
   // taken away when the page has been read, as the tools' and the actions' tables are.
   window.__figmodPlugin = function (id, body) {
     if (typeof id !== 'string' || typeof body !== 'function' || Object.prototype.hasOwnProperty.call(plugins, id)) return;
-    plugins[id] = { body: body, handle: null, hooks: {}, started: null, running: false, watches: [] };
+    plugins[id] = { body: body, handle: null, hooks: {}, started: null, running: false, watches: [], note: null };
     syncPlugin(id);
   };
   document.addEventListener('DOMContentLoaded', function () {
@@ -1162,7 +1189,7 @@
     // reloaded its shortcuts since.
     try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); } catch (e) {}
     if (settings.selectionColor || settings.hideSelection || settings.guideColor) resync();
-    fetch(base + '/__figmod/settings').then(function (r) { return r.json(); }).then(function (s) {
+    fetch(base + '/__figmod/settings' + tabsQuery()).then(function (r) { return r.json(); }).then(function (s) {
       if (reloads === null || !bindings) reloads = s.reloads;
       if (s.reloads > reloads) return location.reload();
       if (JSON.stringify(s) === JSON.stringify(settings)) return;

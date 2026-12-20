@@ -26,6 +26,12 @@
  *   data-figmod-plugin-<id>-<option>      an option of a plugin that is on: there for a switch that is on, and
  *                                         its value for a choice
  *   data-figmod-off                       kill switch: every rule below stops matching. Nothing sets it.
+ * In the tab strip, payload/figmod-shell.js marks each tab with what a plugin's script said of
+ * it in the tab's own page (figmod.tab), for the plugin's shell.css to draw:
+ *   data-figmod-tab-<id>="team:12"        on the tab: what it belongs to, by that plugin
+ *   data-figmod-tab-<id>-image            on the tab: it has a picture, in --figmod-tab-<id>-image
+ *   data-figmod-tab-<id>-text="F"         on the tab: a character or two for it
+ *   data-figmod-tabs-<id>-mixed           on <html>: the tabs so marked belong to more than one thing
  * and one on an element of payload/figmod.js's own:
  *   data-figmod-selection                 a scope as <body> is one, hidden, with a selection colour's ramps
  * and two that it puts on elements of Figma's:

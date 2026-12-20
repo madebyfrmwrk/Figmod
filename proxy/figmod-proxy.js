@@ -109,10 +109,14 @@ process.on('uncaughtException', (e) => log('error:', e && e.message));
 // its manifest has it unless it is given one of the values the manifest allows; a plugin the
 // plugins folder does not have is not there. The reloads are a count of the times Figma's pages were asked to load
 // again, which each page with an engine does when it sees the count move.
-function readSettings() {
+function readStored() {
   let s = null;
   try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) {}
-  s = s || {};
+  return s || {};
+}
+
+function readSettings() {
+  const s = readStored();
   const color = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
   const themeColor = color(s.themeColor);
   const withoutMenus = Array.isArray(s.toolbarWithoutMenus) ? TOOLBAR_GROUPS.filter((id) => s.toolbarWithoutMenus.includes(id)) : [];
@@ -193,12 +197,63 @@ function buildInjection(csp) {
   );
 }
 
+// ---- what the pages say of their tabs ----
+// A plugin's script can say something of its page's tab (plugins.note), which the tab strip
+// is to show. A page says it with the settings it asks for each second, under an id of its
+// own, so that a page that has gone is one not heard from. Kept by page: what file it has
+// open, by the key in its address, and what each plugin said.
+const PAGE = /^[a-z0-9]{6,24}$/;
+const PAGES_LENGTH = 64;
+const NOTES_LENGTH = 4096;
+// A file's key, as Figma's addresses have it after the kind of file.
+const FILE_KEY = /^\/[a-z]+\/([0-9A-Za-z]{22,128})(?:\/|$)/;
+// How long a page is believed after it was last heard from, in ms.
+const PAGE_LIFE = 5000;
+const pages = new Map();
+
+// Takes what a page said with its request. Only a plugin that is on is heard, and a page
+// that says nothing any more is forgotten.
+function hearPage(query, enabled) {
+  const page = query.get('page'), key = FILE_KEY.exec(query.get('path') || ''), said = query.get('tabs');
+  if (!page || !PAGE.test(page)) return;
+  let notes = null;
+  if (key && said && said.length <= NOTES_LENGTH) {
+    try { notes = JSON.parse(said); } catch (e) {}
+  }
+  const checked = {};
+  if (notes && typeof notes === 'object' && !Array.isArray(notes)) {
+    enabled.filter((id) => Object.prototype.hasOwnProperty.call(notes, id)).forEach((id) => {
+      const note = plugins.note(notes[id]);
+      if (note) checked[id] = note;
+    });
+  }
+  if (!Object.keys(checked).length) { pages.delete(page); return; }
+  const now = Date.now();
+  pages.forEach((other, id) => { if (now - other.heard > PAGE_LIFE) pages.delete(id); });
+  if (!pages.has(page) && pages.size >= PAGES_LENGTH) return;
+  pages.set(page, { key: key[1], notes: checked, heard: now });
+}
+
+// What the tab strip is to show: for each open file that a page spoke for, what each plugin
+// that is still on said of it.
+function tabNotes() {
+  const settings = plugins.settings(PLUGINS_DIR, readStored().plugins), now = Date.now(), notes = {};
+  pages.forEach((page, id) => {
+    if (now - page.heard > PAGE_LIFE) { pages.delete(id); return; }
+    Object.keys(page.notes).filter((plugin) => settings[plugin] && settings[plugin].enabled).forEach((plugin) => {
+      notes[page.key] = Object.assign(notes[page.key] || {}, { [plugin]: page.notes[plugin] });
+    });
+  });
+  return notes;
+}
+
 // ---- local endpoints (hit directly by the injected script; localhost bypasses the proxy) ----
 // Only the intercepted pages may read them.
 function handleLocal(req, res) {
   const origin = req.headers.origin || '';
-  const cors = TARGETS.has(origin.replace(/^https:\/\//, '')) ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
-  const { pathname } = new URL(req.url, 'http://127.0.0.1');
+  const fromPage = TARGETS.has(origin.replace(/^https:\/\//, ''));
+  const cors = fromPage ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
+  const { pathname, searchParams } = new URL(req.url, 'http://127.0.0.1');
 
   if (req.method === 'GET' && pathname === '/__figmod/alive') {
     log('payload alive in page');
@@ -206,8 +261,11 @@ function handleLocal(req, res) {
     return;
   }
   if (req.method === 'GET' && pathname === '/__figmod/settings') {
+    const settings = readSettings();
+    // A page's word on its tab is taken only from a page: its origin says it is one.
+    if (fromPage) hearPage(searchParams, Object.keys(settings.plugins).filter((id) => settings.plugins[id].enabled));
     res.writeHead(200, Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, cors));
-    res.end(JSON.stringify(readSettings()));
+    res.end(JSON.stringify(settings));
     return;
   }
   res.writeHead(404, cors); res.end('figmod');
@@ -293,7 +351,9 @@ function makeInterceptor(host) {
 // Figma is pointed at the proxy, wherever it came to listen. The strip is
 // file://…/app.asar/shell.html, one page per window. Figma is started with a DevTools pipe (it
 // reads fd 3 and writes fd 4, JSON messages ending in NUL), and over it those pages are given
-// the stylesheet and the settings. No other page is attached to: the figma.com ones have the
+// the stylesheet and the settings, and then the plugins' stylesheets for the strip and what
+// the pages said of their tabs (payload/figmod-shell.js). No plugin's script goes there: that
+// page can close tabs and windows. No other page is attached to: the figma.com ones have the
 // injected payload.
 function launchFigma() {
   const args = ['--remote-debugging-pipe', '--proxy-server=127.0.0.1:' + proxy.address().port, ...process.argv.slice(2)];
@@ -312,6 +372,20 @@ function launchFigma() {
     send('Runtime.evaluate', { expression }, sessionId);
   };
 
+  // What was last told of the tabs, to tell it again only when it differs.
+  let told = '';
+  const mark = (sessionId) => {
+    if (!sessionId) return;
+    const styles = {};
+    plugins.list(PLUGINS_DIR).filter((plugin) => !plugin.problems.length).forEach((plugin) => {
+      const style = plugins.read(PLUGINS_DIR, plugin, 'shell');
+      if (style) styles[plugin.id] = style;
+    });
+    const expression = readPayload('figmod-shell.js') + '\nwindow.__figmodShell(' + JSON.stringify(styles) + ',' + told + ')';
+    send('Runtime.evaluate', { expression }, sessionId);
+  };
+  const show = (sessionId) => { theme(sessionId); mark(sessionId); };
+
   function receive(msg) {
     const p = msg.params;
     switch (msg.method) {
@@ -326,10 +400,10 @@ function launchFigma() {
       case 'Target.attachedToTarget':
         shells.set(p.targetInfo.targetId, p.sessionId);
         send('Page.enable', {}, p.sessionId); // for domContentEventFired: a shell page can reload
-        theme(p.sessionId);
+        show(p.sessionId);
         return;
       case 'Page.domContentEventFired':
-        theme(msg.sessionId);
+        show(msg.sessionId);
         return;
       case 'Target.targetDestroyed':
         shells.delete(p.targetId);
@@ -346,7 +420,16 @@ function launchFigma() {
   });
 
   send('Target.setDiscoverTargets', { discover: true });
-  if (SETTINGS) fs.watchFile(SETTINGS, { interval: 1000 }, () => shells.forEach(theme));
+  if (SETTINGS) fs.watchFile(SETTINGS, { interval: 1000 }, () => shells.forEach(show));
+  // The pages speak each second, and one that has gone says nothing: so what the tabs are to
+  // show is looked at as often, and told when it has changed.
+  told = JSON.stringify(tabNotes());
+  setInterval(() => {
+    const notes = JSON.stringify(tabNotes());
+    if (notes === told) return;
+    told = notes;
+    shells.forEach(mark);
+  }, 1000);
 }
 
 // Runs in a shell page. With stock settings it takes out everything it ever put in.

@@ -6,19 +6,20 @@
 <!-- The plugin's own stylesheet draws the lines. -->
 <link rel="stylesheet" href="../../plugins/layer-guides/plugin.css">
 
+<!-- Figma's own icons for the Layers panel, as its page draws them: 16px. -->
 <svg width="0" height="0" style="position: absolute">
-  <symbol id="open" viewBox="0 0 24 24"><path d="M8.5 10.5 12 14l3.5-3.5"/></symbol>
-  <symbol id="frame" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12M6 9h12M6 15h12"/></symbol>
-  <symbol id="image" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><circle cx="10" cy="10" r="1"/><path d="m7 16 3.5-3.5L14 16l1.5-1.5 2 2"/></symbol>
-  <symbol id="text" viewBox="0 0 24 24"><path d="M7.5 9V7.5h9V9M12 7.5v9M10.5 16.5h3"/></symbol>
+  <symbol id="open" viewBox="0 0 16 16"><path d="M9.768 6.768a.5.5 0 0 1 .707.707l-2.12 2.121a.5.5 0 0 1-.708 0L5.525 7.475a.5.5 0 0 1 .708-.707l1.768 1.767z"/></symbol>
+  <symbol id="frame" viewBox="0 0 16 16"><path d="M10.5 3a.5.5 0 0 1 .5.5V5h1.5a.5.5 0 0 1 0 1H11v4h1.5a.5.5 0 0 1 0 1H11v1.5a.5.5 0 0 1-1 0V11H6v1.5a.5.5 0 0 1-1 0V11H3.5a.5.5 0 0 1 0-1H5V6H3.5a.5.5 0 0 1 0-1H5V3.5a.5.5 0 0 1 1 0V5h4V3.5a.5.5 0 0 1 .5-.5M6 6v4h4V6z"/></symbol>
+  <symbol id="image" viewBox="0 0 16 16"><path d="M11.5 3A1.5 1.5 0 0 1 13 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-7l-.153-.008A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3zm-7 1a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5zm1.725 3.082a.5.5 0 0 1 .629.064l3 3a.5.5 0 1 1-.708.707L6.5 8.208l-.646.647a.5.5 0 1 1-.708-.708l1-1zM9.5 5.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2"/></symbol>
+  <symbol id="text" viewBox="0 0 16 16"><path d="M12.5 3a.5.5 0 0 1 .5.5V5a.5.5 0 0 1-1 0V4H8.5v8h1a.5.5 0 0 1 0 1h-3a.5.5 0 0 1 0-1h1V4H4v1a.5.5 0 0 1-1 0V3.5a.5.5 0 0 1 .5-.5z"/></symbol>
 </svg>
 
 <div data-testid="objects-panel">
-  <div role="row" aria-level="0"><span class="indent"></span><svg class="caret"><use href="#open"/></svg><svg class="icon"><use href="#frame"/></svg><span class="name">Home</span></div>
-  <div role="row" aria-level="1" style="--internal_only_do_not_use_fpl-indent-width: 24px"><span class="indent"></span><svg class="caret"><use href="#open"/></svg><svg class="icon"><use href="#frame"/></svg><span class="name">Card</span></div>
-  <div role="row" aria-level="2" style="--internal_only_do_not_use_fpl-indent-width: 48px"><span class="indent"></span><svg class="caret"></svg><svg class="icon"><use href="#image"/></svg><span class="name">Cover</span></div>
-  <div role="row" aria-level="2" style="--internal_only_do_not_use_fpl-indent-width: 48px" data-hovered><span class="indent"></span><svg class="caret"></svg><svg class="icon"><use href="#text"/></svg><span class="name">Title</span></div>
-  <div role="row" aria-level="1" style="--internal_only_do_not_use_fpl-indent-width: 24px"><span class="indent"></span><svg class="caret"></svg><svg class="icon"><use href="#text"/></svg><span class="name">Section title</span></div>
-  <div role="row" aria-level="0"><span class="indent"></span><svg class="caret"></svg><svg class="icon"><use href="#frame"/></svg><span class="name">Tab bar</span></div>
+  <div role="row" aria-level="0"><span class="indent"></span><svg class="caret"><use href="#open" x="4" y="4" width="16" height="16"/></svg><svg class="icon"><use href="#frame" width="16" height="16"/></svg><span class="name">Home</span></div>
+  <div role="row" aria-level="1" style="--internal_only_do_not_use_fpl-indent-width: 24px"><span class="indent"></span><svg class="caret"><use href="#open" x="4" y="4" width="16" height="16"/></svg><svg class="icon"><use href="#frame" width="16" height="16"/></svg><span class="name">Card</span></div>
+  <div role="row" aria-level="2" style="--internal_only_do_not_use_fpl-indent-width: 48px"><span class="indent"></span><svg class="caret"></svg><svg class="icon"><use href="#image" width="16" height="16"/></svg><span class="name">Cover</span></div>
+  <div role="row" aria-level="2" style="--internal_only_do_not_use_fpl-indent-width: 48px" data-hovered><span class="indent"></span><svg class="caret"></svg><svg class="icon"><use href="#text" width="16" height="16"/></svg><span class="name">Title</span></div>
+  <div role="row" aria-level="1" style="--internal_only_do_not_use_fpl-indent-width: 24px"><span class="indent"></span><svg class="caret"></svg><svg class="icon"><use href="#text" width="16" height="16"/></svg><span class="name">Section title</span></div>
+  <div role="row" aria-level="0"><span class="indent"></span><svg class="caret"></svg><svg class="icon"><use href="#frame" width="16" height="16"/></svg><span class="name">Tab bar</span></div>
 </div>
 </html>

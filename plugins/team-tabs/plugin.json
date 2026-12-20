@@ -1,0 +1,25 @@
+{
+  "name": "Team pictures in tabs",
+  "description": "Shows the team’s picture on each tab, to tell files of different teams apart.",
+  "authors": [{ "name": "Frmwrk", "github": "madebyfrmwrk" }],
+  "options": [
+    {
+      "id": "mixed",
+      "type": "boolean",
+      "title": "Only with tabs from different teams",
+      "description": "Show the pictures only while the open tabs belong to more than one team.",
+      "default": false
+    },
+    {
+      "id": "place",
+      "type": "select",
+      "title": "Where the picture goes",
+      "description": "Before Figma’s icon for the kind of file, or in its place.",
+      "default": "before",
+      "choices": [
+        { "value": "before", "title": "Before the file icon" },
+        { "value": "replace", "title": "In place of the file icon" }
+      ]
+    }
+  ]
+}

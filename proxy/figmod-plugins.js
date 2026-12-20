@@ -2,7 +2,8 @@
 // Figmod's plugins, as the proxy and scripts/check-plugins.js both read them.
 //
 // A plugin is a folder of plugins/ whose name is its id, holding plugin.json (what it is, who
-// made it and the options it has) and either or both of plugin.css and plugin.js. They come
+// made it and the options it has) and any of plugin.css and plugin.js, for Figma's pages, and
+// shell.css, for its tab strip. They come
 // into the repository by pull request and go out inside the app; none is fetched from anywhere.
 // plugins/README.md is the guide to writing one.
 //
@@ -25,10 +26,17 @@ const NAME_LENGTH = 60;
 const DESCRIPTION_LENGTH = 200;
 const OPTIONS_LENGTH = 16;
 // The files a plugin can have beside its manifest, and what would end the element each is put
-// in before its time: the stylesheet's own, and a script's, which a comment opened the HTML
+// in before its time: a stylesheet's own, and a script's, which a comment opened the HTML
 // way can also keep from ending.
-const FILES = { css: 'plugin.css', js: 'plugin.js' };
-const ENDS = { css: /<\/style/i, js: /<\/script|<!--/i };
+const FILES = { css: 'plugin.css', shell: 'shell.css', js: 'plugin.js' };
+const ENDS = { css: /<\/style/i, shell: /<\/style/i, js: /<\/script|<!--/i };
+// What a plugin's script may say of its page's tab, for the tab strip to show: what the tab
+// belongs to, a picture of that, and a character or two where there is no picture. The
+// picture is one of Figma's own, by where it is kept, and its address goes into a stylesheet
+// as it is, so it is held to the characters those addresses have.
+const GROUP = /^[A-Za-z0-9:_-]{1,64}$/;
+const IMAGE_HOSTS = new Set(['s3-alpha.figma.com']);
+const IMAGE = /^[A-Za-z0-9:/._~%?&=+-]{1,512}$/;
 
 // A file or a folder that is one, and not a link to one: a plugin holds its own files.
 function kind(file) {
@@ -117,6 +125,7 @@ function list(dir) {
       authors: sound ? manifest.authors : [],
       options: sound ? manifest.options || [] : [],
       css: kind(path.join(folder, FILES.css)) === 'file',
+      shell: kind(path.join(folder, FILES.shell)) === 'file',
       js: kind(path.join(folder, FILES.js)) === 'file',
       problems,
     };
@@ -128,7 +137,7 @@ function list(dir) {
 // be one, by itself: text that closed that function early would run in every page, on or off.
 function fileProblems(which, source) {
   const problems = [];
-  if (ENDS[which].test(source)) problems.push(FILES[which] + ' has ' + (which === 'css' ? '"</style"' : '"</script" or "<!--"') + ' in it');
+  if (ENDS[which].test(source)) problems.push(FILES[which] + ' has ' + (which === 'js' ? '"</script" or "<!--"' : '"</style"') + ' in it');
   if (which === 'js') {
     // A first line of "#!" compiles here and not inside the function the page is given.
     if (/^#!/.test(source)) problems.push(FILES.js + ' begins with "#!"');
@@ -138,8 +147,8 @@ function fileProblems(which, source) {
   return problems;
 }
 
-// A plugin's stylesheet ('css') or script ('js'), or nothing where it has none or it cannot
-// go into the page.
+// A plugin's stylesheet for the pages ('css') or for the tab strip ('shell'), or its script
+// ('js'), or nothing where it has none or it cannot go into the page.
 function read(dir, plugin, which) {
   if (!plugin[which]) return '';
   let source = '';
@@ -170,4 +179,20 @@ function settings(dir, stored) {
   return result;
 }
 
-module.exports = { FILES, list, read, fileProblems, settings };
+// What a plugin said of its tab, as far as it may be said, or nothing. It names what the tab
+// belongs to; a picture that is not one of Figma's own, or text that is too long, is left out
+// of it.
+function note(raw) {
+  if (!plain(raw) || typeof raw.group !== 'string' || !GROUP.test(raw.group)) return null;
+  const checked = { group: raw.group };
+  if (typeof raw.image === 'string' && IMAGE.test(raw.image)) {
+    let url = null;
+    try { url = new URL(raw.image); } catch (e) {}
+    if (url && url.protocol === 'https:' && IMAGE_HOSTS.has(url.host) && url.href === raw.image) checked.image = raw.image;
+  }
+  if (typeof raw.text === 'string' && raw.text.trim() === raw.text && Array.from(raw.text).length >= 1 && Array.from(raw.text).length <= 2 &&
+    !/[\u0000-\u001f\u007f]/.test(raw.text)) checked.text = raw.text;
+  return checked;
+}
+
+module.exports = { FILES, list, read, fileProblems, settings, note };

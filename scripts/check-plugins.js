@@ -5,7 +5,8 @@
 //
 // It asks what the proxy asks before it lets a plugin into the page (proxy/figmod-plugins.js),
 // and then what the rules in plugins/README.md ask that can be told from the text: a
-// stylesheet whose every rule hangs on the plugin being on and that fetches nothing, a script
+// stylesheet, for the pages or for the tab strip, whose every rule hangs on the plugin being on
+// and that fetches nothing, a script
 // that names nothing it could send or fetch with. It catches a slip, not intent: a name can
 // be spelled around. What keeps a plugin honest is its source being read before it is merged.
 
@@ -18,7 +19,7 @@ const DIR = path.resolve(process.argv[2] || path.join(__dirname, '..', 'plugins'
 const PREVIEW = 'preview.png';
 const PREVIEW_SIZE = [960, 540];
 // What a plugin's folder holds, and what plugins/ holds beside the plugins.
-const OWN = ['plugin.json', plugins.FILES.css, plugins.FILES.js, PREVIEW];
+const OWN = ['plugin.json', plugins.FILES.css, plugins.FILES.shell, plugins.FILES.js, PREVIEW];
 const BESIDE = ['README.md'];
 // The at-rules a stylesheet may have: the two that hold rules, and animations of its own.
 const HOLDERS = ['@media', '@supports'];
@@ -92,7 +93,7 @@ function ruleProblems(id, css, gate) {
   return problems;
 }
 
-function cssProblems(id, css) {
+function cssProblems(id, css, file) {
   const problems = [], stripped = uncommented(css);
   if (css.includes('\\')) problems.push('has a backslash, which can spell what is not allowed');
   if (/@import/i.test(unquoted(stripped))) problems.push('has @import: a plugin fetches nothing');
@@ -105,7 +106,7 @@ function cssProblems(id, css) {
   if (urls.some((url) => !/^url\s*\(\s*["']?data:/i.test(url))) problems.push('has a url() that is not a data: one: a plugin fetches nothing');
   const gate = new RegExp('^html\\[data-figmod-plugins~="' + id + '"\\](\\[[^\\]]*\\])*:not\\(\\[data-figmod-off\\]\\s*[,)]');
   problems.push(...ruleProblems(id, stripped, gate));
-  return problems.map((problem) => plugins.FILES.css + ': ' + problem);
+  return problems.map((problem) => file + ': ' + problem);
 }
 
 function jsProblems(source) {
@@ -137,11 +138,11 @@ found.forEach((plugin) => {
   report(plugin.id, plugin.problems);
   report(plugin.id, fs.readdirSync(folder).filter((name) => name !== '.DS_Store' && !OWN.includes(name)).map((name) => name + ' does not belong in a plugin’s folder'));
   if (fs.existsSync(path.join(folder, PREVIEW))) report(plugin.id, previewProblems(path.join(folder, PREVIEW)));
-  if (!plugin.css && !plugin.js) report(plugin.id, ['has neither ' + plugins.FILES.css + ' nor ' + plugins.FILES.js]);
-  ['css', 'js'].filter((which) => plugin[which]).forEach((which) => {
+  if (!plugin.css && !plugin.shell && !plugin.js) report(plugin.id, ['has no stylesheet and no script']);
+  ['css', 'shell', 'js'].filter((which) => plugin[which]).forEach((which) => {
     const source = fs.readFileSync(path.join(folder, plugins.FILES[which]), 'utf8');
     report(plugin.id, plugins.fileProblems(which, source));
-    report(plugin.id, which === 'css' ? cssProblems(plugin.id, source) : jsProblems(source));
+    report(plugin.id, which === 'js' ? jsProblems(source) : cssProblems(plugin.id, source, plugins.FILES[which]));
   });
 });
 

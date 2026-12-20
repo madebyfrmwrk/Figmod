@@ -6,6 +6,7 @@ Two to copy from:
 
 - [`layer-guides`](layer-guides): a stylesheet with an option. Lines in the Layers panel that show how deep each layer is nested.
 - [`layer-names`](layer-names): a script. A tooltip with all of a layer’s name where it runs out of the Layers panel.
+- [`team-tabs`](team-tabs): a script and a stylesheet for the tab strip. The picture of a file’s team on its tab.
 
 ## Write one
 
@@ -28,12 +29,13 @@ The Mac app shows whatever is in this folder when it is built, so a plugin needs
 ```
 plugins/my-plugin/
   plugin.json    what it is, who wrote it, its options
-  plugin.css     optional
-  plugin.js      optional
+  plugin.css     optional: a stylesheet for Figma’s pages
+  plugin.js      optional: a script for Figma’s pages
+  shell.css      optional: a stylesheet for the tab strip
   preview.png    the picture on the plugin’s card in the app
 ```
 
-Those names and nothing else. A plugin has at least one of the stylesheet and the script.
+Those names and nothing else. A plugin has at least one of the stylesheets and the script.
 
 You need not send the picture. It is made when the plugin is merged, by the people who merge it, so that every card in the app is drawn the same way; until it has one, a plugin’s card shows a plain mark. If you want to make it yourself, `CLAUDE.md` has what it is to show, and `scripts/plugin-preview.sh` renders it from a page in `assets/plugins/`.
 
@@ -120,9 +122,36 @@ figmod.plugin({
 - **Nothing runs until the plugin is turned on.** The function is called the first time it is, once. So declare what you need at the top, and do the work in `start`.
 - **`start` and `stop`** are called as the plugin is turned on and off, in the page as it is, with no reload. A changed option stops the plugin and starts it again.
 - **`figmod.options`** is what the options are set to, by id: `true` or `false`, or a choice’s value. It is a copy made at each start.
+- **`figmod.tab(note)`** says something of this page’s tab for the tab strip to show. It is under [The tab strip](#the-tab-strip-figmodtab-and-shellcss).
 - **`figmod.observe(fn)`** calls `fn` whenever the page’s elements change, with the changes as a `MutationObserver` gives them. It is ended for you when the plugin stops. A function that changes the page is called for its own changes too, so it writes only what differs.
 - **`start` runs early**: before the page has a `<body>`, and seconds before an editor is up. A listener on `document` needs nothing more. Anything that needs an element waits for it with `figmod.observe`.
 - A plugin runs in the page itself, in top-level pages only, and its errors are its own: one that throws stops nothing else.
+
+## The tab strip: `figmod.tab` and `shell.css`
+
+The strip of tabs above the editor is not one of Figma’s pages. It is a page inside the Figma app, which can close tabs and windows, so no plugin’s script runs there. A plugin reaches it in two narrow ways.
+
+Its script, in a file’s page, can say something of that page’s tab:
+
+```js
+figmod.tab({ group: 'team:' + team.id, image: team.img_url, text: 'F' });
+figmod.tab(null); // takes it back, as stopping does
+```
+
+| Key | | |
+|---|---|---|
+| `group` | required | What the tab belongs to: letters, digits, `:`, `_` and `-`, 64 at most. |
+| `image` | optional | A picture of that, by its `https` address on one of Figma’s own picture hosts. Any other address is left out. |
+| `text` | optional | One or two characters, for where there is no picture. |
+
+Figmod carries it to the tab strip and marks the tab of that file with it. For a plugin `my-plugin`:
+
+- on the tab, which is the element with `role="tab"`: `data-figmod-tab-my-plugin` with the group, `data-figmod-tab-my-plugin-image` where it has a picture, which is in the variable `--figmod-tab-my-plugin-image`, and `data-figmod-tab-my-plugin-text` with the text;
+- on the strip’s `<html>`: `data-figmod-tabs-my-plugin-mixed` while the tabs so marked belong to more than one group.
+
+`shell.css` is the plugin’s stylesheet for that page, and draws from those marks. It is written and gated exactly as `plugin.css` is: the gate and the options are on that page’s `<html>` too. Nothing can be put into a tab but what a stylesheet draws, a `::before` or `::after` among it.
+
+The tab strip is reached only when the proxy starts Figma itself, which the Mac app does and `scripts/dev.sh` does not: under `dev.sh` a `shell.css` shows nothing.
 
 ## Finding what to change
 

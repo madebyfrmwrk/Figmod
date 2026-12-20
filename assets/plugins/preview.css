@@ -70,14 +70,13 @@ html::after {
 [role="row"][data-hovered]::before { background: var(--color-bg-hover); }
 [role="row"][data-selected]::before { background: var(--color-bg-selected); }
 .indent { flex: none; width: var(--internal_only_do_not_use_fpl-indent-width, 0px); }
-/* The chevron's place, 24px, whether the layer has one or not, then the layer's icon. */
+/* The chevron's place, 24px with the chevron in the middle of it, whether the layer has one
+ * or not, then the layer's icon, 16px, and its name. The icons are Figma's own, in the faint
+ * white it draws them in. */
 .caret, .icon {
   flex: none;
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: var(--color-icon-tertiary);
-  stroke-width: 1;
+  fill: var(--color-icon-tertiary);
 }
-.icon { margin-left: -4px; stroke: var(--color-text-secondary); }
-.name { margin-left: 4px; }
+.caret { width: 24px; height: 24px; }
+.icon { width: 16px; height: 16px; margin-left: -4px; }
+.name { margin-left: 8px; }
