@@ -44,55 +44,55 @@ private struct Tutorial: Identifiable {
             page: .home,
             title: "Enable Figmod",
             text: "Turn Figmod on from the Home page. Figma restarts through it, and from then on every change you make here shows in Figma within a second.",
-            video: nil
+            video: "mh8ezewqIfI"
         ),
         Tutorial(
             page: .interface,
             title: "Themes and accent color",
             text: "Pick a darker theme or a color of your own for Figma’s panels, and replace Figma’s blue with an accent color.",
-            video: nil
+            video: "efERE211OoM"
         ),
         Tutorial(
             page: .toolbar,
             title: "Arrange the toolbar",
             text: "Drag tools and actions in and out of the toolbar, give a tool a button of its own, and move the toolbar to the top or a side of the canvas.",
-            video: nil
+            video: "tgJFM84hhHg"
         ),
         Tutorial(
             page: .shortcuts,
             title: "Change keyboard shortcuts",
             text: "Give any of Figma’s actions the keys you want, and choose the keyboard layout Figma uses.",
-            video: nil
+            video: "YHhSx13zIL8"
         ),
         Tutorial(
             page: .cursor,
             title: "Size and color the cursor",
             text: "Make Figma’s cursors larger, give them a fill and an outline color, or use the Mac’s own cursors.",
-            video: nil
+            video: "HPSPPe9J6t0"
         ),
         Tutorial(
             page: .selection,
             title: "Selection color",
             text: "Give what is selected on the canvas a color of its own, or hide the selection outline while you look at your design.",
-            video: nil
+            video: "KGDY0g9SGmA"
         ),
         Tutorial(
             page: .guides,
             title: "Guide color",
             text: "Give the guides you drag out of the rulers a color that stands out on your design.",
-            video: nil
+            video: "4cs90Kh2V6c"
         ),
         Tutorial(
             page: .ai,
             title: "Hide AI features",
             text: "Hide all of Figma’s AI features at once, or only the ones you do not use.",
-            video: nil
+            video: "XIx3-XByYpA"
         ),
         Tutorial(
             page: .accessibility,
             title: "Larger and bolder text",
             text: "Make the text in Figma’s panels and menus larger or bolder without scaling the canvas.",
-            video: nil
+            video: "JAO4qqj-jFY"
         ),
     ]
 }

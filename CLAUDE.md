@@ -645,8 +645,8 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   were. Read at most once in ten minutes, however often the page is shown. A long list shows
   its first 54 and a button for the rest.
 - Help & Feedback is troubleshooting, the known limits and the version, written out in
-  `HelpView.swift`. The sidebar is Home, then the groups Interface, Canvas, Advanced and Help. Shortcuts is under
-  Interface, and Plugins is what Advanced holds.
+  `HelpView.swift`. The sidebar is Home, then the groups Interface, Canvas, Advanced and Help. Advanced is
+  Plugins, then Shortcuts.
   Supporters has no row: the card at the sidebar’s foot opens it, and is lit while it is the
   page shown.
 - The Plugins page (`PluginsView`) has its title and a line on what plugins are, a search
@@ -671,7 +671,9 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   `Fullscreen.reloadShortcuts(layout)` for each layout, and the input-source table in its
   bundle), and wants writing again when Figma changes its shortcuts. A shortcut another listed
   action has is offered to be taken; one a Figma action outside the list has is refused.
-  `ShortcutRecorder` reads the key press from the app’s own events ahead of the menus.
+  `ShortcutRecorder` reads the key press from the app’s own events ahead of the menus. A search
+  marks what it finds in the system’s colour for a found word (`String.marked`, in
+  `SearchMark.swift`), on this page and on the plugins’ cards.
 - A tooltip is shown in a window of its own over the app’s (`FloatingTooltip`), never drawn in
   the page: in the page it is cut off under the sidebar, under the title bar and at the
   window’s edge. It keeps to the screen, and its point stays over what it is for.

@@ -62,9 +62,9 @@ struct MainWindowView: View {
 
         var pages: [Page] {
             switch self {
-            case .interface: return [.interface, .toolbar, .ai, .accessibility, .shortcuts]
+            case .interface: return [.interface, .toolbar, .ai, .accessibility]
             case .canvas: return [.cursor, .selection, .guides]
-            case .advanced: return [.plugins]
+            case .advanced: return [.plugins, .shortcuts]
             case .help: return [.walkthroughs, .help]
             }
         }

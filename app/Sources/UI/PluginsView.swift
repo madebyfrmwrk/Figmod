@@ -10,12 +10,15 @@ struct PluginsView: View {
     /// The plugin whose options are open.
     @State private var configuring: Plugin?
 
-    /// The plugins the search leaves: all of them while nothing is searched for.
+    /// What is searched for.
+    private var sought: String { search.trimmingCharacters(in: .whitespaces) }
+
+    /// The plugins the search leaves, by a plugin's name, what it does or who wrote it: all of
+    /// them while nothing is searched for.
     private var shown: [Plugin] {
-        let wanted = search.trimmingCharacters(in: .whitespaces)
-        guard !wanted.isEmpty else { return Plugin.all }
+        guard !sought.isEmpty else { return Plugin.all }
         return Plugin.all.filter { plugin in
-            ([plugin.name, plugin.description] + plugin.authors.map(\.name)).contains { $0.localizedCaseInsensitiveContains(wanted) }
+            ([plugin.name, plugin.description] + plugin.authors.map(\.name)).contains { $0.localizedCaseInsensitiveContains(sought) }
         }
     }
 
@@ -44,7 +47,7 @@ struct PluginsView: View {
                     spacing: PluginMetrics.gap
                 ) {
                     ForEach(shown) { plugin in
-                        PluginCard(plugin: plugin, isOn: isEnabled(plugin)) { configuring = plugin }
+                        PluginCard(plugin: plugin, sought: sought, isOn: isEnabled(plugin)) { configuring = plugin }
                     }
                 }
             }
@@ -68,6 +71,8 @@ struct PluginsView: View {
 /// and, where it has options, the button that opens them.
 private struct PluginCard: View {
     let plugin: Plugin
+    /// What is being searched for, which is marked where the card's words have it.
+    let sought: String
     @Binding var isOn: Bool
     let configure: () -> Void
 
@@ -78,7 +83,7 @@ private struct PluginCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     HStack(spacing: 4) {
-                        Text(plugin.name)
+                        Text(plugin.name.marked(sought))
                             .font(.headline)
                             .lineLimit(1)
                         if plugin.isVerified {
@@ -104,7 +109,7 @@ private struct PluginCard: View {
                 }
                 // Two lines in every card, so that the cards of a row are one height. All of
                 // a longer one is in its tooltip.
-                Text(plugin.description)
+                Text(plugin.description.marked(sought))
                     .font(.rowSubtitle)
                     .foregroundStyle(.secondary)
                     .lineLimit(2, reservesSpace: true)
@@ -114,7 +119,9 @@ private struct PluginCard: View {
                         .foregroundStyle(.secondary)
                     ForEach(Array(plugin.authors.enumerated()), id: \.offset) { index, author in
                         if let profile = author.profile {
-                            Link(author.name + (index < plugin.authors.count - 1 ? "," : ""), destination: profile)
+                            Link(destination: profile) {
+                                Text((author.name + (index < plugin.authors.count - 1 ? "," : "")).marked(sought))
+                            }
                         }
                     }
                 }

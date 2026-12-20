@@ -191,7 +191,7 @@ private struct ShortcutRow: View {
     var body: some View {
         PageRow {
             HStack(spacing: 8) {
-                Text(marked)
+                Text(name.marked(sought))
                 Spacer(minLength: 0)
                 if isChanged {
                     Button(action: reset) {
@@ -204,19 +204,6 @@ private struct ShortcutRow: View {
                 field
             }
         }
-    }
-
-    /// The name, with every place it has what is searched for in the system's colour for a
-    /// found word, as the search finds it: whatever its case or accents.
-    private var marked: AttributedString {
-        var marked = AttributedString(name)
-        var rest = marked.startIndex..<marked.endIndex
-        while !sought.isEmpty, let found = marked[rest].range(of: sought, options: [.caseInsensitive, .diacriticInsensitive]) {
-            marked[found].backgroundColor = Color(nsColor: .findHighlightColor)
-            marked[found].foregroundColor = .black
-            rest = found.upperBound..<marked.endIndex
-        }
-        return marked
     }
 
     /// Two buttons side by side that fill the plate between them, so that a click anywhere on
