@@ -69,6 +69,13 @@
           "title": "None"
         }
       ]
+    },
+    {
+      "id": "every",
+      "type": "boolean",
+      "title": "Show every key",
+      "description": "Also show the keys you type into text layers and fields, passwords included.",
+      "default": false
     }
   ]
 }

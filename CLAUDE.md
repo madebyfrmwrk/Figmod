@@ -622,7 +622,7 @@ There is no build step and no test suite for the proxy and payload. Check change
       `input.focus-target` (1px wide); while a text layer is edited it is in
       `div.focus-target[contenteditable]`; a panel’s field is an ordinary `<input>`. So a
       key without ⌘, ⌥ or ⌃ is shown only while the focus is in that hidden input, and what
-      is typed never is. `focus-target` is a plain class name, not a hashed one.
+      is typed never is. `focus-target` is a plain class name, not a hashed one. With `every` on, which it is not until asked, what is typed is shown too.
     - A key is named by `event.code`, so ⌥D is D and not the sign it types: right on a US
       layout, and on another it is the US letter of that place.
     - A right or middle click always, a left click with a key held (“⇧ Click”), which turns

@@ -7,7 +7,8 @@
 // editor keeps the focus in a hidden field of its own (an <input> of the class
 // "focus-target") while nothing is being typed, and in an editable element while a text layer
 // is edited, and a field of a panel is a field. So a letter typed into a layer or a field is
-// not shown, and V for the Move tool is.
+// not shown, and V for the Move tool is. Every key, typing too, is an option, for whoever
+// wants what they type seen: it is off until it is turned on.
 //
 // A right or a middle click is always shown, since nothing on the screen tells it from a left
 // one, and a left click with a key held, which is what a selection or a duplicate is made
@@ -101,7 +102,7 @@ function show(caps) {
 function down(event) {
   var name = named(event.code);
   if (!name) return;
-  if (!event.metaKey && !event.altKey && !event.ctrlKey && typing()) return;
+  if (!figmod.options.every && !event.metaKey && !event.altKey && !event.ctrlKey && typing()) return;
   show(held(event).concat(name));
 }
 
