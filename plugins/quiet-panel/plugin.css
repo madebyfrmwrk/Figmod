@@ -1,0 +1,10 @@
+/* No tooltips in the right panel.
+ *
+ * Figma has one tooltip for the page, outside the panels (seen live, 21 December 2026): an
+ * arrow and a plate, each marked data-is-the-tooltip, made as the pointer rests on a control
+ * and placed by where that control is. Nothing on it says whose it is. So it is not shown
+ * while the pointer is in the right panel, which is when it is one of the panel's.
+ */
+html[data-figmod-plugins~="quiet-panel"]:not([data-figmod-off]) body:has([data-testid="properties-panel"]:hover) [data-is-the-tooltip="true"] {
+  display: none !important;
+}

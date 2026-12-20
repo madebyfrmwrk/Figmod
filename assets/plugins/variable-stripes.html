@@ -1,0 +1,42 @@
+<!doctype html>
+<html data-figmod-plugins="variable-stripes">
+<meta charset="utf-8">
+<title>Striped variables</title>
+<link rel="stylesheet" href="preview.css">
+<link rel="stylesheet" href="../../plugins/variable-stripes/plugin.css">
+<style>
+  /* The Variables window's table, marked up as Figma's is (the table's test id, a row's
+   * data-index, heading cells and cells), so that the plugin's own stylesheet draws the
+   * stripes. Sizes read from the live window: rows of 40px with a line between, the heading
+   * at 600, a name 12px in after a 24px icon with 8px between, a colour's 16px chip 17px
+   * into its cell and its value 36px in. The columns are narrower than Figma opens them
+   * with, as they can be dragged to be. The list is shown from its second row, so that two
+   * shaded rows are in the picture. */
+  html { --color-bg-secondary: #383838; --color-icon: #ffffff; }
+  table, tbody { display: block; }
+  tr { display: flex; height: 40px; border-bottom: 1px solid var(--color-border); }
+  th, td { display: flex; align-items: center; box-sizing: border-box; padding: 0; font-weight: 450; background-color: var(--color-bg); border-right: 1px solid var(--color-border); }
+  th { flex: none; width: 124px; padding: 0 16px 0 12px; gap: 8px; }
+  td { flex: none; width: 104px; padding-left: 17px; gap: 3px; }
+  td:last-child { flex: 1; border-right: 0; }
+  [data-testid="variables-modal-header"] th { padding: 0 16px; font-weight: 600; }
+  th svg { flex: none; width: 24px; height: 24px; fill: var(--color-icon); }
+  .chip { flex: none; width: 16px; height: 16px; border-radius: 20%; box-shadow: inset 0 0 0 1px #ffffff1a; }
+</style>
+
+<svg width="0" height="0" style="position: absolute">
+  <!-- Figma's own, from the live window: the mark of a colour variable. -->
+  <symbol id="color" viewBox="0 0 24 24"><path d="M7.312 6.802a7 7 0 0 1 9.638.248l.28.298a7 7 0 0 1 1.761 4.998l-.029.38C18.807 14.22 17.446 15 16.242 15H13.5l-.101.01a.5.5 0 0 0-.4.49v.499c0 .82-.339 1.604-.92 2.128-.601.542-1.468.8-2.37.488a7 7 0 0 1-2.362-1.385l-.297-.28a7 7 0 0 1 0-9.9zm8.93.955a6 6 0 0 0-8.485 0l-.212.224a6 6 0 0 0 2.491 9.69c.979.337 1.848-.457 1.953-1.467L12 16v-.5a1.5 1.5 0 0 1 1.5-1.5h2.743l.159-.006c.733-.057 1.391-.513 1.543-1.217l.024-.154a6 6 0 0 0-1.485-4.611zM8.5 12a1 1 0 1 1 0 2 1 1 0 0 1 0-2m7-2a1 1 0 1 1-.001 2 1 1 0 0 1 0-2m-6-1.5a1 1 0 1 1-.001 2.001A1 1 0 0 1 9.5 8.5m3.5-1a1 1 0 1 1 0 2 1 1 0 0 1 0-2"/></symbol>
+</svg>
+
+<div data-testid="variables-modal-table">
+  <table><tbody>
+    <tr data-testid="variables-modal-header"><th>Name</th><td style="padding-left: 16px; font-weight: 600">Light</td><td style="padding-left: 16px; font-weight: 600">Dark</td></tr>
+    <tr data-index="1"><th><svg><use href="#color"/></svg>Background</th><td><span class="chip" style="background: #ffffff"></span>FFFFFF</td><td><span class="chip" style="background: #1e1e1e"></span>1E1E1E</td></tr>
+    <tr data-index="2"><th><svg><use href="#color"/></svg>Surface</th><td><span class="chip" style="background: #f5f5f5"></span>F5F5F5</td><td><span class="chip" style="background: #2c2c2c"></span>2C2C2C</td></tr>
+    <tr data-index="3"><th><svg><use href="#color"/></svg>Border</th><td><span class="chip" style="background: #e6e6e6"></span>E6E6E6</td><td><span class="chip" style="background: #444444"></span>444444</td></tr>
+    <tr data-index="4"><th><svg><use href="#color"/></svg>Accent</th><td><span class="chip" style="background: #0d99ff"></span>0D99FF</td><td><span class="chip" style="background: #0c8ce9"></span>0C8CE9</td></tr>
+    <tr data-index="5"><th><svg><use href="#color"/></svg>Text</th><td><span class="chip" style="background: #000000"></span>000000</td><td><span class="chip" style="background: #ffffff"></span>FFFFFF</td></tr>
+  </tbody></table>
+</div>
+</html>

@@ -1,0 +1,25 @@
+/* Striped variables: every other row of the Variables window a shade apart.
+ *
+ * The window's list is a table of Figma's (seen live, 21 December 2026): after its heading a
+ * row a variable, each with its place in the list written on it (data-index, from 0), which
+ * Figma keeps there because it may not have every row in the page at once. So a row is told
+ * odd by the last figure of that number, and not by its place among the rows that are there.
+ * A row's cells are its name, a heading cell that stays put, its values and the empty cells
+ * that fill the row out. A value's cell is not the row's child: it is in a <div> of its own,
+ * and it is the cell that has the fill, so the cells are taken wherever in the row they are.
+ *
+ * The shade is laid over each cell as a picture of one colour, a little of the text's colour,
+ * and not as the cell's own fill: Figma fills a cell for the row under the pointer and for
+ * one selected, and those are still seen through it.
+ *
+ * A field in a cell (a colour's opacity) is filled with --color-bg-secondary, which is nearly
+ * the shaded row's colour, so in a shaded row that token is as much lighter as the row is.
+ * It is mixed from a copy kept on the table, since a token cannot be mixed from itself.
+ */
+html[data-figmod-plugins~="variable-stripes"]:not([data-figmod-off]) [data-testid="variables-modal-table"] {
+  --figmod-variable-stripes-field: var(--color-bg-secondary);
+}
+html[data-figmod-plugins~="variable-stripes"]:not([data-figmod-off]) [data-testid="variables-modal-table"] tr:is([data-index$="1"], [data-index$="3"], [data-index$="5"], [data-index$="7"], [data-index$="9"]) :is(th, td) {
+  background-image: linear-gradient(color-mix(in srgb, var(--color-text) 4%, transparent), color-mix(in srgb, var(--color-text) 4%, transparent));
+  --color-bg-secondary: color-mix(in srgb, var(--figmod-variable-stripes-field), var(--color-text) 4%);
+}

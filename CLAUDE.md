@@ -856,6 +856,44 @@ There is no build step and no test suite for the proxy and payload. Check change
     the list, is one of those values (`isOffered` in `PluginsView`); the proxy keeps the
     value either way. In the app a string is one case (`PluginValue.string`), a
     choice’s value or a text, since `settings.json` cannot tell them apart.
+  - **Striped variables** (`variable-stripes`, 21 December 2026), a stylesheet, from a
+    request on Figma’s forum. The Variables window’s list is a `<table>` in
+    `[data-testid="variables-modal-table"]` (seen live): a heading row
+    (`variables-modal-header`, sticky) and a `<tr>` a variable, 40px, with its place in
+    the list on it (`data-index`, from 0). A row is told odd by the last figure of that
+    number, not by `:nth-child`, since the index is there for rows that are not all in the
+    page.
+    - **A row’s cells are not all its children.** The name is a `<th>` (sticky), the
+      cells that fill the row out are `<td>`s, and each value is a `<td>` inside a `<div>`
+      of its own. Every `<th>` and `<td>` has an opaque fill, so the shade goes on the
+      cells wherever in the row they are (`tr… :is(th, td)`). It was first on the row’s
+      children, and showed on the name and the row’s end alone, twice, before the cells
+      were read with the window open: the owner sent a screenshot each time.
+    - The shade is a `background-image` of one colour, 4% of `--color-text`, over the
+      cell’s own fill, which Figma changes for a hovered and a selected row.
+    - **A field in a cell** (a colour’s opacity, a `<label>` with
+      `scrubbable_control--containerBordered`) is filled with `--color-bg-secondary`
+      (#383838), nearly a shaded row’s colour, and the owner found it faint there. In a
+      shaded cell the token is 4% lighter too, mixed from a copy kept on the table. Read
+      back live: #404040 in a shaded row, #383838 in a plain one.
+    - Not looked at: a group’s heading row, a row being renamed, Figma’s light mode.
+  - **No tooltips in the right panel** (`quiet-panel`, 21 December 2026), one rule, from
+    a request on Figma’s forum. Figma has one tooltip for the page, in
+    `.web_stacking--nonStaticLayer` outside the panels: an arrow and a plate, each with
+    `data-is-the-tooltip="true"` (the plate `data-is-the-tooltip-content` too), made as
+    the pointer rests on what has `data-tooltip` and placed by where that is. Found by
+    watching what was added to the page while such a control was under the pointer; two
+    recorders that looked for a role or a class named for a tooltip found nothing.
+    Nothing on it says whose it is, so it is not displayed while the pointer is in
+    `[data-testid="properties-panel"]` (`body:has(…:hover)`). The owner hovered: none in
+    the right panel, and the toolbar’s and the left panel’s as before. A tooltip shown
+    for the keyboard’s focus while the pointer rests in the panel is hidden with them.
+  - **Already in Figma, and not built** (21 December 2026), of the six asked for from
+    the forum: version history’s header is `position: sticky` and outside the list that
+    scrolls (`version-history-scroll-contain`); and the font picker’s menu has
+    “Installed by you” (`user_installed_fonts`, beside `all_fonts`, `document_fonts`,
+    `popular_fonts`, `google_fonts`, `variable_fonts`), which is the forum’s “local
+    fonts only”. The owner dropped both.
   - **Hide the help button** (`hide-help`, 20 December 2026), one rule. The round “?” is
     `[data-testid="help-widget-button"]`, the same in the editor and in the file browser
     (seen live in both), 32px, in `[data-testid="buzz-help-and-zoom-menu"]` in

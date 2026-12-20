@@ -1,0 +1,10 @@
+{
+  "name": "No tooltips in the right panel",
+  "description": "Stops the tooltips that come up over the right panel’s controls. Tooltips everywhere else stay.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ]
+}

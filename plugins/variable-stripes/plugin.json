@@ -1,0 +1,10 @@
+{
+  "name": "Striped variables",
+  "description": "Shades every other row of the Variables window, so a value is easier to follow across to its name.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ]
+}

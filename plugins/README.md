@@ -11,6 +11,8 @@ Two to copy from:
 - [`prototype-buttons`](prototype-buttons): a script that adds two buttons of its own beside Figma’s, and a stylesheet. Present and Preview, a click each.
 - [`export-defaults`](export-defaults): a script of a few lines and four options. The format the Export section’s “+” adds, by what is selected.
 - [`hide-help`](hide-help): one rule. The round “?” button over the bottom right corner, hidden.
+- [`variable-stripes`](variable-stripes): a stylesheet. Every other row of the Variables window shaded.
+- [`quiet-panel`](quiet-panel): one rule. No tooltips over the right panel’s controls.
 - [`team-tabs`](team-tabs): a script and a stylesheet for the tab strip. The picture of a file’s team on its tab.
 - [`memory-meter`](memory-meter): a script that reads how full a file’s memory is, and a stylesheet for the tab strip that draws it as a bar or a dial.
 - [`show-keys`](show-keys): a script that listens to the keyboard and the mouse, with two options. Each shortcut and click shown as it is made.
