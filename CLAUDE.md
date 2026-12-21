@@ -1604,6 +1604,29 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   behind the window while the settings are changed: three of Figma’s cursors on its canvas at
   the size and in the colours set, drawn from `payload/figmod-cursors.js` (read through
   JavaScriptCore) by the rule the payload draws them by.
+- **The Appearance page** (`InterfaceView`, 21 December 2026) is set out as the Toolbar
+  page is: a card with what the page is for, “Reset to Default” (which asks first, and
+  forgets the custom theme’s colour too) and a preview, and under it one card with the
+  theme, the accent colour and the corner radius as joined rows. The reload notice is
+  under that card, so that no row moves as it comes.
+  - **The preview** (`AppearancePreview`) is as tall as the Toolbar page’s canvas (120
+    points) and is the colour the theme gives Figma’s panels, with a field, a menu’s
+    button and two buttons on it, 32 points tall, in the theme’s greys, the accent and
+    the corners set. An island with a shadow round them was there first and the owner
+    had it taken out; so was a preview that was Figma itself, cropped and faded, which he
+    asked for and then dropped. A narrow window shows fewer of the controls.
+  - **The controls answer and do nothing**, at his word: a step lighter under the
+    pointer (darker on a light theme) and a step more while pressed, and the field is a
+    real one that takes the focus, with Figma’s 1px outline in the accent. Its font is
+    the 11-point text style (`.subheadline`), not a bare size of 11: at a bare size the
+    field is a point shorter than its editor and the text rose a point on focus, which
+    he saw. Measured in the running app after: the same rows and columns either way.
+  - **The swatches keep clear of the row’s end** (`AccentPickerMetrics.ringReach`): the
+    selected swatch’s ring and the name under the last swatch (“Custom”) ran past the
+    end of the row, where the thumbnails of the other rows end, and he took the margin
+    for missing. The row has the ring’s reach at each end and the last name is set
+    against its swatch’s trailing edge.
+  - Not tried: “Reset to Default” pressed, a light custom theme, a narrow window.
 - The Selection page has a preview for the reason the Cursor page has: `SelectionPreview`, a
   layer selected on Figma’s canvas with the pointer on it (`CursorPicture`, the Cursor page’s
   one cursor), its outline, handles and size at Figma’s sizes, measured. Its colours are

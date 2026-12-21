@@ -600,3 +600,19 @@ final class InterfaceSettings: ObservableObject {
         }
     }
 }
+
+extension InterfaceSettings {
+    /// Whether the Appearance page shows nothing but its defaults: Figma's own theme, blue and
+    /// corners. The custom theme's colour, kept out of sight for later, does not count.
+    var isAppearanceDefault: Bool {
+        theme == .standard && accent == nil && cornerRadius == .standard
+    }
+
+    /// Everything the Appearance page sets, back to what `init` takes for a file that has none.
+    func resetAppearance() {
+        theme = .standard
+        themeColor = nil
+        accent = nil
+        cornerRadius = .standard
+    }
+}

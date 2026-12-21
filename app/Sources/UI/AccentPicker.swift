@@ -26,6 +26,8 @@ private enum AccentPickerMetrics {
     /// The selection ring stands a point clear of the swatch.
     static let ringWidth: CGFloat = 3
     static let ringGap: CGFloat = 1
+    /// How far past its swatch the ring reaches.
+    static let ringReach = ringGap + ringWidth
     static let swatchGap: CGFloat = 12
     static let narrowSwatchGap: CGFloat = 4
     static let labelGap: CGFloat = 4
@@ -83,10 +85,16 @@ struct SwatchPickerRow: View {
                     color = option.hex
                 }
             }
-            AccentSwatch(name: "Custom", fill: AngularGradient.spectrum, isSelected: isCustom) {
+            // The last one's name, wider than its swatch, ends where its ring does and
+            // not past the row's end.
+            AccentSwatch(name: "Custom", fill: AngularGradient.spectrum, isSelected: isCustom, nameAlignment: .trailing) {
                 colorPanel.pick(from: Color(hex: color ?? InterfaceSettings.figmaBlue)) { color = $0.hex }
             }
         }
+        // Room for the ring at either end, so that it ends where the row does, as a
+        // thumbnail's ring does. Without it the ring and the name ran into the plate's
+        // margin, which the owner saw.
+        .padding(.horizontal, AccentPickerMetrics.ringReach)
     }
 }
 
@@ -96,6 +104,8 @@ private struct AccentSwatch<Fill: ShapeStyle>: View {
     let name: String
     let fill: Fill
     let isSelected: Bool
+    /// Where the name is under the swatch: its middle, or at an end the ring's edge.
+    var nameAlignment: Alignment = .center
     let action: () -> Void
 
     var body: some View {
@@ -118,9 +128,11 @@ private struct AccentSwatch<Fill: ShapeStyle>: View {
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .help(name)
 
+            // As wide as the swatch and its ring for the name to be placed in, and as wide as
+            // the swatch in the row.
             Color.clear
-                .frame(width: AccentPickerMetrics.swatch, height: AccentPickerMetrics.labelHeight)
-                .overlay {
+                .frame(width: AccentPickerMetrics.swatch + 2 * AccentPickerMetrics.ringReach, height: AccentPickerMetrics.labelHeight)
+                .overlay(alignment: nameAlignment) {
                     if isSelected {
                         Text(name)
                             .font(.subheadline)
@@ -129,6 +141,7 @@ private struct AccentSwatch<Fill: ShapeStyle>: View {
                             .accessibilityHidden(true)
                     }
                 }
+                .padding(.horizontal, -AccentPickerMetrics.ringReach)
         }
     }
 }
