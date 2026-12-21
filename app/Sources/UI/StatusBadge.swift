@@ -31,6 +31,87 @@ extension FigmodController.Status {
     }
 }
 
+extension FigmodController.Status {
+    /// The light that passes over the status's words: its colour, and whether it goes on
+    /// passing for as long as the status is shown or passes once as the status comes. Green
+    /// and red once for the two that last, and the text's own colour, white in a dark window,
+    /// over and over for the two that are on the way to one of them.
+    fileprivate var shine: (color: Color, isLasting: Bool)? {
+        switch self {
+        case .modded: (.green, false)
+        case .stock: (.red, false)
+        case .starting, .restoring: (.primary, true)
+        case .waiting, .failed: nil
+        }
+    }
+}
+
+/// The status's words, with a soft light passing over them from their start to their end
+/// where the status has one (`shine`). The view is another for other words, so the light
+/// sets out as a status comes.
+///
+/// The light is the words again in its colour, shown through a gradient as wide as they
+/// are, which is placed by the time since the words came (`TimelineView`) and by no
+/// animation. An animation was tried twice, and each time it also moved what it was on: a
+/// toolbar's item is set in its place a moment after it is made, the animation took that
+/// move for its own, and the light slid into place again with every pass, cut off part of
+/// the way up the letters meanwhile. The owner saw it both times.
+///
+/// It is drawn every frame while it passes: 1.8 s for a light that passes once, and for the
+/// seconds Figma takes to start or to be restored for one that goes on. Never at rest.
+private struct StatusWords: View {
+    let status: FigmodController.Status
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// When the words came.
+    @State private var came = Date()
+    /// Whether a light that passes once has passed.
+    @State private var hasPassed = false
+
+    /// How long the light takes over the words, in seconds.
+    private static let pass: TimeInterval = 1.8
+    /// Half the light's width, as a share of the words'.
+    private static let reach: CGFloat = 0.5
+
+    var body: some View {
+        Text(status.text)
+            .foregroundStyle(.secondary)
+            .overlay {
+                if let shine = status.shine, !reduceMotion, !hasPassed {
+                    TimelineView(.animation) { timeline in
+                        let passes = timeline.date.timeIntervalSince(came) / Self.pass
+                        Text(status.text)
+                            .foregroundStyle(shine.color)
+                            .mask {
+                                // Evenly and round again for a light that goes on, and
+                                // gently out and in for one that passes once.
+                                Self.light(at: shine.isLasting
+                                    ? passes.truncatingRemainder(dividingBy: 1)
+                                    : UnitCurve.easeInOut.value(at: min(1, passes)))
+                            }
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .task {
+                        guard !shine.isLasting else { return }
+                        try? await Task.sleep(for: .seconds(Self.pass))
+                        hasPassed = true
+                    }
+                }
+            }
+    }
+
+    /// What the light shows of the words at a place in its passage, from 0, wholly before
+    /// them, to 1, wholly past: nothing at its ends and all at its middle.
+    private static func light(at passage: CGFloat) -> LinearGradient {
+        let middle = -reach + (1 + 2 * reach) * passage
+        return LinearGradient(
+            colors: [.clear, .black, .clear],
+            startPoint: UnitPoint(x: middle - reach, y: 0.5),
+            endPoint: UnitPoint(x: middle + reach, y: 0.5)
+        )
+    }
+}
+
 /// The status dot. A ring pulses out of it while the status is one that lasts: green while
 /// Figma runs with Figmod, and red while it is not modded, which the owner asked for.
 private struct StatusDot: View {
@@ -143,8 +224,8 @@ struct StatusBadge: View {
     var body: some View {
         HStack(spacing: 6) {
             StatusDot(status: status)
-            Text(status.text)
-                .foregroundStyle(.secondary)
+            StatusWords(status: status)
+                .id(status.text)
         }
     }
 }
@@ -166,7 +247,8 @@ struct StatusControl: View {
                     .lineLimit(1)
             }
             Button(controller.status.actionTitle) { controller.toggle() }
-                .toolbarButtonStyle()
+                // Blue while it is the one to press, as the offer on the Figmod page has it.
+                .toolbarButtonStyle(prominent: !controller.status.isEnabled)
                 // The toolbar's own size for a control is a large one.
                 .controlSize(.regular)
                 .disabled(controller.isBusy)

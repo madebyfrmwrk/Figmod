@@ -43,7 +43,7 @@ private struct Tutorial: Identifiable {
         Tutorial(
             page: .home,
             title: "Enable Figmod",
-            text: "Turn Figmod on from the Home page. Figma restarts through it, and from then on every change you make here shows in Figma within a second.",
+            text: "Turn Figmod on from the Figmod page. Figma restarts through it, and from then on every change you make here shows in Figma within a second.",
             video: "mh8ezewqIfI"
         ),
         Tutorial(

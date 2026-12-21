@@ -1251,6 +1251,27 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   measured with the window showing). A repeating SwiftUI animation has its view drawn again
   on every frame of the display. The ring is behind the dot and larger than it, so the
   status takes the room it did, and ends just short of the text. Not under Reduce Motion.
+- **A light passes over the status’s words** (`StatusWords`, 21 December 2026), which the
+  owner asked for: soft green once as “Running with Figmod” comes and red once as “Not
+  modded” does, and the text’s own colour, white in a dark window, over and over for as long
+  as “Starting…” or “Restoring…” is shown. It is the words again in the light’s colour,
+  shown through a gradient as wide as the words, 1.8 s a pass.
+  - **It is placed by the time since the words came** (`TimelineView(.animation)`), **and by
+    no animation.** Two tries with an animation both failed the same way, and the owner
+    sent a picture each time: a block of light over part of the letters’ height, “a square
+    passing through”. A toolbar’s item is set in its place a moment after it is made; an
+    animation begun as the words came (`withAnimation`, then `.animation(_:value:)` on the
+    light alone) took that move for its own, and with a repeating one the light slid into
+    place again on every pass, cut off part of the way up meanwhile. The first try moved
+    the whole item. A child that animates while its parent does not is moved by itself.
+  - **Both times I had called it right from captures too small to show it**, and of
+    another status than the one he had sent. It showed at once at eight times, pixel for
+    pixel. So an effect on text is looked at enlarged like that, in each status it has:
+    Restoring… and Not modded want Figmod disabled and enabled again, by its own buttons,
+    which restarts Figma. Seen so at last: all four, the letters lit from top to foot.
+  - Drawn every frame while it passes: 1.8 s for one that passes once (the view is taken
+    out after), the seconds of starting or restoring for one that goes on. 0% CPU at rest,
+    measured. Not under Reduce Motion.
 - The UI keeps to the system’s look: `NavigationSplitView`, system controls, fills and colours.
   No custom palettes or control styles; the owner rejected a lookalike theme. The sidebar
   and the toolbar are stock, and so Liquid Glass on macOS 26+.
@@ -1258,8 +1279,9 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
     name): grey, and blue for the one a page is for (`prominent`). They were Liquid Glass
     on macOS 26+, and the owner chose the flat ones on seeing a page drawn with them in a
     mock-up (21 December 2026).
-  - **The toolbar’s button is the one control drawn by hand** (`toolbarButtonStyle`,
-    `FlatButtonStyle`). On macOS 26 the toolbar draws a bordered button as bare words, and
+  - **The toolbar’s button is drawn by hand** (`toolbarButtonStyle`, `FlatButtonStyle`),
+    one of two controls that are: the other is the square icon buttons of the Home page’s
+    announcements, below. On macOS 26 the toolbar draws a bordered button as bare words, and
     the owner wanted the flat grey one there, over a glass one. Its fill is 12.3% of the
     text’s colour, which over the toolbar is the colour a page’s button has on its plate:
     #363636 in the dark window, both read from a capture. Picked by eye from the system’s
@@ -1317,6 +1339,70 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   plain text and not a button to look at (the owner’s choice), which opens all of it in a sheet. Whether it is cut is told by its height against the height it has with every
   line, at the same width. The button is laid over the text and takes no room from it, so
   showing it cannot change the answer: a measurement that fed back into the layout would spin.
+- **The first page is “Figmod”** in the sidebar and in its title (`Page.home`,
+  `FigmodHomeView`): it was “Home” for a while, and the owner found Figmod the better name
+  (21 December 2026). These notes still say Home in places, and mean it. Its cards are the
+  announcements and one section: what the app is, the source, and the three switches.
+- **The offer to enable** (`EnableOffer`, 21 December 2026): while Figmod is not enabled
+  (`.stock`, “Not modded”), a toast afloat at the foot of the Figmod page, in the middle:
+  “Figmod is not enabled”, “Not now” and “Enable Figmod”. The owner’s fear was that somebody
+  new would not see the button at the far end of the toolbar. “Enable Figmod” is
+  `controller.toggle()`, so it asks first when Figma is running, as the toolbar’s does, and
+  the offer stays if that is cancelled. “Not now” ends it until the app is next opened: the
+  flag is in `MainWindowView`, so coming back to the page does not bring it back. Enabling
+  at launch begins before the window shows, so it is never seen for a moment then.
+  - Its surface is the window’s own colour (`windowBackgroundColor`), not a material: on a
+    material the system draws a bordered button as a dark hollow, and “Not now” read as
+    bare words (seen in a capture). Its corners follow its buttons’: 6 and the 8 round them.
+  - Seen in the running app, opened once with `--args -enableAtLaunch NO`, which is that
+    run’s and saves nothing: the toast, its question cancelled, “Not now”, the page left and
+    come back to, and none while Figmod runs. Not seen: a light window.
+- **The Home page’s announcements** (`HomeAnnouncements`, 21 December 2026): the card at the
+  head of the page, in the place of the banner, which the owner called useless. What is new
+  in Figmod, an announcement at a time, after the card Figma has over its own files, which he
+  sent pictures of: a title and a line on it, and under them buttons to the one before, the
+  next and to hold it, and one to the announcement’s page (`open`, as the Walkthroughs page
+  has). Each has a colour of its own, and the card fades from one to the next in half a
+  second as the words change in place.
+  - **An announcement** is an entry of `Announcement.all`: a title, a line, a page and a
+    colour. They come with the app and nothing is fetched. The first two are plugins and
+    setups, my choice when he asked which to begin with.
+  - **The colours are Figma’s own cards’**, measured in his pictures: `#2A2925`, the warm
+    charcoal of its Profiles card, which he pointed at as the one he liked, and `#303732`,
+    its Weave card’s. Dark ones, so the card is in the dark colour scheme whatever the
+    window is in, and its words are white in a light window too.
+  - **It set out with a picture beside the words** (plugins’ pictures side by side; a setup’s
+    file with the pages’ icons going into it), larger type and the banner’s height. He asked
+    for the colour alone, the type of a row (a title at 13 points, here semibold, and
+    `rowSubtitle` under it), and a card as tall as what is in it: 16 points round the words
+    and the buttons. Every announcement’s words are laid out and one shows, so the card is
+    as tall as the tallest needs and keeps its height as they change.
+  - **The next comes by itself after 30 s** (8 at first, then 15, and he asked for
+    slower each time), not while
+    paused nor while the window does not show (`WindowVisibility`): either begins the count
+    again. The count is a line round the pause button, clockwise from the middle of its
+    top, as the ring on Figma’s is: a `CAShapeLayer` whose `strokeEnd` Core Animation moves
+    (`Countdown`), so the app does nothing a frame (0% CPU with it running, measured). It is
+    2 points wide, in white at 70%. The pause and play signs are the outlined ones: with the
+    filled ones he asked why that button looked so thick, I took it for the line and made
+    that a point wide and faint, and he said the line could be thicker, just not the icon.
+  - **The three small buttons are squares drawn by hand** (`squareButtonStyle`), the second
+    control that is, after the toolbar’s: the system’s bordered button with an icon alone is
+    as wide as the icon and a margin and 20 points tall, beside 24 for one with words
+    (measured). Their fill is `.fill.secondary`, which is the fill the system’s bordered
+    button has: read back equal beside it on a plate, on both colours and in a light
+    window (a level of 255 apart at most). `.fill.tertiary` and the toolbar button’s own
+    fill were both tried first and were off.
+  - Seen in the running app: both announcements in a dark window and a light one, the
+    colour part of the way through a change, the change by itself, a pause held, the
+    button to a page, a narrow window and a wide one. Under Reduce Motion the change is
+    at once: not seen.
+  - **The banner before it** was a flat plate with the Figmod mark written out line by
+    line, as the website’s hero has it, and a light going round the plate’s edge
+    meanwhile: three rounds with the owner on its pace, and never committed. Before that,
+    a glow stirred by a shader with the app’s icon and the project’s words on it, which is
+    in the history (`HomeBanner.swift`, `BannerFlow.metal`, the `BannerGlow` and
+    `BannerMark` images).
 - The Accessibility page has the text size as the system’s own settings do: a row that names
   the size and opens a sheet, with a slider over a line of text at that size
   (`TextSizeSheet`, after the Text Size sheet of Accessibility ▸ Display). Bold text is a
@@ -1361,7 +1447,7 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   were. Read at most once in ten minutes, however often the page is shown. A long list shows
   its first 54 and a button for the rest.
 - Help & Feedback is troubleshooting, the known limits and the version, written out in
-  `HelpView.swift`. The sidebar is Home, then the groups Interface, Canvas, Advanced and Help. Advanced is
+  `HelpView.swift`. The sidebar is Figmod, then the groups Interface, Canvas, Advanced and Help. Advanced is
   Plugins, Shortcuts, then Import & Export.
   Supporters has no row: the card at the sidebar’s foot opens it, and is lit while it is the
   page shown.

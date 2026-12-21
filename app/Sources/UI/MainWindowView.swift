@@ -10,12 +10,16 @@ struct MainWindowView: View {
     @EnvironmentObject private var exchange: SetupExchange
     @AppStorage(OnboardingVersion.userDefaultsKey) private var completedVersion = 0
     @State private var selection: Page? = .home
+    /// Whether the Figmod page still offers to enable Figmod while it is not: until the offer
+    /// is turned down, and again the next time the app is opened. Kept here, so that coming
+    /// back to the page does not bring the offer back.
+    @State private var offersEnabling = true
     /// A toolbar that cannot hold an item moves it into an overflow menu. The status gives up
     /// its words before that.
     @State private var isToolbarTight = false
 
     enum Page: String, CaseIterable, Identifiable {
-        case home = "Home"
+        case home = "Figmod"
         case plugins = "Plugins"
         case importExport = "Import & Export"
         case walkthroughs = "Walkthroughs"
@@ -140,7 +144,7 @@ struct MainWindowView: View {
             Group {
                 switch selection ?? .home {
                 case .home:
-                    FigmodHomeView()
+                    FigmodHomeView(offersEnabling: $offersEnabling) { selection = $0 }
                 case .plugins:
                     PluginsView()
                 case .importExport:
