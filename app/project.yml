@@ -46,6 +46,11 @@ targets:
       - path: ../plugins
         type: folder
         buildPhase: resources
+      # What each release changed, which the Figmod page shows for the version that runs:
+      # the files scripts/release.sh gives the update feed.
+      - path: release-notes
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: Sparkle
       # Starts Figma for the proxy as a program that answers for itself, beside the app's own

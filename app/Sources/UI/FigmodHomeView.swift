@@ -8,6 +8,8 @@ struct FigmodHomeView: View {
     let open: (MainWindowView.Page) -> Void
 
     @EnvironmentObject private var controller: FigmodController
+    @ObservedObject private var updater = Updater.shared
+    @State private var showsReleaseNotes = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var userSettings: UserSettings
     @AppStorage("showInMenuBar") private var showInMenuBar = true
@@ -24,6 +26,20 @@ struct FigmodHomeView: View {
         return "Version \(version)"
     }
 
+    /// What is said under the version of what the update feed has, where anything is known.
+    private var finding: String? {
+        switch updater.finding {
+        case .unknown: nil
+        case .looking: "Checking…"
+        case .upToDate: "Up to date"
+        case let .update(version): "Update available: \(version)"
+        }
+    }
+
+    private var hasUpdate: Bool {
+        if case .update = updater.finding { true } else { false }
+    }
+
     var body: some View {
         PageLayout {
             HomeAnnouncements(open: open)
@@ -37,12 +53,32 @@ struct FigmodHomeView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Figmod")
                                 .font(.headline)
-                            Text("A UI and UX client mod for the Figma app.")
+                            Text("An open-source UI and UX client mod for the Figma app.")
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 12)
-                        Text(versionString)
-                            .foregroundStyle(.secondary)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(versionString)
+                            if let finding {
+                                Text(finding)
+                                    .font(.rowSubtitle)
+                            }
+                        }
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        // Sparkle's own windows either way: the update where there is one.
+                        Button(hasUpdate ? "Update…" : "Check for Updates…") { updater.checkForUpdates() }
+                            .glassButtonStyle(prominent: hasUpdate)
+                    }
+                }
+                if let notes = ReleaseNotes.current {
+                    Divider()
+                    LabeledRow("What’s new in \(notes.version)") {
+                        Button("Release Notes…") { showsReleaseNotes = true }
+                            .glassButtonStyle()
+                    }
+                    .sheet(isPresented: $showsReleaseNotes) {
+                        ReleaseNotesSheet(notes: notes)
                     }
                 }
                 Divider()
@@ -77,8 +113,11 @@ struct FigmodHomeView: View {
                     isOn: $showInMenuBar
                 )
             }
+
+            HomeWalkthroughs()
         }
         .navigationTitle("Figmod")
+        .task { updater.look() }
         .overlay(alignment: .bottom) {
             let isOffered = offersEnabling && controller.status == .stock
             // In a stack of its own, so that what is animated is the offer's coming and going

@@ -8,7 +8,8 @@
 #
 # The version is MARKETING_VERSION in project.yml and the build is CURRENT_PROJECT_VERSION,
 # which Sparkle compares and which must go up with every release. What the release changes is
-# written in release-notes/<version>.md, which the feed carries to the app's update window.
+# written in release-notes/<version>.md, which the feed carries to the app's update window
+# and the app is built with, to show on its Figmod page.
 #
 # It needs, on the Mac it runs on:
 #   - Local.xcconfig with the team's ID (see Support/Signing.xcconfig), and that team's

@@ -264,6 +264,33 @@ struct PlainSection<Content: View>: View {
     }
 }
 
+/// A titled part of a page that is cards: the title where a plate's is, and what is in it
+/// from edge to edge of the page's column, as a plate is.
+struct CardSection<Content: View>: View {
+    private let title: String
+    private let content: Content
+
+    /// Between two cards, across and down: what is between two sections.
+    nonisolated static var gap: CGFloat { PageMetrics.gap }
+    /// A card's corners: a plate's.
+    nonisolated static var radius: CGFloat { PageMetrics.plateRadius }
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PageMetrics.gap) {
+            Text(title)
+                .fontWeight(.semibold)
+                .padding(.horizontal, PageMetrics.rowInset)
+            content
+        }
+        .layoutValue(key: GapAbove.self, value: PageMetrics.gapAboveTitle)
+    }
+}
+
 /// A plate of its own that offers to reload Figma, there while a colour of the canvas's has
 /// changed since its files loaded and Figma is running with Figmod. The colour is in Figma
 /// already; this is for the few things its engine draws in the colour it first had.

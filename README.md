@@ -29,7 +29,7 @@ Figma’s desktop app is an Electron shell that loads its interface from figma.c
 This repository holds all of it: the proxy, the payload it injects, the plugins, and the Mac app that runs them and provides the settings window.
 
 <p align="center">
-  <a href="https://youtu.be/dFBRQqP4sCk"><img alt="Watch the Figmod trailer on YouTube" src="assets/readme/trailer.jpg" width="100%"></a>
+  <a href="https://youtu.be/5hO0VsLPISE"><img alt="Watch the Figmod trailer on YouTube" src="assets/readme/trailer.jpg" width="100%"></a>
 </p>
 
 ## What it does

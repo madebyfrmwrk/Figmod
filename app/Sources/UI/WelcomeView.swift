@@ -31,7 +31,7 @@ struct WelcomeView: View {
                 .font(.largeTitle)
                 .fontWeight(.semibold)
                 .padding(.top, 16)
-            Text("A UI and UX client mod for the Figma app.")
+            Text("An open-source UI and UX client mod for the Figma app.")
                 .font(.title3)
                 .foregroundStyle(.secondary)
                 .padding(.top, 6)

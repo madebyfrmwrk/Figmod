@@ -1343,6 +1343,43 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   `FigmodHomeView`): it was “Home” for a while, and the owner found Figmod the better name
   (21 December 2026). These notes still say Home in places, and mean it. Its cards are the
   announcements and one section: what the app is, the source, and the three switches.
+- **“Walkthroughs” on the Figmod page** (`HomeCards.swift`, 21 December 2026), under its
+  card: the owner’s complaint was that the page did not look like a home page. The first
+  three of the Walkthroughs page, three cards across (`CardSection`, a titled part of a
+  page whose cards run from edge to edge as plates do), a video’s picture and its title
+  each. A click opens the video in a sheet with nothing else but Done (`WalkthroughSheet`,
+  800 points wide): it played in its card at first, where YouTube’s player had no room for
+  its own controls, and he sent a picture of them piled up. `TutorialVideo` and
+  `YouTubePlayer` are the Walkthroughs page’s own, now views both use. The pictures are
+  asked of YouTube when the page is shown, which until now only the Walkthroughs page did.
+  - A “Your setup” grid was there for an hour, a card for each part of a setup with what
+    is set: he asked for it from a drawing and then had it taken out.
+- **Updates and release notes on the Figmod page** (21 December 2026), both from the
+  release’s own workings, which the owner asked for.
+  - **Under the version, what the feed has**: “Up to date”, or “Update available: 0.2.0”
+    with the button, “Check for Updates…” otherwise, turned to a blue “Update…”. Either
+    way the button is Sparkle’s own check, in its own windows. `Updater` is Sparkle’s
+    delegate and keeps what is found (`finding`): Sparkle tells its delegate at every
+    look, its daily one and the user’s among them. To have something to say before those,
+    the page asks once in a run of the app for a look that offers nothing
+    (`checkForUpdateInformation`, `look()`), and only where the app looks by itself.
+  - **“Up to date” wants a version in the feed.** Sparkle also reports up to date for a
+    feed with nothing in it: `figmod.dev/appcast.xml` answered with a parking page on that
+    day, and the row said “Up to date” until that was asked for
+    (`SPULatestAppcastItemFoundKey`). A look that fails, or an update this Mac’s system
+    cannot have, says nothing.
+  - **“What’s new in 0.1.0”, with “Release Notes…”**, opens the notes of the version that
+    runs in a sheet (`ReleaseNotesSheet`). They are `app/release-notes/<version>.md`, the
+    file `release.sh` gives `generate_appcast`, which the feed shows in Sparkle’s window
+    to whoever is offered the update: the app is built with the folder too (`project.yml`),
+    so the notes can be read after updating and with no network, and no row shows for a
+    version with no file. Read a line a piece: “- ” an item, “#” a heading, any other a
+    paragraph, with Markdown’s marks within a line.
+  - **Tried against feeds served from this Mac** (`--args -SUFeedURL http://127.0.0.1:…`,
+    which is that run’s; Sparkle refuses a `file:` address): the rehearsal’s feed for up to
+    date, a copy with the version raised for an update, and the real address for
+    nothing. Not tried: pressing “Update…” through, and Sparkle’s daily look changing the
+    row while the app stays open.
 - **The offer to enable** (`EnableOffer`, 21 December 2026): while Figmod is not enabled
   (`.stock`, “Not modded”), a toast afloat at the foot of the Figmod page, in the middle:
   “Figmod is not enabled”, “Not now” and “Enable Figmod”. The owner’s fear was that somebody

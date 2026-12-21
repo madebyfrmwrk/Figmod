@@ -30,7 +30,7 @@ struct WalkthroughsView: View {
 
 /// One thing to learn: what it is called, what is said of it, the video that shows it and
 /// the page it is done on.
-private struct Tutorial: Identifiable {
+struct Tutorial: Identifiable {
     let page: MainWindowView.Page
     let title: String
     let text: String
@@ -106,11 +106,7 @@ private struct TutorialCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            video
-                .aspectRatio(16 / 9, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .background(.black)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+            TutorialVideo(tutorial: tutorial, isPlaying: isPlaying, play: play)
             HStack(alignment: .top, spacing: 12) {
                 RowTitle(title: tutorial.title, subtitle: tutorial.text)
                 Spacer(minLength: 0)
@@ -120,9 +116,25 @@ private struct TutorialCard: View {
         }
         .padding(.vertical, 10)
     }
+}
 
-    /// The video once it is asked for, its picture with a play button before that, and a note
-    /// in its place while there is no video.
+/// A tutorial's video, in a frame of a video's shape: playing once it is asked for, its
+/// picture with a play button before that, and a note in its place while there is no video.
+struct TutorialVideo: View {
+    let tutorial: Tutorial
+    let isPlaying: Bool
+    let play: () -> Void
+    /// The play button's size, for a frame smaller than a card of the Walkthroughs page.
+    var playSize: CGFloat = 52
+
+    var body: some View {
+        video
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .background(.black)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
     @ViewBuilder
     private var video: some View {
         if let id = tutorial.video {
@@ -141,7 +153,7 @@ private struct TutorialCard: View {
                     .clipped()
                     .overlay {
                         Image(systemName: "play.circle.fill")
-                            .font(.system(size: 52))
+                            .font(.system(size: playSize))
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, .black.opacity(0.55))
                     }
@@ -153,7 +165,7 @@ private struct TutorialCard: View {
         } else {
             VStack(spacing: 8) {
                 Image(systemName: "play.slash")
-                    .font(.system(size: 28))
+                    .font(.system(size: playSize * 0.54))
                 Text("Video coming soon")
                     .font(.rowSubtitle)
             }
@@ -166,7 +178,7 @@ private struct TutorialCard: View {
 
 /// A YouTube video, playing. A web view made only when its card is asked to play: until then
 /// the page asks YouTube for the videos' pictures and no more.
-private struct YouTubePlayer: NSViewRepresentable {
+struct YouTubePlayer: NSViewRepresentable {
     let video: String
 
     /// How loud a video starts, out of 100. The player takes no parameter for it, so it is
