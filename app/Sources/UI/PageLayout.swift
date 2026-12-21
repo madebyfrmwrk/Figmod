@@ -21,8 +21,9 @@ struct PageLayout<Content: View>: View {
     }
 }
 
-/// A plate of rows, with an optional title above it and note below. Rows are separated by a
-/// `Divider` placed between them. A head, where it has one, is the plate's own top: from edge
+/// A plate of rows, with an optional title above it and a note as its last row: on the plate,
+/// since the owner did not want words adrift under one. Rows are separated by a `Divider`
+/// placed between them. A head, where it has one, is the plate's own top: from edge
 /// to edge of it, over the rows.
 struct PageSection<Head: View, Rows: View>: View {
     private let title: String?
@@ -48,18 +49,21 @@ struct PageSection<Head: View, Rows: View>: View {
                 head
                 VStack(spacing: 0) {
                     rows
+                    if let footer {
+                        Divider()
+                        PageRow {
+                            Text(footer)
+                                .font(.rowSubtitle)
+                                .lineSpacing(2)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
                 .padding(.horizontal, PageMetrics.rowInset)
             }
             .background(.fill.quaternary)
             .clipShape(RoundedRectangle(cornerRadius: PageMetrics.plateRadius))
-            if let footer {
-                Text(footer)
-                    .font(.rowSubtitle)
-                    .lineSpacing(2)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, PageMetrics.rowInset)
-            }
         }
         .layoutValue(key: GapAbove.self, value: title == nil ? PageMetrics.gap : PageMetrics.gapAboveTitle)
     }
