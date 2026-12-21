@@ -72,6 +72,9 @@ struct FigmodHomeView: View {
                 LabeledRow("Source code") {
                     Link(destination: Self.repositoryURL) {
                         HStack(spacing: 4) {
+                            Image("GitHubMark")
+                                .resizable()
+                                .frame(width: 13, height: 13)
                             Text("GitHub")
                             Image(systemName: "arrow.up.right")
                                 .imageScale(.small)
