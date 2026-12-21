@@ -1,29 +1,25 @@
 import SwiftUI
 import WebKit
 
-/// The "Walkthroughs" page: a card for each thing Figmod does, with a video of it, a few
-/// words and a way to its page.
+/// The "Walkthroughs" page: a card for each thing Figmod does, in the Plugins page's grid,
+/// with its video's picture, a few words and a way to its page. A picture opens the video
+/// in a sheet.
 struct WalkthroughsView: View {
     /// Shows a page of the window.
     let open: (MainWindowView.Page) -> Void
 
-    /// The tutorial whose video is playing: one at a time, and none once the window is gone,
-    /// which closing it does not take the page out of.
-    @State private var playing: MainWindowView.Page?
-    @State private var isOnScreen = true
+    /// The tutorial whose video is open.
+    @State private var watching: Tutorial?
 
     var body: some View {
         PageLayout {
-            ForEach(Tutorial.all) { tutorial in
-                PageSection {
-                    TutorialCard(tutorial: tutorial, isPlaying: playing == tutorial.id, play: { playing = tutorial.id }, open: open)
-                }
+            CardGrid(data: Tutorial.all) { tutorial in
+                TutorialCard(tutorial: tutorial, play: { watching = tutorial }, open: open)
             }
         }
         .navigationTitle("Walkthroughs")
-        .background(WindowVisibility(isVisible: $isOnScreen))
-        .onChange(of: isOnScreen) {
-            if !isOnScreen { playing = nil }
+        .sheet(item: $watching) { tutorial in
+            WalkthroughSheet(tutorial: tutorial)
         }
     }
 }
@@ -97,24 +93,59 @@ struct Tutorial: Identifiable {
     ]
 }
 
-/// A tutorial's card: its video over its words, and a button to its page.
+/// A tutorial's card, set out as a plugin's is: its video's picture to the card's edges,
+/// and under it its name, what is said of it in two lines, and a button to its page.
 private struct TutorialCard: View {
     let tutorial: Tutorial
-    let isPlaying: Bool
     let play: () -> Void
     let open: (MainWindowView.Page) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TutorialVideo(tutorial: tutorial, isPlaying: isPlaying, play: play)
-            HStack(alignment: .top, spacing: 12) {
-                RowTitle(title: tutorial.title, subtitle: tutorial.text)
-                Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 0) {
+            TutorialVideo(tutorial: tutorial, isPlaying: false, play: play, cornerRadius: 0)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(tutorial.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                // Two lines in every card, so that the cards of a row are one height. All of
+                // a longer one is in its tooltip.
+                Text(tutorial.text)
+                    .font(.rowSubtitle)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2, reservesSpace: true)
+                    .help(tutorial.text)
                 Button("Open \(tutorial.page.rawValue)") { open(tutorial.page) }
                     .glassButtonStyle()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CardGridMetrics.cardPadding)
         }
-        .padding(.vertical, 10)
+        .gridCard()
+    }
+}
+
+/// A tutorial's video, playing, and a way out of it: the sheet a card's picture opens.
+struct WalkthroughSheet: View {
+    let tutorial: Tutorial
+
+    @Environment(\.dismiss) private var dismiss
+
+    private static let width: CGFloat = 800
+    private static let margin: CGFloat = 12
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: Self.margin) {
+            if let video = tutorial.video {
+                YouTubePlayer(video: video)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            Button("Done") { dismiss() }
+                .keyboardShortcut(.defaultAction)
+        }
+        .padding(Self.margin)
+        .frame(width: Self.width)
+        .onExitCommand { dismiss() }
     }
 }
 
@@ -126,13 +157,15 @@ struct TutorialVideo: View {
     let play: () -> Void
     /// The play button's size, for a frame smaller than a card of the Walkthroughs page.
     var playSize: CGFloat = 52
+    /// Its corners: none where it is a card's head, which the card rounds.
+    var cornerRadius: CGFloat = 8
 
     var body: some View {
         video
             .aspectRatio(16 / 9, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .background(.black)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
     }
 
     @ViewBuilder

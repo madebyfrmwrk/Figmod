@@ -33,13 +33,13 @@ extension FigmodController.Status {
 
 extension FigmodController.Status {
     /// The light that passes over the status's words: its colour, and whether it goes on
-    /// passing for as long as the status is shown or passes once as the status comes. Green
-    /// and red once for the two that last, and the text's own colour, white in a dark window,
-    /// over and over for the two that are on the way to one of them.
+    /// passing for as long as the status is shown or passes once as the status comes. The
+    /// text's own colour for all of them, white in a dark window: once for the two that last,
+    /// and over and over for the two that are on the way to one of them. The two that last
+    /// had green and red at first, and the owner asked for white everywhere.
     fileprivate var shine: (color: Color, isLasting: Bool)? {
         switch self {
-        case .modded: (.green, false)
-        case .stock: (.red, false)
+        case .modded, .stock: (.primary, false)
         case .starting, .restoring: (.primary, true)
         case .waiting, .failed: nil
         }

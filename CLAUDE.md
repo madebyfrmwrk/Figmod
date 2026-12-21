@@ -1252,9 +1252,9 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   on every frame of the display. The ring is behind the dot and larger than it, so the
   status takes the room it did, and ends just short of the text. Not under Reduce Motion.
 - **A light passes over the status’s words** (`StatusWords`, 21 December 2026), which the
-  owner asked for: soft green once as “Running with Figmod” comes and red once as “Not
-  modded” does, and the text’s own colour, white in a dark window, over and over for as long
-  as “Starting…” or “Restoring…” is shown. It is the words again in the light’s colour,
+  owner asked for: the text’s own colour, white in a dark window: once as “Running with Figmod” or “Not
+  modded” comes (green and red at first, and he asked for white everywhere), and over and
+  over for as long as “Starting…” or “Restoring…” is shown. It is the words again in the light’s colour,
   shown through a gradient as wide as the words, 1.8 s a pass.
   - **It is placed by the time since the words came** (`TimelineView(.animation)`), **and by
     no animation.** Two tries with an animation both failed the same way, and the owner
@@ -1343,17 +1343,38 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   `FigmodHomeView`): it was “Home” for a while, and the owner found Figmod the better name
   (21 December 2026). These notes still say Home in places, and mean it. Its cards are the
   announcements and one section: what the app is, the source, and the three switches.
-- **“Walkthroughs” on the Figmod page** (`HomeCards.swift`, 21 December 2026), under its
-  card: the owner’s complaint was that the page did not look like a home page. The first
-  three of the Walkthroughs page, three cards across (`CardSection`, a titled part of a
-  page whose cards run from edge to edge as plates do), a video’s picture and its title
-  each. A click opens the video in a sheet with nothing else but Done (`WalkthroughSheet`,
-  800 points wide): it played in its card at first, where YouTube’s player had no room for
-  its own controls, and he sent a picture of them piled up. `TutorialVideo` and
-  `YouTubePlayer` are the Walkthroughs page’s own, now views both use. The pictures are
-  asked of YouTube when the page is shown, which until now only the Walkthroughs page did.
-  - A “Your setup” grid was there for an hour, a card for each part of a setup with what
-    is set: he asked for it from a drawing and then had it taken out.
+- **The Figmod card’s banner** (`HomeBanner`, 21 December 2026) is the head of the card,
+  joined to it (`PageSection`’s `head`): white, the project’s wordmark in black at the left
+  (its paths from `assets/figmod-wordmark.svg`, the mark’s line a fifth heavier than the
+  artwork’s at his word) and “Make Figma yours.” in grey at the right. Still, and white in
+  a dark window too.
+  - **Its height is what fills the fold**: 187 points has the page end one margin (20
+    points) short of the window’s foot at the default size (1080 × 680), measured in a
+    capture. The owner’s aim, said after several rounds of taller and shorter. It is a
+    number for that size and for the page’s cards as they are: a row added or taken away
+    wants it set again.
+  - The row under it has no icon and no name, which the banner has: what Figmod is, the
+    version and the check for updates. The three switches are a card of their own.
+  - **What is found of updates is on the version’s own line, before it** (“Up to date ·
+    Version 0.1.0”), and a look in progress says nothing: a second line under the version
+    made the row taller while the look lasted, and the page moved at launch (found frame
+    by frame when he noticed a shift).
+  - **Three that moved came before it**, each built, shown and stashed at the owner’s word
+    (`git stash list`, newest first): a mesh of colour with a dial of Figmod’s features
+    turning, after a clip of Calendly’s he sent (its colours sampled from the clip, its
+    spokes all round a wheel 500 points in radius so that two never ran into each other);
+    the mark written out on Figma’s dotted canvas and then selected; and a longer play in
+    which Figma’s pointer selected the mark, dragged it smaller and the name came in.
+    About fifty drawings over eight rounds went before those.
+  - The announcements card is under the Figmod card now, and the page ends there: a
+    “Getting Started” row of three walkthroughs and a “Your setup” grid were each there
+    for a few hours and taken out.
+- **The Walkthroughs page is the Plugins page’s grid** (`CardGrid`, `CardGridMetrics`,
+  which both pages now use, 21 December 2026): the owner asked for the two to match
+  exactly. A tutorial’s card is set out as a plugin’s is, its video’s picture to the
+  card’s edges over its name, two lines on it and the button to its page. A picture opens
+  the video in the sheet the Figmod page’s cards open (`WalkthroughSheet`): it was a
+  column of wide cards that played in place.
 - **Updates and release notes on the Figmod page** (21 December 2026), both from the
   release’s own workings, which the owner asked for.
   - **Under the version, what the feed has**: “Up to date”, or “Update available: 0.2.0”
@@ -1387,7 +1408,8 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   `controller.toggle()`, so it asks first when Figma is running, as the toolbar’s does, and
   the offer stays if that is cancelled. “Not now” ends it until the app is next opened: the
   flag is in `MainWindowView`, so coming back to the page does not bring it back. Enabling
-  at launch begins before the window shows, so it is never seen for a moment then.
+  at launch begins before the window is opened (`applicationDidFinishLaunching`): it was
+  after, and the offer started to come in and went, which he saw.
   - Its surface is the window’s own colour (`windowBackgroundColor`), not a material: on a
     material the system draws a bordered button as a dark hollow, and “Not now” read as
     bare words (seen in a capture). Its corners follow its buttons’: 6 and the 8 round them.

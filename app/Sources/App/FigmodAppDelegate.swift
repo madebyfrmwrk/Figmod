@@ -70,11 +70,15 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
         }
 
         hasLaunched = true
-        openMainWindow()
-        if !OnboardingVersion.isComplete {
-            if let window = mainWindow.window { WelcomeBackdropWindow.show(below: window) }
-        } else if UserDefaults.standard.bool(forKey: UserSettings.enableAtLaunchKey) {
+        // Begun before the window shows, so that the window never shows Figmod as not
+        // enabled for a moment: the Figmod page's offer to enable it started to come in
+        // and went again, which the owner saw.
+        if OnboardingVersion.isComplete, UserDefaults.standard.bool(forKey: UserSettings.enableAtLaunchKey) {
             controller.start()
+        }
+        openMainWindow()
+        if !OnboardingVersion.isComplete, let window = mainWindow.window {
+            WelcomeBackdropWindow.show(below: window)
         }
     }
 

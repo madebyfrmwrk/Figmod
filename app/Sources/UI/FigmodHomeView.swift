@@ -17,20 +17,16 @@ struct FigmodHomeView: View {
 
     private static let repositoryURL = URL(string: "https://github.com/madebyfrmwrk/Figmod")!
 
-    // The icon compiled into the bundle. `applicationIconImage` is served from the system's
-    // icon cache, which can lag behind a changed icon.
-    private let appIcon: NSImage = Bundle.main.image(forResource: "AppIcon") ?? NSApp.applicationIconImage
-
     private var versionString: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1"
         return "Version \(version)"
     }
 
-    /// What is said under the version of what the update feed has, where anything is known.
+    /// What is said before the version of what the update feed has, where anything is known.
     private var finding: String? {
         switch updater.finding {
-        case .unknown: nil
-        case .looking: "Checking…"
+        // A look lasts a moment: nothing is said of it.
+        case .unknown, .looking: nil
         case .upToDate: "Up to date"
         case let .update(version): "Update available: \(version)"
         }
@@ -42,30 +38,21 @@ struct FigmodHomeView: View {
 
     var body: some View {
         PageLayout {
-            HomeAnnouncements(open: open)
-
             PageSection {
+                HomeBanner()
+            } rows: {
                 PageRow {
                     HStack(spacing: 12) {
-                        Image(nsImage: appIcon)
-                            .resizable()
-                            .frame(width: 48, height: 48)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Figmod")
-                                .font(.headline)
-                            Text("An open-source UI and UX client mod for the Figma app.")
-                                .foregroundStyle(.secondary)
-                        }
+                        // The banner over the row has the mark and the name.
+                        Text("An open-source UI and UX client mod for the Figma app.")
                         Spacer(minLength: 12)
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(versionString)
-                            if let finding {
-                                Text(finding)
-                                    .font(.rowSubtitle)
-                            }
-                        }
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        // On one line, and what is found before the version: a second line
+                        // under it made the row taller for the moment a look lasted, and the
+                        // page under it moved at launch, which the owner saw. So the version
+                        // keeps its place when what is found comes.
+                        Text([finding, versionString].compactMap(\.self).joined(separator: " · "))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                         // Sparkle's own windows either way: the update where there is one.
                         Button(hasUpdate ? "Update…" : "Check for Updates…") { updater.checkForUpdates() }
                             .glassButtonStyle(prominent: hasUpdate)
@@ -91,7 +78,9 @@ struct FigmodHomeView: View {
                         }
                     }
                 }
-                Divider()
+            }
+
+            PageSection {
                 ToggleRow(
                     title: "Launch at login",
                     subtitle: "Start Figmod when you log in.",
@@ -114,7 +103,7 @@ struct FigmodHomeView: View {
                 )
             }
 
-            HomeWalkthroughs()
+            HomeAnnouncements(open: open)
         }
         .navigationTitle("Figmod")
         .task { updater.look() }

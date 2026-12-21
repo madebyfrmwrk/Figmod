@@ -22,15 +22,18 @@ struct PageLayout<Content: View>: View {
 }
 
 /// A plate of rows, with an optional title above it and note below. Rows are separated by a
-/// `Divider` placed between them.
-struct PageSection<Rows: View>: View {
+/// `Divider` placed between them. A head, where it has one, is the plate's own top: from edge
+/// to edge of it, over the rows.
+struct PageSection<Head: View, Rows: View>: View {
     private let title: String?
     private let footer: String?
+    private let head: Head
     private let rows: Rows
 
-    init(_ title: String? = nil, footer: String? = nil, @ViewBuilder rows: () -> Rows) {
+    init(_ title: String? = nil, footer: String? = nil, @ViewBuilder head: () -> Head, @ViewBuilder rows: () -> Rows) {
         self.title = title
         self.footer = footer
+        self.head = head()
         self.rows = rows()
     }
 
@@ -42,10 +45,14 @@ struct PageSection<Rows: View>: View {
                     .padding(.horizontal, PageMetrics.rowInset)
             }
             VStack(spacing: 0) {
-                rows
+                head
+                VStack(spacing: 0) {
+                    rows
+                }
+                .padding(.horizontal, PageMetrics.rowInset)
             }
-            .padding(.horizontal, PageMetrics.rowInset)
-            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: PageMetrics.plateRadius))
+            .background(.fill.quaternary)
+            .clipShape(RoundedRectangle(cornerRadius: PageMetrics.plateRadius))
             if let footer {
                 Text(footer)
                     .font(.rowSubtitle)
@@ -55,6 +62,12 @@ struct PageSection<Rows: View>: View {
             }
         }
         .layoutValue(key: GapAbove.self, value: title == nil ? PageMetrics.gap : PageMetrics.gapAboveTitle)
+    }
+}
+
+extension PageSection where Head == EmptyView {
+    init(_ title: String? = nil, footer: String? = nil, @ViewBuilder rows: () -> Rows) {
+        self.init(title, footer: footer, head: { EmptyView() }, rows: rows)
     }
 }
 
@@ -260,33 +273,6 @@ struct PlainSection<Content: View>: View {
             content
         }
         .padding(.horizontal, PageMetrics.rowInset)
-        .layoutValue(key: GapAbove.self, value: PageMetrics.gapAboveTitle)
-    }
-}
-
-/// A titled part of a page that is cards: the title where a plate's is, and what is in it
-/// from edge to edge of the page's column, as a plate is.
-struct CardSection<Content: View>: View {
-    private let title: String
-    private let content: Content
-
-    /// Between two cards, across and down: what is between two sections.
-    nonisolated static var gap: CGFloat { PageMetrics.gap }
-    /// A card's corners: a plate's.
-    nonisolated static var radius: CGFloat { PageMetrics.plateRadius }
-
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: PageMetrics.gap) {
-            Text(title)
-                .fontWeight(.semibold)
-                .padding(.horizontal, PageMetrics.rowInset)
-            content
-        }
         .layoutValue(key: GapAbove.self, value: PageMetrics.gapAboveTitle)
     }
 }

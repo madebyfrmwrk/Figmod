@@ -7,8 +7,6 @@ struct PluginsView: View {
     @EnvironmentObject private var settings: InterfaceSettings
 
     @State private var search = ""
-    /// How many cards are across.
-    @State private var columns = 3
     /// The plugin whose options are open.
     @State private var configuring: Plugin?
 
@@ -43,20 +41,9 @@ struct PluginsView: View {
                 Text("No plugin matches “\(search)”.")
                     .foregroundStyle(.secondary)
             } else {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: PluginMetrics.gap, alignment: .top), count: columns),
-                    spacing: PluginMetrics.gap
-                ) {
-                    ForEach(shown) { plugin in
-                        PluginCard(plugin: plugin, sought: sought, isOn: isEnabled(plugin)) { configuring = plugin }
-                    }
+                CardGrid(data: shown) { plugin in
+                    PluginCard(plugin: plugin, sought: sought, isOn: isEnabled(plugin)) { configuring = plugin }
                 }
-                // As many across as fit at a card's least width, and no more than the most:
-                // from the grid's own width, which the count does not change.
-                .onGeometryChange(for: Int.self) { geometry in
-                    let fitting = Int((geometry.size.width + PluginMetrics.gap) / (PluginMetrics.cardWidth + PluginMetrics.gap))
-                    return min(PluginMetrics.mostAcross, max(1, fitting))
-                } action: { columns = $0 }
             }
         }
         .navigationTitle("Plugins")
@@ -134,10 +121,9 @@ private struct PluginCard: View {
                 }
                 .font(.rowSubtitle)
             }
-            .padding(PluginMetrics.cardPadding)
+            .padding(CardGridMetrics.cardPadding)
         }
-        .background(.fill.quaternary)
-        .clipShape(RoundedRectangle(cornerRadius: PluginMetrics.cardRadius))
+        .gridCard()
     }
 
     /// The plugin's picture, or the page's own mark where it has none.
@@ -270,16 +256,6 @@ private struct PluginOptionsSheet: View {
 }
 
 private enum PluginMetrics {
-    /// The narrowest a card is: the grid has as many across as fit at that. Two in a window
-    /// of the default size and four in one as wide as a 1728-point display, whatever the
-    /// sidebar's width: the owner's choice, after three and five (at 240) and two and three.
-    static let cardWidth: CGFloat = 300
-    /// The most across, however wide the window.
-    static let mostAcross = 4
-    static let gap: CGFloat = 12
-    static let cardPadding: CGFloat = 12
-    /// A section's plate has this radius.
-    static let cardRadius: CGFloat = 12.5
     static let sheetMargin: CGFloat = 20
     static let sheetWidth: CGFloat = 470
 }

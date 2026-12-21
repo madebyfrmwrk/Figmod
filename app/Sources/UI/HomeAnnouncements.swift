@@ -21,7 +21,8 @@ struct HomeAnnouncements: View {
 
     /// A section's plate has this radius.
     private static let radius: CGFloat = 12.5
-    private static let margin: CGFloat = 16
+    /// Round the words and the buttons: what a plate has round its rows.
+    private static let margin: CGFloat = 10
     /// How long an announcement is shown before the next takes its place, in seconds.
     private static let stay: TimeInterval = 30
     /// How long one takes to give way to another.
