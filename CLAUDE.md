@@ -1455,7 +1455,7 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   field (names, descriptions and authors) in a section, as the Shortcuts page does, and the
   plugins the app was built with
   (`Plugin.all`, the manifests in the bundle’s `plugins` folder) as a grid of cards, as many
-  across as fit at 240pt: the plugin’s picture, its name, what it does in two lines (all of
+  across as fit at 300pt and four at most (`mostAcross`): two in a window of the default size and four in one as wide as a 1728-point display, the owner’s choice after trying three and five (240pt), two and three (360pt) and three and four: the plugin’s picture, its name, what it does in two lines (all of
   it in a tooltip), who wrote it with a link to their GitHub, and a switch. A plugin with
   `madebyfrmwrk` among its authors has the verified seal beside its name; the rule is in the
   app, not the manifest, where anyone could claim it. Options are not on the card, so the
