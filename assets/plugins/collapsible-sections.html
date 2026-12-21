@@ -1,0 +1,48 @@
+<!doctype html>
+<html data-figmod-plugins="collapsible-sections" data-figmod-plugin-collapsible-sections-chevron="always">
+<meta charset="utf-8">
+<title>Collapsible sections</title>
+<link rel="stylesheet" href="preview.css">
+<link rel="stylesheet" href="../../plugins/collapsible-sections/plugin.css">
+<style>
+  /* The Design panel from Stroke down, with Stroke and Effects collapsed and Selection
+   * colors open under them. A section is as Figma has it (read from the live panel, 314px
+   * wide): a block with 12px under what is in it and a line at its foot, its heading a row
+   * of 40px with the title 16px in and the plus 24px at 282px, 8px down; a row of
+   * Selection colors is 32px, its field 230px by 24px and 16px in. The sections and their
+   * headings are marked as plugin.js marks them, and the plugin's stylesheet draws the
+   * chevrons and hides what is in the collapsed ones, which is there in the page. */
+  html { --font-weight-strong: 550; --color-bg-secondary: #383838; }
+  .section { padding-bottom: 12px; border-bottom: 1px solid var(--color-border); }
+  .heading { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 40px; padding: 0 8px 0 16px; }
+  h2 { margin: 0; font: inherit; font-weight: var(--font-weight-strong); }
+  .heading svg { width: 24px; height: 24px; fill: var(--color-text); }
+  .row { display: flex; align-items: center; height: 32px; padding-left: 16px; }
+  .row p { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 230px; height: 24px; margin: 0; padding-left: 4px; border: 1px solid var(--color-bg-secondary); border-radius: 5px; background: var(--color-bg-secondary); }
+  .row i { width: 14px; height: 14px; margin-right: 5px; border-radius: 2px; }
+  .row span { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 53px; height: 22px; padding: 0 5px 0 7px; border-left: 1px solid var(--color-bg); }
+  .row span b { color: var(--color-text-secondary); font-weight: inherit; }
+</style>
+
+<svg width="0" height="0" style="position: absolute">
+  <!-- Figma's own, from the live panel: the plus. -->
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 6a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 12 6"/></symbol>
+</svg>
+
+<div data-testid="properties-panel">
+  <div class="section" data-figmod-collapsible-sections="closed">
+    <div class="heading" data-figmod-collapsible-sections-heading><h2>Stroke</h2><svg><use href="#plus"/></svg></div>
+    <div class="row"><p><i style="background: #1e1e1e"></i>1E1E1E<span>100<b>%</b></span></p></div>
+  </div>
+  <div class="section" data-figmod-collapsible-sections="closed">
+    <div class="heading" data-figmod-collapsible-sections-heading><h2>Effects</h2><svg><use href="#plus"/></svg></div>
+    <div class="row"></div>
+  </div>
+  <div class="section" data-figmod-collapsible-sections="open">
+    <div class="heading" data-figmod-collapsible-sections-heading><h2>Selection colors</h2></div>
+    <div class="row"><p><i style="background: #0d99ff"></i>0D99FF<span>100<b>%</b></span></p></div>
+    <div class="row"><p><i style="background: #ffffff"></i>FFFFFF<span>100<b>%</b></span></p></div>
+    <div class="row"><p><i style="background: #1e1e1e"></i>1E1E1E<span>100<b>%</b></span></p></div>
+  </div>
+</div>
+</html>

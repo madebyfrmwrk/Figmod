@@ -1,0 +1,40 @@
+{
+  "name": "Collapsible sections",
+  "description": "Click a section’s title in the right panel to collapse it, and again to expand it.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "chevron",
+      "type": "select",
+      "title": "Show chevrons",
+      "description": "Always, only under the pointer and on collapsed sections, or never.",
+      "default": "always",
+      "choices": [
+        {
+          "value": "always",
+          "title": "Always"
+        },
+        {
+          "value": "hover",
+          "title": "On hover"
+        },
+        {
+          "value": "never",
+          "title": "Never"
+        }
+      ]
+    },
+    {
+      "id": "single",
+      "type": "boolean",
+      "title": "One section at a time",
+      "description": "Expanding a section collapses the others.",
+      "default": false
+    }
+  ]
+}

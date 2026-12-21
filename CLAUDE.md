@@ -1224,6 +1224,118 @@ There is no build step and no test suite for the proxy and payload. Check change
       mock that had only what was read from the live picker, which then showed the
       bug before the fix, and by reading the fix in the live picker before asking him
       to look.
+  - **Collapsible sections** (`collapsible-sections`, 22 December 2026): the right panel’s
+    sections as accordions, which the owner asked for: a click on a section’s title
+    collapses it and another expands it.
+    - **A section, seen live**: a block of atomic classes with `padding-bottom: 12px` and
+      a 1px line at its foot, in one or two `display: contents` wrappers in the column
+      (`[class*="properties_panel--propertiesPanel"]`). Five have a test id
+      (`appearance-panel`, `stroke-panel-id`, `selection-paints-panel`, `grids-panel`,
+      `fullscreen-export-panel`) and the rest none, Position, Layout, Fill and Effects
+      among them. Its heading is a row of 40px across its head, **one or two elements
+      deep** (Fill’s and Export’s are in a holder with their list), and built six ways:
+      a grid of atomic classes alone (Position), `ui3_panel_title_rows--ui3PanelTitleRow`
+      (Layout, Appearance, and Selection colors with a test id,
+      `selection-colors-title`), `collapsible_property_panel--panelTitleRowOuter` (Fill,
+      Stroke, Effects, Layout guide), `draggable_list--panelHeaderRow` (Export),
+      `background_panel--panelTitleRow` (Page) and `styles--panelHeaderRow` (Styles).
+    - **What they share is the title**: an `<h2>`, or Figma’s older title element
+      (`[class*="panel_title--panelTitle--"]`), which has the `<h2>` in it, or the words
+      alone (Page, and Export while it is empty, as a `<span>`). So the plugin goes from
+      titles: the section is the nearest block round one with a line at its foot, and
+      the heading the first element from the title up that is as wide as the section,
+      which no collapsing changes. Told by its height it was not: a holder is as tall as
+      a heading once what is in it is hidden, and the mark would have moved to it. Our
+      own Selection fonts section is one by the same reading, its `<h2>` being its row.
+    - **Why an empty title adds**: while a list section has nothing in it (Stroke,
+      Effects, Layout guide, Export), Figma draws its title as a
+      `button[class*="panel_title--panelTitle--"]`, 254px or 282px of the row, with
+      `onPointerDown` on it that runs `addProperty` (read in its code, `ec` in the
+      saved bundle, and the handler’s name seen on the live element), and
+      `margin-bottom: -12px` on the row so that the block is 41px. That button is also
+      how an empty section is told, which has nothing to collapse.
+    - **An empty title still adds**, the owner’s second word on it: he first asked for a
+      title never to add, and the button was given `pointer-events: none` (the press
+      landed on the row behind it, and nothing was stopped on its way, since Figma’s
+      menus and pickers close by hearing a press elsewhere). Seeing that an empty
+      section does not collapse anyway, he had Figma’s click-to-add kept, with the
+      clicks after it collapsing and expanding. Figma adds on the press, so by the
+      click that ends the same press the section has something in it and would be
+      collapsed at once: a press that begins in an empty section is noted (`adding`),
+      and its click is not taken. A press on an empty title expands a section kept as
+      collapsed, as “+” does.
+    - **Two marks and nothing else go into the page**: the section’s state
+      (`data-figmod-collapsible-sections`: `open`, `closed`, `empty`) and its heading
+      (`-heading`). Closed, the stylesheet has the block’s 12px gone and hides whatever
+      in it is not the heading, in it, or round it (`:not(…, :has(…))`, since the
+      heading’s depth differs), which is 41px, an empty section’s height.
+    - **Marked in the observer’s own callback** (`figmod.observe`), for a change in the
+      panel: 0.035 ms a pass, measured live. It was a frame later
+      (`requestAnimationFrame`) at first, and the owner saw a collapsed section open for
+      a moment on selecting another layer: Figma makes the sections anew then, with no
+      mark on them, and where it does so inside a frame the page is drawn before the
+      next one. The same thing, and the same cure, as the AI tools’ marks. On a mock,
+      with the page read as the change ends: two kept sections unmarked at 117px and
+      181px with the code as it was, both closed at 41px after. The owner saw it gone,
+      and a count of such moments kept in the live page while he changed layers
+      stayed at none.
+    - **The chevron is Figma’s own**, the two it has for a panel it collapses itself
+      (modules `877118` and `686294`, 16px, in `--color-text-secondary`), as a mask on
+      the heading’s `::before`, which no heading of Figma’s draws with. It is where
+      Figma keeps a hidden chevron of its own in four of the six headings
+      (`collapsible_panel--hiddenIcon`, at 0 and 12px of the row, 16px): the margin
+      before the title, so no title moves. The headings that were not positioned are
+      made `position: relative` for it; nothing in them was placed against anything
+      further out.
+    - **Figma collapses panels itself in Dev Mode** and not in the Design tab, where
+      every panel is handed `isPanelBodyCollapsedAtom: null` (read in its code). A
+      heading that shows Figma’s own chevron is left to Figma.
+    - **Kept in `localStorage`** (`figmod.collapsedSections`, the titles of what is
+      collapsed), the owner’s choice: in every file and through a restart. Read again
+      before each change and on the `storage` event, so tabs agree. **By the title’s
+      words**, since nothing else names every section and React’s records are the
+      host’s to read: in another language the sections come back open.
+    - **“+” expands a collapsed section**, on the press and not the click, since Figma
+      adds on the press: `[class*="--addButton"]` and test ids that end `addButton`.
+      The Styles section’s “+” is a menu’s button with neither, and expands nothing.
+    - **Its options**, both the owner’s: `chevron` (`always`, which he chose as the
+      default, `hover`: under the pointer and on a collapsed section, `never`: none,
+      and a collapsed title in the second grey) and `single`, off: expanding one
+      collapses the others the panel has then.
+    - **How it was read**: a temporary reporter in the debug build’s copy of the payload
+      and proxy, never in the repository, which wrote each state of the panel to a
+      scratch file as the owner selected things.
+    - Run on mocks built by a script from those readings (boxes, class names, the
+      headings’ own styles as rules of one class’s weight: inline, they outranked the
+      plugin’s rules and hid nothing), in headless Chrome with the real stylesheet and
+      script: every kind of heading collapsed and expanded, an empty title adding and
+      the clicks after it collapsing and expanding, “+” on a collapsed section, the list kept and
+      told by another tab, one at a time, each chevron choice, a section React made
+      anew, everything gone on stopping.
+    - Read back live: with nothing selected, Page and Styles open with their chevrons,
+      Export empty, and every title and block where it was with the plugin off; with a text layer, all nine sections marked, Typography
+      among them (a `panelTitleRowOuter` heading), and Fill and Stroke at 41px with the
+      chevron turned once the owner had clicked their titles, and Fill still collapsed
+      after a reload. The owner tried an empty title: it adds, and the clicks after it
+      collapse and expand.
+    - **The owner’s run of every case, recorded** (22 December 2026, the reporter armed
+      again): “+” on a collapsed Fill expanded it with the new fill (41px to 117px), the
+      eye in a collapsed Appearance’s heading left it collapsed, an empty title added
+      (Stroke, and Export with nothing selected), Typography, Page, Styles and Selection
+      fonts collapsed and expanded, the Prototype tab’s two (“Preferences”, an `<h2>`,
+      and its hint, `hint_panel--onboardingTitle`), `hover` applied, `single` collapsing
+      the others at each expanding, and off and on again with what was kept. The
+      reporter samples every 2 s and misses what is quicker.
+    - **A case that was not reached**: an empty section kept as collapsed, clicked on its
+      title. I had him collapse Stroke and undo twice, which took the stroke away and
+      then brought back the one he had removed before it, so the section was never
+      empty; he took it for a failure and doubted the undo. **A collapse is no step to
+      undo**, so one ⌘Z is the stroke. Figma’s keyboard receivers, one of which a
+      collapsed section hides, are kept in script and not by the page’s focus (read in
+      its code), so a key should reach them as before: not seen.
+    - Not seen live: that case, tabs agreeing (his second tab was a file he can only
+      view, whose panel is Comments and Properties, with no section), `never`, the
+      Properties tab of such a file, Dev Mode, FigJam and Slides.
   - **Already in Figma, and not built** (21 December 2026), of the six asked for from
     the forum: version history’s header is `position: sticky` and outside the list that
     scrolls (`version-history-scroll-contain`); and the font picker’s menu has

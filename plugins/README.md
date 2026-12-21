@@ -19,6 +19,7 @@ Two to copy from:
 - [`memory-meter`](memory-meter): a script that reads how full a file’s memory is, and a stylesheet for the tab strip that draws it as a bar or a dial.
 - [`show-keys`](show-keys): a script that listens to the keyboard and the mouse, with two options. Each shortcut and click shown as it is made.
 - [`letter-count`](letter-count): a script that reads the selection, and a stylesheet. The words and characters of the selected text, over the toolbar.
+- [`collapsible-sections`](collapsible-sections): a script that marks what is Figma’s and takes a click, and a stylesheet that does the rest. The right panel’s sections, collapsed and expanded by their titles.
 
 ## Write one
 
