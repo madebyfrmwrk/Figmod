@@ -123,7 +123,9 @@ struct Setup: Identifiable {
             for key in section.keys { settings[key] = stored[key] }
             for key in section.preferences { preferences[key] = defaults.bool(forKey: key) }
         }
-        self.settings = settings
+        // The settings file can still name a plugin since renamed or taken out. That is not
+        // put in a setup: whoever opened it would be told of a plugin their Figmod has not.
+        self.settings = Self.withKnownPlugins(settings)
         self.preferences = preferences
         hasUnknown = false
     }
@@ -161,6 +163,15 @@ struct Setup: Identifiable {
         return ((settings["plugins"] as? [String: Any])?.keys.filter { !known.contains($0) } ?? []).sorted()
     }
 
+    /// Settings, under the settings file's keys, with no plugin this app was not built with.
+    static func withKnownPlugins(_ stored: [String: Any]) -> [String: Any] {
+        guard let plugins = stored["plugins"] as? [String: Any] else { return stored }
+        let known = Set(Plugin.all.map(\.id))
+        var stored = stored
+        stored["plugins"] = plugins.filter { known.contains($0.key) }
+        return stored
+    }
+
     /// The settings as they would be with the chosen sections of this taken: the settings as
     /// they are, under the file's keys, with those sections' keys in their place. A key the
     /// file has not, in a section it has, is as the file left it: not set.
@@ -169,10 +180,6 @@ struct Setup: Identifiable {
         for section in sections {
             for key in section.keys { merged[key] = settings[key] }
         }
-        if sections.contains(.plugins), var plugins = merged["plugins"] as? [String: Any] {
-            for id in unknownPlugins { plugins[id] = nil }
-            merged["plugins"] = plugins
-        }
-        return merged
+        return sections.contains(.plugins) ? Self.withKnownPlugins(merged) : merged
     }
 }

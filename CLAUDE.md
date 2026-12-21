@@ -453,6 +453,17 @@ There is no build step and no test suite for the proxy and payload. Check change
   says what a sound manifest is: the proxy leaves out a plugin with anything wrong, and
   `scripts/check-plugins.js` reports it. It is a file of its own because the proxy starts
   listening when it is loaded and cannot be required; the two land side by side in the app.
+  - **A plugin’s id is for good once it is released** (21 December 2026). The settings
+    file and a setup keep a plugin by its id, so a folder renamed is a new plugin to the
+    app: off, with default options, and the old id left behind in the file. It happened
+    once, before any release (`word-count` to `letter-count`), and a setup the owner had
+    just exported was said to name a plugin this Figmod had not. What users see is `name`
+    in the manifest, which changes freely. A list of former ids in the manifest was
+    offered and turned down in favour of the rule. What the file still names and the app
+    has not is passed over wherever a setup is concerned (`Setup.withKnownPlugins`): it
+    is in no exported setup, in no count, and no difference between two readings. It is
+    not deleted from the file by the app: were the plugins folder ever unreadable, that
+    would be everyone’s plugin settings.
   - **Settings.** The folders on disk are what is gone through, and each id looked up in the
     file’s `plugins`, so nothing the file says is ever part of a path. The page is told every
     sound plugin, on or off, with every option (the manifest’s default unless the file has a
@@ -1577,16 +1588,25 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   from one. A file, after a code like a game’s seed (it would be the settings themselves,
   hundreds of characters) and a server like Vencord’s (Figmod sends nothing anywhere) were
   talked through. “Presets” did not sound right to him: it says a list to pick from.
-  - **The page is a card for Import and, under it, one for Export**, a row each. The
-    export’s row says how many of the sections go in the file, and which (“7 of 9
-    settings: …”), and has “Modify Selection…”, to a sheet of a switch a section, beside
-    “Export…”. Both sheets, that one and the import’s, begin with “Select all”, which is
-    on while every section is and sets them all or none. Reached by five layouts tried
-    live and ten drawn as mock-ups: a switch a section on the page (too long), two rows
-    with all the choosing in a sheet (hid what a file holds), a row for what is chosen
-    over a row to export, nine one-line rows on the page, and this. The panel that asks
-    where to save is a sheet of the window, and is not shown while another is up or
-    closing: asked for from a sheet, it never came.
+  - **The page is a card for Import and, under it, one for Export**, which reads from its
+    head to its foot: what a setup is, the list of what goes in the file, and then how
+    many are chosen and “Export…”. The owner’s point, on seeing the button over the
+    list: the choosing comes before the exporting. The list (`SetupSectionList`) is set
+    out as the Installer’s list of what to install is, in a well: a checkbox, the page’s
+    sidebar icon at 18 points, its name, and what the section holds now at the far end,
+    under a heading whose checkbox is for all of them and is mixed while some are
+    chosen (`Toggle(sources:)`). What is chosen is kept
+    (`UserSettings.exportedSectionsKey`, in `UserDefaults`): somebody who shares their
+    plugins alone does so every time, his point too. All of them until some are chosen.
+    Thirty-five layouts were drawn as mock-ups on the way, after other apps’ (Safari’s
+    export sheet, Finder’s sidebar settings, Migration Assistant, VS Code’s profiles),
+    and before those the choice was in a sheet behind “Modify Selection…”, and then a
+    switch a row on the page, which he was no fan of. The import’s sheet still has its
+    switches, under “Select all”. The panel that asks where to save is a sheet of the
+    window, and is not shown while another is up or closing.
+  - **The announcements’ cards have a little light over their colour** from the leading
+    top corner (`sheen`, white at 7% to none), which he asked for as a subtle gradient. A
+    faint purple for the plugins’ card was tried the same hour and put back.
   - **The file** is JSON, `{"figmod": 1, "version", "settings": {…}, "app": {…}}`:
     `settings` has the settings file’s own keys and `app` the app’s preferences that go
     with a section. So a value is checked by the reading the settings file has

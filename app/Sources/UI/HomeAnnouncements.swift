@@ -21,6 +21,7 @@ struct HomeAnnouncements: View {
 
     /// A section's plate has this radius.
     private static let radius: CGFloat = 12.5
+    private static let sheen = LinearGradient(colors: [.white.opacity(0.07), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)
     /// Round the words and the buttons: what a plate has round its rows.
     private static let margin: CGFloat = 10
     /// How long an announcement is shown before the next takes its place, in seconds.
@@ -50,6 +51,9 @@ struct HomeAnnouncements: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Self.margin)
+        // A little light from the leading top corner over the colour, which is still what
+        // changes from one announcement to the next.
+        .background(Self.sheen, in: RoundedRectangle(cornerRadius: Self.radius))
         .background(announcement.color, in: RoundedRectangle(cornerRadius: Self.radius))
         // The colours are dark ones, in a light window too: what is on them is as in a dark one.
         .environment(\.colorScheme, .dark)

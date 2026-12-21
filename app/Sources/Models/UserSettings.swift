@@ -29,4 +29,7 @@ final class UserSettings: ObservableObject {
 
     /// Whether ⌘1 to ⌘8 in Figma count its tabs from the first after Home (`TabHotkeys`).
     nonisolated static let tabNumbersSkipHomeKey = "tabNumbersSkipHome"
+
+    /// The sections last chosen to go in an exported setup, their names with commas between.
+    static let exportedSectionsKey = "exportedSections"
 }

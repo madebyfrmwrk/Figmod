@@ -22,7 +22,7 @@ Two to copy from:
 
 ## Write one
 
-1. Copy one of the two folders and give it a name of your own. The folder’s name is the plugin’s id: lower-case letters, digits and hyphens.
+1. Copy one of the two folders and give it a name of your own. The folder’s name is the plugin’s id: lower-case letters, digits and hyphens. **The id is for good.** Settings and setups keep a plugin by it, so one that is changed after a release comes up off for everyone who had it on, with its options at their defaults. What a plugin is called is `name` in its manifest, and that can change whenever it likes.
 2. Run Figma through the proxy with a settings file that turns the plugin on (the main [README](../README.md#run-the-proxy-by-itself) has the rest):
 
    ```bash
