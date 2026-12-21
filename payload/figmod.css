@@ -1851,3 +1851,75 @@ html[data-figmod-ai-hidden~="agents"][data-figmod-ai-hidden~="canvas-agents"][da
 
 /* Figma MCP: the section the Design tab has for it while nothing is selected. */
 html[data-figmod-ai-hidden~="mcp"]:not([data-figmod-off]) [data-onboarding-key="design-mode-mcp-agents-panel-callout-target"] { display: none !important; }
+
+/* ==== 8. Loading mark ==================================================================== */
+/* While a file loads Figma shows its logo over a bar, in a column it gives a test id
+ * (`file-load-logo`, 180px by 60px): the logo in a block 22px by 30px, made of divs with 2px
+ * borders, 32px tall, and the bar 24px under it. Its classes are atomic ones that say nothing.
+ * payload/figmod.js marks the block (`data-figmod-loading`) and puts Figmod's mark in it: so
+ * what Figma drew there is not displayed, and ours is, the same 32px tall and with the same
+ * 2px line, with the bar where it was. Where the script finds no such block, nothing here
+ * matches and Figma's logo is as it was. */
+html:not([data-figmod-off]) [data-figmod-loading] > :not([data-figmod-mark]) { display: none !important; }
+
+/* Its colour is `color`, which the script sets to what Figma's own logo has: this is for
+ * where that has none to give. In the middle of the block, which is narrower than it is. */
+[data-figmod-mark] { display: none; }
+html:not([data-figmod-off]) [data-figmod-mark] {
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin: 0 0 -2px 50%;
+  transform: translateX(-50%);
+  overflow: visible;
+  color: var(--color-icon);
+}
+
+/* The mark is written as the website's is (components/glass-logo.tsx in its repository): each
+ * of its four lines drawn from its start to its end in 0.75s, the next beginning 0.17s after
+ * the one before, with a little light at its head. Here it does not rest: it stays whole a
+ * moment, is taken back the way it came, and is written again, for as long as the file loads.
+ * Each line is a dash as long as itself (`pathLength="1"`). The line is 2.25px, a quarter of
+ * a pixel over Figma's, which the owner asked for: 19.27 of the mark's 274 at this size. */
+[data-figmod-mark] path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 19.27;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: figmod-mark 3.6s infinite backwards;
+  animation-delay: calc(var(--figmod-mark-line) * 0.17s);
+}
+@keyframes figmod-mark {
+  0% { stroke-dashoffset: 1; animation-timing-function: cubic-bezier(0.2, 0, 0.2, 1); }
+  20.833% { stroke-dashoffset: 0; }
+  50% { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(0.2, 0, 0.2, 1); }
+  70.833% { stroke-dashoffset: 1; }
+  100% { stroke-dashoffset: 1; }
+}
+
+/* The light at a line's head, as the website has it: a short dash that ends where the drawn
+ * line does and goes with it, there while the line moves and out over its last 0.2s. Its blur
+ * is the website's own filter, which payload/figmod.js builds into the mark. */
+[data-figmod-mark] g path {
+  stroke-linecap: round;
+  stroke-dasharray: 0.12 1;
+  stroke-dashoffset: 0.12;
+  opacity: 0;
+  animation-name: figmod-mark-light;
+}
+@keyframes figmod-mark-light {
+  0% { stroke-dashoffset: 0.12; opacity: 0; animation-timing-function: cubic-bezier(0.2, 0, 0.2, 1); }
+  1.5% { opacity: 1; }
+  15.3% { opacity: 1; }
+  20.833% { stroke-dashoffset: -0.88; opacity: 0; }
+  50% { stroke-dashoffset: -0.88; opacity: 0; animation-timing-function: cubic-bezier(0.2, 0, 0.2, 1); }
+  51.5% { opacity: 1; }
+  65.3% { opacity: 1; }
+  70.833% { stroke-dashoffset: 0.12; opacity: 0; }
+  100% { stroke-dashoffset: 0.12; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-figmod-mark] path { animation: none; stroke-dashoffset: 0; }
+  [data-figmod-mark] g { display: none; }
+}

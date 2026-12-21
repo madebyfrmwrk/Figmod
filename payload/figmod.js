@@ -1059,6 +1059,91 @@
     if (wanted) markAI(document.documentElement);
   }
 
+  // ---- the loading mark --------------------------------------------------------------------
+  // While a file loads Figma shows its logo over a bar, in a column with a test id
+  // (`file-load-logo`): the logo's block first, then the bar's (seen live, 21 December 2026;
+  // the classes are atomic and say nothing). The block is marked, which has the stylesheet not
+  // display what Figma drew in it (section 8), and Figmod's mark is put in it: as it comes
+  // into the page, in the observer's own callback, so that it is there before a frame is
+  // drawn. React makes the block again for each load, and it is marked again. The mark's four
+  // lines are the website's, in the order they are written in.
+  var MARK_LINES = [
+    'M62.4783 9C73.2702 10.072 83.7728 14.739 92.0398 23.0059L171.668 102.635C172.843 103.81 173.946 105.031 174.976 106.291H57.5475C45.8451 106.291 35.1085 102.158 26.7159 95.2732L23.2442 91.8015C9.12789 77.6851 5.50333 57.0523 12.366 39.587C19.5366 21.6628 37.0629 9.00022 57.5475 9H62.4783Z',
+    'M216.353 9C243.219 9 264.998 30.7796 264.999 57.6456C264.999 84.5119 243.219 106.291 216.353 106.291H174.983C173.953 105.031 172.85 103.81 171.675 102.635L92.0469 23.0059C83.7821 14.7414 73.283 10.0746 62.4941 9.00109L216.353 9Z',
+    'M174.979 106.279C190.596 125.386 189.494 153.595 171.673 171.417C152.675 190.414 121.874 190.414 102.877 171.417L26.7197 95.261C35.1123 102.146 45.8501 106.279 57.5524 106.279H174.979Z',
+    'M57.9152 264.997C31.0489 264.997 9.26953 243.202 9.26953 216.318V197.466C9.26953 170.581 31.0489 148.787 57.9152 148.787C84.7814 148.787 106.561 170.581 106.561 197.466V216.318C106.561 243.202 84.7814 264.997 57.9152 264.997Z'
+  ];
+  var LOADER = '[data-testid="file-load-logo"]';
+
+  function loadingMark() {
+    var svg = 'http://www.w3.org/2000/svg';
+    var mark = document.createElementNS(svg, 'svg');
+    mark.setAttribute('data-figmod-mark', '');
+    mark.setAttribute('viewBox', '0 0 274 274');
+    mark.setAttribute('aria-hidden', 'true');
+    // The lines, and over them the lights at their heads, blurred as one by the website's
+    // filter (components/glass-logo.tsx): a wide halo twice under a tighter one, lifted. Its
+    // box is the mark's and not a dash's. Two marks in a page would have the same filter
+    // under the one id, which is as good.
+    function element(name, attributes) {
+      var made = document.createElementNS(svg, name);
+      Object.keys(attributes).forEach(function (key) { made.setAttribute(key, attributes[key]); });
+      return made;
+    }
+    var filter = element('filter', { id: 'figmod-mark-glow', filterUnits: 'userSpaceOnUse', x: '-274', y: '-274', width: '822', height: '822', 'color-interpolation-filters': 'sRGB' });
+    filter.appendChild(element('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: '40', result: 'halo' }));
+    filter.appendChild(element('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: '14', result: 'core' }));
+    var merge = element('feMerge', { result: 'glow' });
+    ['halo', 'halo', 'core'].forEach(function (name) { merge.appendChild(element('feMergeNode', { in: name })); });
+    filter.appendChild(merge);
+    var lift = element('feComponentTransfer', { in: 'glow' });
+    lift.appendChild(element('feFuncA', { type: 'linear', slope: '2.2' }));
+    filter.appendChild(lift);
+    mark.appendChild(filter);
+    var lights = element('g', { filter: 'url(#figmod-mark-glow)' });
+    [mark, lights].forEach(function (holder) {
+      MARK_LINES.forEach(function (line, index) {
+        var path = document.createElementNS(svg, 'path');
+        path.setAttribute('d', line);
+        path.setAttribute('pathLength', '1');
+        path.style.setProperty('--figmod-mark-line', String(index));
+        holder.appendChild(path);
+      });
+    });
+    mark.appendChild(lights);
+    return mark;
+  }
+
+  // The mark has the colour Figma's own logo has, read from the logo before it is hidden: the
+  // border of its first pill (a test id of Figma's again), or the fill of a picture where the
+  // logo is one. So it is white on a dark theme and dark on a light one. A logo that gives
+  // neither leaves the mark the stylesheet's colour, the page's for an icon.
+  function markLoading(root) {
+    if (!root.querySelectorAll || document.documentElement.hasAttribute('data-figmod-off')) return;
+    var within = root.closest(LOADER);
+    var loaders = within ? [within] : root.querySelectorAll(LOADER);
+    Array.prototype.forEach.call(loaders, function (loader) {
+      var logo = loader.firstElementChild;
+      // The column is the logo's block and the bar's: a first child with the bar in it, or
+      // one that is ours already, is not a logo to take the place of.
+      if (!logo || logo.querySelector('[data-testid="file-progress-bar"], [data-figmod-mark]')) return;
+      var mark = loadingMark();
+      var pill = logo.querySelector('[data-testid="animated-figma-logo-pill"]'), picture = logo.querySelector('svg');
+      var color = pill ? getComputedStyle(pill).borderLeftColor : picture ? getComputedStyle(picture).fill : '';
+      if (color && color !== 'none') mark.style.color = color;
+      logo.setAttribute('data-figmod-loading', '');
+      logo.appendChild(mark);
+    });
+  }
+
+  new MutationObserver(function (changes) {
+    for (var i = 0; i < changes.length; i++) {
+      for (var j = 0; j < changes[i].addedNodes.length; j++) {
+        if (changes[i].addedNodes[j].nodeType === 1) markLoading(changes[i].addedNodes[j]);
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
   // ---- plugins -----------------------------------------------------------------------------
   // A plugin's script (plugins/<id>/plugin.js) is put after this one by the proxy, in an element
   // of its own, as a function handed to window.__figmodPlugin. Nothing of it runs until the

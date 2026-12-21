@@ -401,6 +401,52 @@ There is no build step and no test suite for the proxy and payload. Check change
     hiding it leaves nothing. Figma’s code calls it `file_browser_prompt_box`. A feature
     of its own, the owner’s choice over putting it under Make or Agents. The Make button
     among Home’s new-file buttons is left: not asked for.
+- **The loading mark** (21 December 2026). Section 8 of the stylesheet and `markLoading` in
+  `figmod.js`: while a file loads, Figmod’s mark is where Figma’s logo is, over Figma’s bar.
+  No setting: it is there whenever Figmod is.
+  - **Figma’s loader, seen live**: a column with a test id, `[data-testid="file-load-logo"]`
+    (180px by 60px, flex), whose first child is the logo’s block (22px by 30px) and whose
+    second is the bar’s (180px by 5px, 54px down, with `file-progress-bar` in it). The logo
+    is three rows of divs with 2px borders, 22px by 32px, moved by CSS animations; its first
+    pill has a test id too (`animated-figma-logo-pill`). Every class is an atomic one
+    (`x1lliihq`, `x78zum5`) that says nothing.
+  - **It is not the component the saved bundle has.** The copy of Figma’s code read first
+    (18 December) builds the loader with classes `progress_bar--strokedLogo--<hash>`, and
+    the first version matched those and a mock made of them: nothing showed in Figma, as
+    the owner said, since the build that was running had no such class. What was running
+    was found by having the payload report, for a few launches, what element is at the
+    page’s middle as it loads, and then that element’s markup and sizes (a temporary
+    endpoint of the proxy that wrote to a scratch file, taken out again). **A saved copy of
+    Figma is not Figma: what the page is made of is read in the page.**
+  - **The block is marked and given our `<svg>`** (`data-figmod-loading`,
+    `data-figmod-mark`), by a `MutationObserver` in its own callback, so before a frame is
+    drawn; React makes the block again for each load and it is marked again. The
+    stylesheet hides what Figma drew in a marked block, so where no such block is found
+    Figma’s logo is as it was.
+  - **Of Figma’s size**, which the owner asked for to the pixel: 32px tall, the line 2px at first
+    (17.125 of the mark’s 274), from the block’s top, in its middle (the block is 22px and
+    the mark 32px, so `margin-left: 50%` and a shift back), with 2px of negative margin
+    under it so that the bar keeps its place. Read back live: the mark 32 by 32 at 74px of
+    the 180, Figma’s three rows not displayed, the bar still 54px down.
+  - **Its colour is Figma’s logo’s**, read from the pill’s border before it is hidden
+    (white, live, in a dark theme), or a picture’s `fill` where the logo is one. Where the
+    logo gives neither it keeps `--color-icon`.
+  - **It is written, taken back and written again** for as long as the file loads, his
+    choice over resting as the website’s does: each line drawn in 0.75 s on the website’s
+    curve, 0.17 s after the one before, whole for half a second, undrawn the same way, in
+    a cycle of 3.6 s. One CSS animation a line (its moments were checked frozen, in a mock:
+    a capture by the clock did not sample it reliably). Whole and still under Reduce Motion.
+  - **The light at each line’s head**, which the owner asked for once it showed: the
+    website’s (`glass-logo.tsx`), a dash 12% of the line that ends where the drawn line
+    does, lit while the line moves and out over its last 0.2 s, on the way back too. The
+    blur is the website’s own filter, built into the mark by `loadingMark` (a halo of 40
+    twice under one of 14, in the mark’s 274, its alpha lifted 2.2 times), in the mark’s
+    colour: light on a dark theme, a dark smudge on a light one. Seen frozen in a mock at
+    eight times; not read back in Figma.
+  - **The line is 2.25px**, a quarter over Figma’s 2px (19.27 of the 274), at his word.
+  - Not seen: a light theme, FigJam, a prototype, Dev Mode, Slides, and the logo Figma
+    shows where nothing is to move. No picture of Figma’s window is taken: how it looks is
+    the owner’s to say.
 - **Plugins.** A plugin is a folder of `plugins/` named by its id, with `plugin.json` (name,
   description, authors, options of type `boolean` or `select`) and any of `plugin.css` and
   `plugin.js`, for the pages, and `shell.css`, for the tab strip. `proxy/figmod-plugins.js` reads them, fresh on every use, and is the one place that
