@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/figmod-banner-dark.png">
-    <img alt="Figmod: Figma app UI/UX client mod" src="assets/figmod-banner-light.png" width="100%">
-  </picture>
+  <img alt="Figmod: Make Figma yours." src="assets/figmod-banner.png" width="100%">
 </p>
 
 <p align="center">
