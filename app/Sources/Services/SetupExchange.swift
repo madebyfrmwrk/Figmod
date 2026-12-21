@@ -13,7 +13,7 @@ final class SetupExchange: ObservableObject {
     @Published var incoming: Setup?
     /// What was wrong with a file, while the user is told.
     @Published var problem: String?
-    /// When the settings an import replaced were kept, while they can still be put back.
+    /// When the settings an import or a reset replaced were kept, while they can still be put back.
     @Published private(set) var kept: Date?
 
     private let settings: InterfaceSettings
@@ -84,6 +84,17 @@ final class SetupExchange: ObservableObject {
         }
     }
 
+    // MARK: - Reset
+
+    /// Puts every section back to Figma's own, with the settings as they were kept first. Two
+    /// things stay: Figma's keyboard layout, which Figma keeps on the user's account, and what
+    /// the settings file holds that is in no setup.
+    func reset() {
+        keep()
+        settings.take(stored.filter { $0.key == "keyboardLayout" || SetupSection.unshared.contains($0.key) })
+        for key in SetupSection.allCases.flatMap(\.preferences) { defaults.removeObject(forKey: key) }
+    }
+
     // MARK: - Back
 
     /// Keeps every setting as it is: all the sections, and what the file holds besides.
@@ -95,7 +106,7 @@ final class SetupExchange: ObservableObject {
         kept = Date()
     }
 
-    /// Puts back the settings an import replaced, and keeps them no longer.
+    /// Puts back the settings an import or a reset replaced, and keeps them no longer.
     func restore() {
         guard let data = try? Data(contentsOf: Self.keptURL),
               let file = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

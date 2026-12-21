@@ -1632,9 +1632,24 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
     it is declared). `take(_:)` is `read` and one save, told once. `init(reading:)` is
     settings to be looked at and never kept, which is how the sheet says what a setup
     would give before it is taken: the same reading, so what it says is what is got.
-  - **Before an import the settings are kept** whole
-    (`Application Support/Figmod/settings.before-import.json`), and the page offers to
-    put them back, once: the file goes with the restoring.
+  - **Before an import or a reset the settings are kept** whole
+    (`Application Support/Figmod/settings.before-import.json`), and the Reset card offers
+    to put them back, once: the file goes with the restoring.
+  - **Reset** (21 December 2026), a third card on the page, the owner’s ask and the place
+    agreed with him (macOS has “Transfer or Reset” as one page): “Reset all settings”
+    asks first, keeps the settings, and puts every section back to Figma’s own
+    (`SetupExchange.reset`: the settings read from a file with nothing in it). What a
+    setup holds is what is reset. Left as they are: Figma’s keyboard layout, which Figma
+    keeps on the user’s account, `reloads`, and how the app runs on this Mac. The row
+    that restores is a plain card under this one, for an import’s too: it was in the
+    Import card. The card is set out as the reload notice is, a sign, the words and the
+    button, in the colours of an error card he sent a picture of, sampled: a plate of
+    `#301F22` (`PageSection`’s `tint`) and a red octagon of `#E94640`, with no border.
+    Red at the amber notice’s 14% read as maroon to him, and at 32% was not what he
+    wanted either.
+    Tried on the owner’s live settings by the app’s own buttons: Cancel changes nothing,
+    Reset gives every section its default with the layout and `reloads` kept, and
+    Restore is back to the file as it was, key for key.
   - **The sheet** (`SetupImportSheet`, set out as a plugin’s options are) is on the
     window’s root, so a file opened from Finder shows it over whatever page is up. A
     switch a section the file has, each with what it holds (`SetupSection.summary`) and

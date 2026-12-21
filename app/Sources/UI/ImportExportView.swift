@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The "Import & Export" page: the settings out to a `.figmod` file, a setup, and in from one.
-/// A card for each. The export's reads from its head to its foot: what a setup is, the list of
+/// The "Import & Export" page: the settings out to a `.figmod` file, a setup, in from one,
+/// and back to Figma's own. A card for each. The export's reads from its head to its foot: what a setup is, the list of
 /// what is to go in the file, and then how many are chosen and the button that exports them.
 /// The choice was in a sheet, and the owner asked for it up front, and for the button after it.
 struct ImportExportView: View {
@@ -9,8 +9,7 @@ struct ImportExportView: View {
     /// The sections an exported setup is to have, kept from one time to the next: somebody who
     /// shares their plugins alone does every time. All of them until some are chosen.
     @AppStorage(UserSettings.exportedSectionsKey) private var kept: String?
-    @EnvironmentObject private var settings: InterfaceSettings
-    @AppStorage(UserSettings.tabNumbersSkipHomeKey) private var tabNumbersSkipHome = false
+    @State private var isAskingToReset = false
 
     var body: some View {
         PageLayout {
@@ -24,20 +23,6 @@ struct ImportExportView: View {
                         Spacer(minLength: 0)
                         Button("Choose File…") { exchange.choose() }
                             .glassButtonStyle(prominent: true)
-                    }
-                }
-                if let kept = exchange.kept {
-                    Divider()
-                    PageRow {
-                        HStack(spacing: 12) {
-                            RowTitle(
-                                title: "Your settings before the last import",
-                                subtitle: "Kept \(kept.formatted(date: .abbreviated, time: .shortened)). Restoring them undoes the import, and what you changed after it."
-                            )
-                            Spacer(minLength: 0)
-                            Button("Restore") { exchange.restore() }
-                                .glassButtonStyle()
-                        }
                     }
                 }
             }
@@ -62,8 +47,52 @@ struct ImportExportView: View {
                     }
                 }
             }
+
+            // Set out as the notice that Figma is to be reloaded is, in the colours of an error
+            // card the owner sent a picture of, sampled: a dark red plate and a red sign.
+            PageSection("Reset", tint: Color(red: 0x30 / 255, green: 0x1F / 255, blue: 0x22 / 255)) {
+                PageRow {
+                    HStack(spacing: 12) {
+                        Image(systemName: "exclamationmark.octagon.fill")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 20, height: 20)
+                            .foregroundStyle(Color(red: 0xE9 / 255, green: 0x46 / 255, blue: 0x40 / 255))
+                            .frame(width: 28, height: 28)
+                            .accessibilityHidden(true)
+                        RowTitle(
+                            title: "Reset all settings",
+                            subtitle: "Everything Figmod changes in Figma goes back to Figma’s own. Your settings are kept first, and can be restored here."
+                        )
+                        Spacer(minLength: 0)
+                        Button("Reset…") { isAskingToReset = true }
+                            .glassButtonStyle()
+                    }
+                }
+            }
+            if let kept = exchange.kept {
+                PageSection {
+                    PageRow {
+                        HStack(spacing: 12) {
+                            RowTitle(
+                                title: "Your settings before the last import or reset",
+                                subtitle: "Kept \(kept.formatted(date: .abbreviated, time: .shortened)). Restoring them undoes it, and what you changed after it."
+                            )
+                            Spacer(minLength: 0)
+                            Button("Restore") { exchange.restore() }
+                                .glassButtonStyle()
+                        }
+                    }
+                }
+            }
         }
         .navigationTitle("Import & Export")
+        .alert("Reset all settings?", isPresented: $isAskingToReset) {
+            Button("Reset", role: .destructive) { exchange.reset() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Appearance, Toolbar, AI Features, Accessibility, Cursor, Selection, Guides, Plugins and Shortcuts go back to Figma’s own. Figma’s keyboard layout stays as it is.")
+        }
     }
 
     private var chosen: Set<SetupSection> {

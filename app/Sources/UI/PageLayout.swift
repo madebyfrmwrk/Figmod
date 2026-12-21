@@ -28,12 +28,16 @@ struct PageLayout<Content: View>: View {
 struct PageSection<Head: View, Rows: View>: View {
     private let title: String?
     private let footer: String?
+    /// The plate's fill, where it is not the plain one: red for what cannot be taken lightly,
+    /// as the reload notice's is amber.
+    private let tint: Color?
     private let head: Head
     private let rows: Rows
 
-    init(_ title: String? = nil, footer: String? = nil, @ViewBuilder head: () -> Head, @ViewBuilder rows: () -> Rows) {
+    init(_ title: String? = nil, footer: String? = nil, tint: Color? = nil, @ViewBuilder head: () -> Head, @ViewBuilder rows: () -> Rows) {
         self.title = title
         self.footer = footer
+        self.tint = tint
         self.head = head()
         self.rows = rows()
     }
@@ -62,7 +66,7 @@ struct PageSection<Head: View, Rows: View>: View {
                 }
                 .padding(.horizontal, PageMetrics.rowInset)
             }
-            .background(.fill.quaternary)
+            .background(tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.fill.quaternary))
             .clipShape(RoundedRectangle(cornerRadius: PageMetrics.plateRadius))
         }
         .layoutValue(key: GapAbove.self, value: title == nil ? PageMetrics.gap : PageMetrics.gapAboveTitle)
@@ -70,8 +74,8 @@ struct PageSection<Head: View, Rows: View>: View {
 }
 
 extension PageSection where Head == EmptyView {
-    init(_ title: String? = nil, footer: String? = nil, @ViewBuilder rows: () -> Rows) {
-        self.init(title, footer: footer, head: { EmptyView() }, rows: rows)
+    init(_ title: String? = nil, footer: String? = nil, tint: Color? = nil, @ViewBuilder rows: () -> Rows) {
+        self.init(title, footer: footer, tint: tint, head: { EmptyView() }, rows: rows)
     }
 }
 
@@ -295,14 +299,7 @@ struct ReloadNotice: View {
     var body: some View {
         if settings.needsReload, controller.status == .modded {
             HStack(spacing: PageMetrics.rowSpacing) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: ReloadNoticeMetrics.glyph, height: ReloadNoticeMetrics.glyph)
-                    .foregroundStyle(.white)
-                    .frame(width: ReloadNoticeMetrics.tile, height: ReloadNoticeMetrics.tile)
-                    .background(.orange, in: RoundedRectangle(cornerRadius: ReloadNoticeMetrics.tileRadius, style: .continuous))
-                    .accessibilityHidden(true)
+                NoticeTile(color: .orange)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Reload Figma for the new color to take full effect")
                     Text("Reloading clears the open files’ undo history and interrupts anything running in them.")
@@ -318,10 +315,25 @@ struct ReloadNotice: View {
     }
 }
 
-private enum ReloadNoticeMetrics {
-    static let tile: CGFloat = 28
-    static let tileRadius: CGFloat = 7
-    static let glyph: CGFloat = 15
+/// The warning sign in white on a rounded square of a notice's colour, which begins its row:
+/// amber where Figma is to be reloaded, red where the settings are to be reset.
+struct NoticeTile: View {
+    let color: Color
+
+    private static let size: CGFloat = 28
+    private static let radius: CGFloat = 7
+    private static let glyph: CGFloat = 15
+
+    var body: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .resizable()
+            .scaledToFit()
+            .frame(width: Self.glyph, height: Self.glyph)
+            .foregroundStyle(.white)
+            .frame(width: Self.size, height: Self.size)
+            .background(color, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+            .accessibilityHidden(true)
+    }
 }
 
 /// A row with a title and, filling the rest of it, a text field set against the trailing edge.
