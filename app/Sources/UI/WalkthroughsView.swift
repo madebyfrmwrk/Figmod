@@ -19,7 +19,7 @@ struct WalkthroughsView: View {
         }
         .navigationTitle("Walkthroughs")
         .sheet(item: $watching) { tutorial in
-            WalkthroughSheet(tutorial: tutorial)
+            WalkthroughSheet(tutorial: tutorial, open: open)
         }
     }
 }
@@ -90,6 +90,12 @@ struct Tutorial: Identifiable {
             text: "Make the text in Figma’s panels and menus larger or bolder without scaling the canvas.",
             video: "JAO4qqj-jFY"
         ),
+        Tutorial(
+            page: .plugins,
+            title: "Add plugins",
+            text: "Turn on small additions to Figma written by the community, and set each one’s options.",
+            video: "kKuQZqPv7QY"
+        ),
     ]
 }
 
@@ -124,9 +130,12 @@ private struct TutorialCard: View {
     }
 }
 
-/// A tutorial's video, playing, and a way out of it: the sheet a card's picture opens.
+/// A tutorial's video, playing: the sheet a card's picture opens. Under the video, what
+/// is playing, a way to its page and a way out.
 struct WalkthroughSheet: View {
     let tutorial: Tutorial
+    /// Shows a page of the window.
+    let open: (MainWindowView.Page) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
@@ -134,14 +143,30 @@ struct WalkthroughSheet: View {
     private static let margin: CGFloat = 12
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: Self.margin) {
+        VStack(spacing: Self.margin) {
             if let video = tutorial.video {
                 YouTubePlayer(video: video)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
-            Button("Done") { dismiss() }
-                .keyboardShortcut(.defaultAction)
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tutorial.title)
+                        .font(.headline)
+                    Text(tutorial.text)
+                        .font(.rowSubtitle)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .help(tutorial.text)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Open \(tutorial.page.rawValue)") {
+                    dismiss()
+                    open(tutorial.page)
+                }
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
         }
         .padding(Self.margin)
         .frame(width: Self.width)

@@ -1502,6 +1502,9 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   card’s edges over its name, two lines on it and the button to its page. A picture opens
   the video in the sheet the Figmod page’s cards open (`WalkthroughSheet`): it was a
   column of wide cards that played in place.
+  Under the video the sheet has the walkthrough’s title and its line, a button to its
+  page, which closes the sheet first, and Done: Done alone under a video the owner found
+  awkward (21 December 2026).
 - **Updates and release notes on the Figmod page** (21 December 2026), both from the
   release’s own workings, which the owner asked for.
   - **Under the version, what the feed has**: “Up to date”, or “Update available: 0.2.0”

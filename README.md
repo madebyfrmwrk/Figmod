@@ -72,9 +72,9 @@ Open it and click Enable Figmod: Figma restarts through it. The app keeps itself
 
 For help, see [figmod.dev/help](https://figmod.dev/help).
 
-<a href="https://youtu.be/biV2ekLAhjY"><img alt="Watch the full walkthrough on YouTube" src="assets/readme/walkthrough.jpg" width="100%"></a>
+<a href="https://youtu.be/TiGd65uR98o"><img alt="Watch the full walkthrough on YouTube" src="assets/readme/walkthrough.jpg" width="100%"></a>
 
-[Watch the full walkthrough](https://youtu.be/biV2ekLAhjY): every page of the app, in nine minutes.
+[Watch the full walkthrough](https://youtu.be/TiGd65uR98o): every page of the app, in eleven minutes.
 
 ## Build the app
 
