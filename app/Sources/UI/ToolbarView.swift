@@ -114,7 +114,7 @@ struct ToolbarView: View {
     }
 
     private var look: FigmaLook {
-        FigmaLook(theme: settings.theme, themeColor: settings.themeColor, accent: settings.accent)
+        FigmaLook(theme: settings.theme, themeColor: settings.themeColor, accent: settings.accent, corners: settings.cornerRadius)
     }
 
     /// The message as Figma will show it: the proxy trims it, and takes an empty one for none.

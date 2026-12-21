@@ -565,7 +565,7 @@ struct ToolbarEditor: View {
         if let drag {
             ToolbarIslandItem(item: drag.item, isLoose: true, withoutModes: withoutModes, look: look)
                 .padding(4)
-                .background(look.bar, in: RoundedRectangle(cornerRadius: ToolbarIslandMetrics.tileRadius + 4))
+                .background(look.bar, in: RoundedRectangle(cornerRadius: look.corners.medium + 4))
                 .compositingGroup()
                 .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
                 .fixedSize()

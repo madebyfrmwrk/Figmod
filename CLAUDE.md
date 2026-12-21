@@ -41,7 +41,7 @@ There is no build step and no test suite for the proxy and payload. Check change
   the payload before `</head>`. The payload files and the settings file are read fresh on every
   use, so editing them needs a page reload at most, never a proxy restart.
 - **Settings.** One JSON file,
-  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"toolbarSpansEdge":bool,"toolbarRespectsRulers":bool,"toolbarMessagePosition":side|null,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null,"textSize":12…16|null,"boldText":bool,"cursorSize":1.5…4|null,"cursorFill":"#rrggbb"|null,"cursorOutline":"#rrggbb"|null,"systemCursors":bool,"overrideSelectionColor":bool,"selectionColor":"#rrggbb","hideSelection":bool,"overrideGuideColor":bool,"guideColor":"#rrggbb","hideAI":bool,"withoutAI":[feature…],"plugins":{id:{"enabled":bool,"options":{option:value}}},"reloads":count}`,
+  `{"theme":"default"|"darker"|"oled"|"custom","themeColor":"#rrggbb"|null,"accent":"#rrggbb"|null,"cornerRadius":"sharp"|"default"|"rounded","toolbar":[item…]|null,"toolbarWithoutMenus":[group…],"toolbarWithoutModes":[mode…],"toolbarPosition":"bottom"|"top"|"left"|"right","toolbarDocked":bool,"toolbarSpansEdge":bool,"toolbarRespectsRulers":bool,"toolbarMessagePosition":side|null,"showToolbarMessage":bool,"toolbarMessage":string,"shortcuts":{action:shortcut|null},"keyboardLayout":layout|null,"textSize":12…16|null,"boldText":bool,"cursorSize":1.5…4|null,"cursorFill":"#rrggbb"|null,"cursorOutline":"#rrggbb"|null,"systemCursors":bool,"overrideSelectionColor":bool,"selectionColor":"#rrggbb","hideSelection":bool,"overrideGuideColor":bool,"guideColor":"#rrggbb","hideAI":bool,"withoutAI":[feature…],"plugins":{id:{"enabled":bool,"options":{option:value}}},"reloads":count}`,
   named by `FIGMOD_SETTINGS`. The proxy validates it (anything invalid is stock Figma), inlines
   it into the page as `window.__FIGMOD__.settings` and serves it at `/__figmod/settings`.
   The Mac app writes `~/Library/Application Support/Figmod/settings.json`.
@@ -81,6 +81,64 @@ There is no build step and no test suite for the proxy and payload. Check change
   dark. `<body>`’s attribute is not what is read, since FigJam has it light whatever the
   choice. Seen in the test session (19 December 2026): light to dark on picking a theme and
   on a page’s load, the engine’s rulers in the theme’s colours after it.
+- **Corner radius** (21 December 2026). `cornerRadius` is Sharp, Default or Rounded,
+  picked on the Appearance page as the theme is; section 9 of the stylesheet, on
+  `data-figmod-corners`, and `syncCorners` in `figmod.js`.
+  - **Figma rounds by three tokens**, seen live on `<html>`, `<body>` and the editor’s
+    scope: `--radius-small` (.125rem), `--radius-medium` (.3125rem: a field, a button, a
+    row) and `--radius-large` (.8125rem: a menu, a dialog, the toolbar). What is round by
+    nature (`--radius-full`, `50%`) is not touched, the owner’s choice: an avatar, a
+    switch, a radio button stay round under Sharp.
+  - **Sharp** has the three at `0px`, with the unit, since they are put in `calc()`.
+    **Rounded** has medium at 20px and large at 24px and leaves small: whatever is 40px
+    tall or less is a pill and the 48px toolbar is one, and a taller box has corners and
+    is no oval. 1000px, which he first asked for, would make ovals of menus and dialogs
+    and cut off their corners’ contents; he chose pills for controls. Medium was 16px
+    until he found the Tools panel’s pictures (40px) no circles, and large 20px until the
+    toolbar was read at 48px.
+  - **Declared on `<html>` and on every theme scope** (`[data-preferred-theme]`,
+    `[data-editor-theme]`): Figma declares the tokens on `:root` today, and in the set it
+    hands every page but does not yet use (`fpl-tokens-v2-radius-….css`, 2px, 6px, 10px)
+    on each of those scopes too.
+  - **Corners written out as lengths** do not follow a token, and there are many: icon
+    buttons, the Variables window’s rows, the Actions panel’s image tools, the file
+    browser’s cards. He saw the Variables rows himself with Sharp on. So `syncCorners`
+    reads Figma’s stylesheets in the page, each second while the setting is on, a sheet
+    again only when its count of rules has changed, and writes beside each rule with
+    such a corner one of ours under the attribute (CSS nesting, so that every selector of
+    the rule is under the gate) with the token of that size: to 3px small, to 7px medium,
+    to 13px large. Longer is left, and so is a corner half its own rule’s box or more,
+    and a scroll bar’s thumb. Rules that have only small corners are for Sharp alone.
+    Live: 276 rules from 20 sheets, 26 ms for the main one in a test. No class name of
+    Figma’s is kept. A shorthand with `var()` in it has empty longhands in the CSSOM,
+    which is how a rule that reads a token already is passed over.
+  - **Three things put right under Rounded**, each found by the owner and read where it
+    was: the text inside a field is an element with the field’s corners and no padding,
+    and as a pill it cut the caret off at the start of the text, so `input` and
+    `textarea` read Figma’s own tokens for themselves; width and height, while their
+    proportions are kept, are joined by a waist Figma draws as an SVG path for corners
+    of 5px (`M 0 0h 0a 5 5…`, 18px by 24px), so the corners that face it stay 5px while
+    that path is there; and a colour’s swatch (`chit--chit--`, 16px with corners of 1px
+    written out) is round at his word.
+  - **The tab strip** has the tokens, and its one round thing in sight, the new-tab
+    button, is written out (5px) and given the token by its class; a tab in a group, a
+    tab’s own buttons and a split pair were read in the strip’s stylesheet and not seen.
+    A plain tab has no corners.
+  - **Plugins** use the tokens for corners that are Figma’s (`var(--radius-medium, 5px)`),
+    and `min()` of their own length and a token for corners of their own, so that they
+    are square under Sharp.
+  - **The app**: `FigmaCornerRadius` has the two sizes again for what it draws
+    (`medium`, `large`: keep them equal to section 9), and the toolbar on the Toolbar
+    page takes its corners from `FigmaLook.corners`; the mode switcher’s thumb is 2 less
+    round than the switcher (measured: 3 in 5, 14 in 16).
+  - **How it was read**: a temporary reporter in the payload and the proxy, as for the
+    loading mark, taken out again. The payload folder of the built app is read fresh by
+    the running proxy, so a changed payload file copied there and `reloads` raised in
+    the settings file reloads Figma’s tabs with it, without Figma being started again.
+  - Read back live: Sharp, in the editor, a menu, the font picker, Share, Actions,
+    Variables and the file browser, nothing with a corner but the bare text inside
+    fields (2px, not seen). Not seen: FigJam, Slides, Dev Mode, a light theme, a tab
+    group, the Tools panel’s pictures after medium went to 20px.
 - **Editor toolbar.** Section 4 of the stylesheet. `toolbar` is the items shown, in order
   (`move`, `frame`, `shape`, `pen`, `text`, `code`, `comment`, `actions`, `modes`). Nothing is
   moved in the page: a tool group is found by its chevron’s test id (`FrameTools-chevron` and
@@ -382,6 +440,18 @@ There is no build step and no test suite for the proxy and payload. Check change
     (`data-figmod-ai-spare`): one with nothing shown before it since the last, and the last
     with nothing shown after it. The Prototype button is a section of the panel by itself
     (`.propertiesPanel`), which goes with it.
+  - **A menu of groups has no separators** (the main menu’s submenus, seen live 21
+    December 2026: `[role="menu"]` > group `li` > `ul` > item `li[role="menuitem"]`). A
+    group draws a rule along its foot, and the room either side of it is an 8px margin on
+    the group’s last item and on the next group’s first; the menu’s own head and foot are
+    8px of padding on its first item and its last. So a hidden item that is a first or a
+    last takes that room with it: “Use as mask” stood against the rule under it with
+    “Build this with code” hidden after it, which the owner saw under Rounded and took
+    for the corners’ doing. `trimGroups` gives what the hidden item had to the item
+    beside it that shows (`data-figmod-ai-edge`, the lengths read from the hidden item
+    and set as variables), and marks a group with nothing left to show as spare. Read
+    back live: “Use as mask” at 8px above and 8px below. A group that is all hidden and
+    the last of its menu was not seen.
   - The main menu’s AI balance has an id (`mainMenu.ai-balance-…`) and is no one
     feature’s: it goes when every feature is hidden.
   - Found with a recorder in the test session while the owner opened each place: what

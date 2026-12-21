@@ -12,6 +12,35 @@ enum FigmaTheme: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+/// How round the corners of Figma's interface are: its fields, buttons, menus and dialogs.
+enum FigmaCornerRadius: String, CaseIterable, Identifiable {
+    case sharp
+    /// Figma's own.
+    case standard = "default"
+    case rounded
+
+    var id: Self { self }
+
+    /// What Figma's `--radius-medium` is under it, in points: a field's corners, a button's.
+    /// These two are section 9 of `payload/figmod.css`, said again for what the app draws.
+    var medium: CGFloat {
+        switch self {
+        case .sharp: 0
+        case .standard: 5
+        case .rounded: 20
+        }
+    }
+
+    /// What its `--radius-large` is: a menu's corners, a dialog's, the toolbar's.
+    var large: CGFloat {
+        switch self {
+        case .sharp: 0
+        case .standard: 13
+        case .rounded: 24
+        }
+    }
+}
+
 /// Something the toolbar at the foot of Figma's design editor can show: a tool of one of its
 /// groups, Actions, the mode switcher, something Figma does from its menus, or a divider or a
 /// space between the others.
@@ -196,6 +225,10 @@ final class InterfaceSettings: ObservableObject {
     /// "#rrggbb" in lowercase, or nil for Figma's own blue.
     @Published var accent: String? {
         didSet { if accent != oldValue { scheduleSave() } }
+    }
+
+    @Published var cornerRadius: FigmaCornerRadius = .standard {
+        didSet { if cornerRadius != oldValue { scheduleSave() } }
     }
 
     /// Every change to how Figma looks, as it is made.
@@ -419,6 +452,7 @@ final class InterfaceSettings: ObservableObject {
         themeColor = color("themeColor")
         theme = named == .custom && themeColor == nil ? .standard : named
         accent = color("accent")
+        cornerRadius = (stored["cornerRadius"] as? String).flatMap(FigmaCornerRadius.init) ?? .standard
 
         // Each item once, and the two Figma pins where it pins them.
         var shown: [FigmaToolbarItem] = []
@@ -521,6 +555,7 @@ final class InterfaceSettings: ObservableObject {
             "theme": theme.rawValue,
             "themeColor": themeColor ?? NSNull(),
             "accent": accent ?? NSNull(),
+            "cornerRadius": cornerRadius.rawValue,
             // Figma's own arrangement is none of ours.
             "toolbar": toolbar == FigmaToolbarItem.stock ? NSNull() : toolbar.map(\.rawValue),
             "toolbarWithoutMenus": FigmaToolbarItem.fixed.filter(toolbarWithoutMenus.contains).map(\.rawValue),

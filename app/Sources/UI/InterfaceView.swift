@@ -19,6 +19,10 @@ struct InterfaceView: View {
             }
 
             ReloadNotice()
+
+            PageSection {
+                CornerRadiusPickerRow(selection: $settings.cornerRadius)
+            }
         }
         .navigationTitle("Appearance")
     }

@@ -21,7 +21,7 @@ html[data-figmod-plugins~="team-tabs"]:not([data-figmod-off], [data-figmod-plugi
   box-sizing: border-box;
   width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: min(4px, var(--radius-medium, 4px));
   /* Figma's icon has room of its own round it, so the row's gap is taken in by half. */
   margin-right: -4px;
   background: var(--figmod-tab-team-tabs-image, none) center / cover no-repeat, var(--color-bg-tertiary);

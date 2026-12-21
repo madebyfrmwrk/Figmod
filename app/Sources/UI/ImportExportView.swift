@@ -230,6 +230,7 @@ extension SetupSection {
             parts = [
                 settings.theme == .custom ? settings.themeColor.map { "Custom theme \($0.uppercased())" } : "\(settings.theme.title) theme",
                 settings.accent.map { "accent \($0.uppercased())" },
+                settings.cornerRadius == .standard ? nil : "\(settings.cornerRadius.title.lowercased()) corners",
             ]
         case .toolbar:
             guard !settings.isToolbarDefault else { return "Figma’s own" }

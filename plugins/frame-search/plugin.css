@@ -19,7 +19,7 @@ html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-fr
   box-sizing: border-box;
   height: 24px;
   margin: 0 8px 8px;
-  border-radius: 5px;
+  border-radius: var(--radius-medium, 5px);
   background-color: var(--color-bg-secondary);
 }
 html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] > label:focus-within {

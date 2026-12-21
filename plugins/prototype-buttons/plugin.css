@@ -34,12 +34,12 @@ html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) [data-figm
   cursor: default;
 }
 html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) [data-figmod-prototype-buttons] > button:first-child {
-  border-top-left-radius: 5px;
-  border-bottom-left-radius: 5px;
+  border-top-left-radius: var(--radius-medium, 5px);
+  border-bottom-left-radius: var(--radius-medium, 5px);
 }
 html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off], [data-figmod-plugin-prototype-buttons-menu]) [data-figmod-prototype-buttons] > button:last-child {
-  border-top-right-radius: 5px;
-  border-bottom-right-radius: 5px;
+  border-top-right-radius: var(--radius-medium, 5px);
+  border-bottom-right-radius: var(--radius-medium, 5px);
 }
 html[data-figmod-plugins~="prototype-buttons"]:not([data-figmod-off]) [data-figmod-prototype-buttons] > button:hover {
   background-color: var(--color-bg-hover);

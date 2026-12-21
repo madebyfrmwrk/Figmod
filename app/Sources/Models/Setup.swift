@@ -32,7 +32,7 @@ enum SetupSection: String, CaseIterable, Identifiable {
     /// The keys of `settings.json` it is.
     var keys: [String] {
         switch self {
-        case .appearance: ["theme", "themeColor", "accent"]
+        case .appearance: ["theme", "themeColor", "accent", "cornerRadius"]
         case .toolbar: [
             "toolbar", "toolbarWithoutMenus", "toolbarWithoutModes", "toolbarPosition", "toolbarDocked", "toolbarSpansEdge",
             "toolbarRespectsRulers", "showToolbarMessage", "toolbarMessage", "toolbarMessagePosition",

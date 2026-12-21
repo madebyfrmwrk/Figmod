@@ -332,6 +332,8 @@ window.__figmodApply = (function () {
     set('data-figmod-floor', theme && theme.floor ? '' : null);
     set('data-figmod-on-accent', accent && accent.onAccent === 'black' ? 'black' : null);
     set('data-figmod-accent', accent ? '' : null);
+    // Figma's own corners are no attribute.
+    set('data-figmod-corners', settings.cornerRadius === 'sharp' || settings.cornerRadius === 'rounded' ? settings.cornerRadius : null);
     set('data-figmod-toolbar', settings.toolbar ? '' : null);
     set('data-figmod-toolbar-hidden', toolbar && toolbar.hidden ? toolbar.hidden : null);
     var modes = settings.toolbarWithoutModes || [];

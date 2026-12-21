@@ -12,7 +12,7 @@ html[data-figmod-plugins~="show-keys"]:not([data-figmod-off]) [data-figmod-show-
   gap: 4px;
   box-sizing: border-box;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: min(10px, var(--radius-large, 10px));
   background-color: var(--color-bg);
   box-shadow: var(--elevation-200-canvas);
   translate: 0 4px;
@@ -30,7 +30,7 @@ html[data-figmod-plugins~="show-keys"]:not([data-figmod-off]) [data-figmod-show-
   min-width: 30px;
   height: 30px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: min(6px, var(--radius-large, 6px));
   background-color: var(--color-bg-tertiary);
   color: var(--color-text);
   font-family: var(--text-body-medium-font-family, Inter, sans-serif);

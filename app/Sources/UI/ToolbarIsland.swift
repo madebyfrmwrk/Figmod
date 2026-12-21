@@ -1,21 +1,19 @@
 import SwiftUI
 
-/// Figma's sizes for its toolbar, measured from it (Figma 126), in points.
+/// Figma's sizes for its toolbar, measured from it (Figma 126), in points. Its corners are
+/// not here: they are the look's (`FigmaLook.corners`), since a setting changes them.
 enum ToolbarIslandMetrics {
     static let height: CGFloat = 48
-    static let radius: CGFloat = 13
     /// Round the row of tools, and round the mode switcher.
     static let padding: CGFloat = 8
     static let gap: CGFloat = 8
     static let tile: CGFloat = 32
-    static let tileRadius: CGFloat = 5
     static let icon: CGFloat = 24
     /// The button that opens a group's menu, and the gap between it and the group's tool.
     static let chevron: CGFloat = 16
     static let chevronGap: CGFloat = 1
     static let segment: CGFloat = 28
     static let segmentGap: CGFloat = 2
-    static let segmentRadius: CGFloat = 3
 }
 
 /// One of Figma's own icons, from the asset catalog, in the colour it is drawn in.
@@ -60,7 +58,7 @@ struct ToolbarIslandItem: View {
                     .frame(width: ToolbarIslandMetrics.tile, height: ToolbarIslandMetrics.tile)
                     .background(
                         isCurrent ? look.accent : isHovered ? look.hover : .clear,
-                        in: RoundedRectangle(cornerRadius: ToolbarIslandMetrics.tileRadius)
+                        in: RoundedRectangle(cornerRadius: look.corners.medium)
                     )
                     .animation(Self.hovering, value: isHovered)
                 if showsMenu {
@@ -115,15 +113,16 @@ struct ToolbarIslandItem: View {
                 }
             }
             .padding(ToolbarIslandMetrics.segmentGap)
-            .background(isHovered ? look.raisedHover : .clear, in: RoundedRectangle(cornerRadius: ToolbarIslandMetrics.tileRadius))
+            .background(isHovered ? look.raisedHover : .clear, in: RoundedRectangle(cornerRadius: look.corners.medium))
             .animation(Self.hovering, value: isHovered)
-            .background(look.raised, in: RoundedRectangle(cornerRadius: ToolbarIslandMetrics.tileRadius))
+            .background(look.raised, in: RoundedRectangle(cornerRadius: look.corners.medium))
             .padding(isLoose ? 0 : ToolbarIslandMetrics.padding)
         }
     }
 
     private var thumb: some View {
-        let shape = RoundedRectangle(cornerRadius: ToolbarIslandMetrics.segmentRadius)
+        // Figma has the thumb 2 less round than the switcher it is in (measured: 3 in 5, 14 in 16).
+        let shape = RoundedRectangle(cornerRadius: max(0, look.corners.medium - 2))
         return shape
             .fill(look.bar)
             .overlay(shape.strokeBorder(ToolbarIslandSurface.topLight, lineWidth: 0.5))
@@ -174,7 +173,7 @@ struct ToolbarIslandSurface: ViewModifier {
     )
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: ToolbarIslandMetrics.radius)
+        let shape = RoundedRectangle(cornerRadius: look.corners.large)
         content
             .frame(height: ToolbarIslandMetrics.height)
             .background(look.bar, in: shape)
@@ -206,7 +205,7 @@ struct ToolbarIslandCard: ViewModifier {
                 bottom: isMessageOnTop ? Self.edge : Self.foot,
                 trailing: Self.edge
             ))
-            .background(look.divider, in: RoundedRectangle(cornerRadius: ToolbarIslandMetrics.radius + Self.edge))
+            .background(look.divider, in: RoundedRectangle(cornerRadius: look.corners.large + Self.edge))
             .overlay(alignment: isMessageOnTop ? .top : .bottom) {
                 Text(message)
                     .font(.system(size: 9, weight: .semibold))

@@ -16,7 +16,7 @@
 //   FIGMOD_PORT   listen port (default 8899; 0 for any free one)
 //   FIGMOD_CERT   TLS cert PEM for the MITM (default proxy/cert/figmod-cert.pem)
 //   FIGMOD_KEY    TLS key PEM                (default proxy/cert/figmod-key.pem)
-//   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent","toolbar",
+//   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent","cornerRadius","toolbar",
 //                  "toolbarWithoutMenus","toolbarWithoutModes","toolbarPosition","toolbarDocked","toolbarSpansEdge",
 //                  "toolbarRespectsRulers","showToolbarMessage","toolbarMessage","toolbarMessagePosition",
 //                  "shortcuts","keyboardLayout","textSize","boldText","cursorSize","cursorFill",
@@ -53,6 +53,7 @@ const SETTINGS = process.env.FIGMOD_SETTINGS;
 const FIGMA = process.env.FIGMOD_FIGMA;
 const LAUNCHER = process.env.FIGMOD_LAUNCHER;
 const THEMES = new Set(['default', 'darker', 'oled', 'custom']);
+const CORNER_RADII = new Set(['sharp', 'default', 'rounded']);
 // The name of something the editor's toolbar can show. The payload knows which there are
 // (Figma's own items, payload/figmod-tools.js and its dividers and spaces) and passes over a
 // name it does not, so only its form is asked of it here.
@@ -139,6 +140,7 @@ function readSettings() {
     theme: THEMES.has(s.theme) && (s.theme !== 'custom' || themeColor) ? s.theme : 'default',
     themeColor,
     accent: color(s.accent),
+    cornerRadius: CORNER_RADII.has(s.cornerRadius) ? s.cornerRadius : 'default',
     toolbar,
     toolbarWithoutMenus: withoutMenus,
     toolbarWithoutModes: withoutModes,
@@ -487,7 +489,7 @@ function launchFigma() {
 function themeShell(css, settings) {
   window.__figmodApply(settings);
   var style = document.getElementById('figmod-style');
-  if (settings.theme === 'default' && !settings.accent && !settings.textSize && !settings.boldText) {
+  if (settings.theme === 'default' && !settings.accent && settings.cornerRadius === 'default' && !settings.textSize && !settings.boldText) {
     var vars = document.getElementById('figmod-vars');
     if (style) style.remove();
     if (vars) vars.remove();

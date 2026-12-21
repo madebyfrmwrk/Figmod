@@ -1830,6 +1830,17 @@ html[data-figmod-ai-hidden~="make"]:not([data-figmod-off]) [data-figmod-ai="make
 html[data-figmod-ai-hidden~="visual-search"]:not([data-figmod-off]) [data-figmod-ai="visual-search"],
 html[data-figmod-ai-hidden]:not([data-figmod-off]) [data-figmod-ai-spare] { display: none !important; }
 
+/* An item that shows beside a hidden one that was the first or the last of its group: it
+ * has the room the hidden one had on that side, which payload/figmod.js wrote down. */
+html[data-figmod-ai-hidden]:not([data-figmod-off]) [data-figmod-ai-edge~="top"] {
+  margin-top: var(--figmod-ai-edge-margin-top) !important;
+  padding-top: var(--figmod-ai-edge-padding-top) !important;
+}
+html[data-figmod-ai-hidden]:not([data-figmod-off]) [data-figmod-ai-edge~="bottom"] {
+  margin-bottom: var(--figmod-ai-edge-margin-bottom) !important;
+  padding-bottom: var(--figmod-ai-edge-padding-bottom) !important;
+}
+
 /* The More button, and the divider before it. Not in Draw mode, whose bar gives its image
  * tools test ids: there the menu can have two vector tools in it as well, and the button
  * stays for them. */
@@ -1923,3 +1934,84 @@ html:not([data-figmod-off]) [data-figmod-mark] {
   [data-figmod-mark] path { animation: none; stroke-dashoffset: 0; }
   [data-figmod-mark] g { display: none; }
 }
+
+/* ==== 9. Corner radius =================================================================== */
+
+/* Figma rounds its interface by three tokens: --radius-small (2px), --radius-medium (5px: a
+ * field, a button, a row under the pointer) and --radius-large (13px: a menu, a dialog, the
+ * toolbar). Its controls read them, through its component library's own names where those
+ * fall back to them (--fpl-radius-left, --icon-button-radius). data-figmod-corners moves the
+ * three, and nothing else: what is round by nature, an avatar, a switch, a radio button, is
+ * --radius-full or 50% and is left as it is.
+ *
+ * They are declared on <html> and again on every scope Figma has a theme on. Figma declares
+ * them on :root alone today, and in the tokens it is bringing in (fpl-tokens-v2-radius) on
+ * each of those scopes as well, where a value from <html> would no longer reach.
+ *
+ * A length with its unit, 0px too: Figma and the toolbar's card above put them in calc(). */
+html[data-figmod-corners="sharp"]:not([data-figmod-off]),
+html[data-figmod-corners="sharp"]:not([data-figmod-off]) :is([data-preferred-theme], [data-editor-theme]) {
+  --radius-small: 0px;
+  --radius-medium: 0px;
+  --radius-large: 0px;
+}
+
+/* Rounded makes a pill of every control and not an oval of every box: at 20px whatever is
+ * 40px tall or less has ends that are half circles, a plugin's picture in the Tools panel
+ * among them (40px, which at 16px was no circle, and the owner said so), and a taller
+ * thing, a field of several lines, a tooltip, has corners of 20px. At 1000px those would be
+ * ovals with their corners' contents cut off. The large corners are 24px, which makes a pill of the toolbar, 48px
+ * tall, and leaves a menu or a dialog a box. The small corners are Figma's own. */
+html[data-figmod-corners="rounded"]:not([data-figmod-off]),
+html[data-figmod-corners="rounded"]:not([data-figmod-off]) :is([data-preferred-theme], [data-editor-theme]) {
+  --radius-medium: 20px;
+  --radius-large: 24px;
+}
+
+/* A colour's swatch is a square of 16px with corners of 1px, written out. The owner asked
+ * for those round too. */
+html[data-figmod-corners="rounded"]:not([data-figmod-off]) :is([class*="chit--chit--"], [class*="chit--chit--"] > *) {
+  border-radius: var(--radius-medium);
+}
+
+/* The text of a field is an element inside the field's box, with the box's corners and no
+ * padding (Figma's input primitive, seen live: 16px corners, padding 0, clipped). As a pill
+ * it cut the caret at the start of the text off at its top and foot, which the owner saw
+ * in the search fields. So a text control reads Figma's own corners for itself, and the
+ * box round it is the pill. One that is its own box stays at Figma's 5px. */
+html[data-figmod-corners="rounded"]:not([data-figmod-off]) :is(input, textarea) {
+  --radius-medium: .3125rem;
+  --radius-large: .8125rem;
+}
+
+/* Width and height, while their proportions are kept, are joined by a waist Figma draws
+ * as a picture, for corners of 5px: it fills the two corners that face each other and
+ * dips between them (an 18px by 24px path that begins "M 0 0h 0a 5 5", seen live). Against
+ * pills it filled a part of each corner, which the owner found odd. So while that picture
+ * is there, the corners that face it are Figma's own, and the pair is one pill with a
+ * waist. Sharp needs nothing: there the picture fills corners that are square already. */
+html[data-figmod-corners="rounded"]:not([data-figmod-off]) [data-testid="width-height-row"]:has(path[d^="M 0 0h 0a 5 5"]) :is(label, [class*="transform_panel--scrubbableInput"]):has([data-testid="transform-width"]) {
+  border-top-right-radius: .3125rem;
+  border-bottom-right-radius: .3125rem;
+}
+html[data-figmod-corners="rounded"]:not([data-figmod-off]) [data-testid="width-height-row"]:has(path[d^="M 0 0h 0a 5 5"]) :is(label, [class*="transform_panel--scrubbableInput"]):has([data-testid="transform-height"]) {
+  border-top-left-radius: .3125rem;
+  border-bottom-left-radius: .3125rem;
+}
+
+/* The tab strip has the tokens, and what is round in it is not written with them: the
+ * button for a new tab (seen live, 5px) and, read in the strip's stylesheet and not seen,
+ * a tab's own buttons, a tab in a group and the fade at its end. Those are given the token
+ * they stand for. A plain tab has no corners. */
+html[data-figmod-corners]:not([data-figmod-off]) :is(
+  [class*="tab_bar--newTabButton"],
+  [class*="tab--tabOverlay--"] :is(button, input),
+  [class*="tab--tab--"][class*="tab--nestedTab--"],
+  [class*="tab--isInTabGroup--"] [class*="tab--tab--"],
+  [class*="tab--nestedTab--"] [class*="tab--fadeOutOverlay--"]
+) {
+  border-radius: var(--radius-medium);
+}
+/* The two tabs of a split pair are flat where they meet, as Figma has them. */
+html[data-figmod-corners]:not([data-figmod-off]) [class*="tab--isInTabGroup--"] [class*="tab--splitTabLeft--"] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+html[data-figmod-corners]:not([data-figmod-off]) [class*="tab--isInTabGroup--"] [class*="tab--splitTabRight--"] { border-top-left-radius: 0; border-bottom-left-radius: 0; }

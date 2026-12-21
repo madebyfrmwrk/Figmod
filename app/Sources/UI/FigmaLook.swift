@@ -28,9 +28,13 @@ struct FigmaLook: Equatable {
     /// The selected mode's icon.
     var brandIcon: Color
     var tooltip: Color
+    /// How round its corners are, which is no colour but is of the look: the toolbar's are
+    /// `large` and a tool's `medium`.
+    var corners: FigmaCornerRadius
 
     @MainActor
-    init(theme: FigmaTheme, themeColor: String?, accent: String?) {
+    init(theme: FigmaTheme, themeColor: String?, accent: String?, corners: FigmaCornerRadius = .standard) {
+        self.corners = corners
         // The two named themes are the custom one for their colours.
         let surface: String? = switch theme {
         case .standard: nil

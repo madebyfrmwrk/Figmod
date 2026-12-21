@@ -1012,6 +1012,11 @@
   // after it. Which they are depends on what else the menu holds, so they are marked here
   // (data-figmod-ai-spare) for the settings as they are, and not left to the stylesheet.
   function trimMenu(menu) {
+    trimSeparators(menu);
+    trimGroups(menu);
+  }
+
+  function trimSeparators(menu) {
     if (!menu.querySelector(':scope > [data-figmod-ai]')) return;
     var shown = false, last = null;
     for (var el = menu.firstElementChild; el; el = el.nextElementSibling) {
@@ -1025,6 +1030,55 @@
       }
     }
     if (last && !shown) setAttr(last, 'data-figmod-ai-spare', '');
+  }
+
+  // Figma's menus of groups have no separators. A group draws a rule along its own foot,
+  // and the room either side of the rule is a margin on the group's last item and on the
+  // next group's first; the menu's own room at its head and foot is padding on its first
+  // item and its last (read in Figma's stylesheet: `:first-child` and `:last-child` of the
+  // items). So an item that is not displayed takes that room with it where it is the first
+  // or the last: with "Build this with code" hidden after it, "Use as mask" stood against
+  // the rule under it, and the owner saw it. What such an item had is given to the item
+  // beside it that shows, as lengths in variables under `data-figmod-ai-edge`, and a group
+  // with no item left to show is not displayed. An item is one hidden by any of our rules,
+  // marked or told by its id.
+  var EDGES = { top: ['margin-top', 'padding-top'], bottom: ['margin-bottom', 'padding-bottom'] };
+
+  function trimGroups(menu) {
+    var i, was = menu.querySelectorAll('[data-figmod-ai-edge]');
+    for (i = 0; i < was.length; i++) {
+      was[i].removeAttribute('data-figmod-ai-edge');
+      ['top', 'bottom'].forEach(function (side) {
+        EDGES[side].forEach(function (property) { was[i].style.removeProperty('--figmod-ai-edge-' + property); });
+      });
+    }
+    was = menu.querySelectorAll('[data-figmod-ai-spare]:not([role="separator"])');
+    for (i = 0; i < was.length; i++) was[i].removeAttribute('data-figmod-ai-spare');
+
+    function shows(el) { return getComputedStyle(el).display !== 'none'; }
+    var items = menu.querySelectorAll('[role^="menuitem"]');
+    for (i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (shows(item)) continue;
+      var before = item.previousElementSibling, after = item.nextElementSibling;
+      while (before && !shows(before)) before = before.previousElementSibling;
+      while (after && !shows(after)) after = after.nextElementSibling;
+      if (!before && !after) {
+        // Nothing beside it shows: the group goes, which is what holds the items and
+        // whatever holds only that.
+        var group = item.parentElement;
+        while (group !== menu && group.parentElement !== menu && group.parentElement.children.length === 1) group = group.parentElement;
+        if (group !== menu) group.setAttribute('data-figmod-ai-spare', '');
+        continue;
+      }
+      var style = getComputedStyle(item);
+      [['top', before, after], ['bottom', after, before]].forEach(function (edge) {
+        var side = edge[0], heir = edge[2];
+        if (edge[1] || !heir || !EDGES[side].some(function (property) { return parseFloat(style.getPropertyValue(property)) > 0; })) return;
+        EDGES[side].forEach(function (property) { heir.style.setProperty('--figmod-ai-edge-' + property, style.getPropertyValue(property)); });
+        heir.setAttribute('data-figmod-ai-edge', ((heir.getAttribute('data-figmod-ai-edge') || '') + ' ' + side).trim());
+      });
+    }
   }
 
   // Marks the controls in what has just come into the page, or in all of it.
@@ -1143,6 +1197,96 @@
       }
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
+
+  // ---- corner radius ----------------------------------------------------------------------
+  // The setting moves Figma's three corner tokens (section 9 of the stylesheet), and most of
+  // Figma's interface reads them. The rest has its corners written out as lengths, 5px or
+  // .3125rem, under class names that change with every build: icon buttons, the rows of the
+  // Variables window, the file browser's cards (all seen live with Sharp on). So Figma's own
+  // stylesheets are read here, in the page, and each rule with such a corner is given a rule
+  // of ours beside it, under the setting's attribute, with the token of that size in the
+  // length's place. Nothing of Figma's names is kept, and nothing is done while the corners
+  // are Figma's own.
+  //
+  // A corner is taken for a token's by its size: up to 3px small, up to 7px medium, up to
+  // 13px large, which is Figma's largest. Longer ones are left, and so is a corner that is
+  // half the box its own rule gives it or more: those are round by nature, a dot or an
+  // avatar, which the setting leaves alone. A scroll bar's thumb is left for the same reason.
+  var CORNERS = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
+  var CORNER_GATE = 'html[data-figmod-corners]:not([data-figmod-off])';
+  var CORNER_GATE_SHARP = 'html[data-figmod-corners="sharp"]:not([data-figmod-off])';
+  var cornerSheets = new WeakMap(), cornerRules = {}, cornerStyle = null;
+
+  function cornerLength(value) {
+    var length = /^(\d*\.?\d+)(px|rem)$/.exec(value);
+    return length ? parseFloat(length[1]) * (length[2] === 'rem' ? 16 : 1) : null;
+  }
+
+  // What a rule of Figma's is to have beside it, as text, or nothing.
+  function cornerRule(rule) {
+    if (/figmod|::-webkit-scrollbar/.test(rule.selectorText)) return '';
+    var style = rule.style, width = cornerLength(style.width), height = cornerLength(style.height);
+    var least = width && height ? Math.min(width, height) : width || height, lines = [];
+    CORNERS.forEach(function (corner) {
+      var length = cornerLength(style.getPropertyValue(corner).trim());
+      if (!length || length < 1 || length > 13 || (least && length * 2 >= least)) return;
+      var token = length <= 3 ? 'small' : length <= 7 ? 'medium' : 'large';
+      lines.push(corner + ':var(--radius-' + token + ')' + (style.getPropertyPriority(corner) ? '!important' : ''));
+    });
+    // Nested, so that each of the rule's selectors is under the gate, a pseudo-element's too.
+    if (!lines.length) return '';
+    // Rounded leaves the small corners as Figma has them, so a rule that has only those is
+    // for Sharp alone: under Rounded it would make 2px of a corner of 1px or 3px.
+    var gate = lines.every(function (line) { return line.indexOf('--radius-small') > 0; }) ? CORNER_GATE_SHARP : CORNER_GATE;
+    return gate + '{' + rule.selectorText + '{' + lines.join(';') + '}}';
+  }
+
+  // The same for every rule of a list, those inside a condition under that condition again.
+  // A layer is not said again: ours are to outrank what is in it.
+  function cornerTexts(rules, out) {
+    for (var i = 0; i < rules.length; i++) {
+      var rule = rules[i];
+      if (rule.selectorText && rule.style) {
+        if (rule.style.borderTopLeftRadius || rule.style.borderBottomRightRadius || rule.style.borderTopRightRadius || rule.style.borderBottomLeftRadius) {
+          var text = cornerRule(rule);
+          if (text) out.push(text);
+        }
+      } else if (rule.cssRules && !(rule instanceof CSSKeyframesRule)) {
+        var inner = [];
+        cornerTexts(rule.cssRules, inner);
+        var condition = rule instanceof CSSMediaRule ? '@media ' : rule instanceof CSSSupportsRule ? '@supports '
+          : window.CSSContainerRule && rule instanceof CSSContainerRule ? '@container ' : null;
+        if (condition) inner = inner.length ? [condition + rule.conditionText + '{' + inner.join('') + '}'] : [];
+        Array.prototype.push.apply(out, inner);
+      }
+    }
+  }
+
+  // Each second while the setting is on. A sheet is read again only when it has a rule more
+  // or fewer than when it was last read: Figma loads sheets as it goes, and writes rules into
+  // one of its own as components are first shown.
+  function syncCorners() {
+    if (settings.cornerRadius !== 'sharp' && settings.cornerRadius !== 'rounded') return;
+    for (var i = 0; i < document.styleSheets.length; i++) {
+      var sheet = document.styleSheets[i], rules;
+      if (sheet.ownerNode && /^figmod/.test(sheet.ownerNode.id || '')) continue;
+      try { rules = sheet.cssRules; } catch (e) { continue; }
+      if (cornerSheets.get(sheet) === rules.length) continue;
+      cornerSheets.set(sheet, rules.length);
+      var texts = [];
+      cornerTexts(rules, texts);
+      texts.forEach(function (text) {
+        if (cornerRules[text]) return;
+        cornerRules[text] = true;
+        if (!cornerStyle) {
+          cornerStyle = document.createElement('style');
+          cornerStyle.id = 'figmod-corners';
+          (document.head || document.documentElement).appendChild(cornerStyle);
+        }
+        try { cornerStyle.sheet.insertRule(text, cornerStyle.sheet.cssRules.length); } catch (e) {}
+      });
+    }
+  }
 
   // ---- plugins -----------------------------------------------------------------------------
   // A plugin's script (plugins/<id>/plugin.js) is put after this one by the proxy, in an element
@@ -1890,6 +2034,7 @@
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
     try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); } catch (e) {}
+    try { syncCorners(); } catch (e) {}
     if (settings.selectionColor || settings.hideSelection || settings.guideColor) resync();
     fetch(base + '/__figmod/settings' + tabsQuery()).then(function (r) { return r.json(); }).then(function (s) {
       if (reloads === null || !bindings) reloads = s.reloads;

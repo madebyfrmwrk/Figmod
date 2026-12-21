@@ -116,6 +116,8 @@ html[data-figmod-plugins~="layer-guides"][data-figmod-plugin-layer-guides-show="
 
 Draw with Figma’s own tokens (`var(--color-border)`, `var(--color-bg)`, `var(--spacer-2)`), and what you draw follows Figmod’s themes and the accent. Three tokens are never set by anything: `--color-fsCanvasDefaultFill`, `--color-fsFrameDefaultFill` and `--color-fsShapeDefaultFill` are the fills of new pages, frames and shapes, and would be written into the document.
 
+Corners follow the user’s corner radius setting where they are written with Figma’s tokens: `border-radius: var(--radius-medium, 5px)` for a field or a button, `--radius-large` for a menu or a card, and `min(10px, var(--radius-large, 10px))` for a length of your own that is to be square when the setting is Sharp.
+
 `@media`, `@supports` and `@keyframes` are the at-rules there are; an animation’s name begins `figmod-<id>-`.
 
 ## `plugin.js`
