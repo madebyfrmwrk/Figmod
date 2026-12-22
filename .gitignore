@@ -1,6 +1,9 @@
 # macOS
 .DS_Store
 
+# The maintainer's own notes for Claude Code
+CLAUDE.local.md
+
 # The Mac app: what is built or fetched, the project XcodeGen writes from project.yml, and
 # the signing team of whoever is building
 app/build/
