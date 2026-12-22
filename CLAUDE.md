@@ -457,9 +457,8 @@ There is no build step and no test suite for the proxy and payload. Check change
   - Found with a recorder in the test session while the owner opened each place: what
     looked like an AI control, its attributes and React’s record of it. Seen hidden there
     for the first time: a layer’s menu (Build this with code, Find similar designs).
-  - Not hidden: the Agents panel where it is open, the toolbar’s Agent button, which this
-    account does not have, and what a shortcut starts (with an image selected, Q is Select
-    area). Read in Figma’s code and not seen: the Prototype tab’s other two buttons (Build
+  - Not hidden: the toolbar’s Agent button, which this account does not have, and what a
+    shortcut starts (with an image selected, Q is Select area). Read in Figma’s code and not seen: the Prototype tab’s other two buttons (Build
     this with code where the agent’s gate is off, Send to Figma Make), the More menu’s
     Separate into layers and Make text editable, and the Export panel’s rename. Not looked
     at: FigJam, Slides and Dev Mode.
@@ -471,6 +470,35 @@ There is no build step and no test suite for the proxy and payload. Check change
     hiding it leaves nothing. Figma’s code calls it `file_browser_prompt_box`. A feature
     of its own, the owner’s choice over putting it under Make or Agents. The Make button
     among Home’s new-file buttons is left: not asked for.
+  - **The assistant in the left panel** (22 December 2026), which the owner found: a file
+    just made, in a team’s project, came up with Figma’s assistant where its pages and
+    layers would be (“New chat”, “What’s next?”), with every AI feature hidden.
+    - **Read in Figma’s code** (the saved bundle): an onboarding that the rail’s assistant
+      button carries (`AiAssistantNavBarOnboarding`) opens it by itself for an account
+      Figma finds eligible. Which panel the left one shows is a value of Figma’s
+      interface and none of the engine’s (a jotai atom, `activeTab`: `LAYERS`, `ASSETS`,
+      `CHAT`, `TOOLS`), which the rail’s buttons set.
+    - **Seen live**: each of the rail’s buttons is `aria-expanded="true"` while its panel
+      is the one, and the assistant’s (`left-panel-assistant-left-rail`) is in the page
+      while it is hidden. So the rail says when the assistant has the panel.
+    - **`syncAssistant`** in `figmod.js`: with `agents` hidden and the assistant in the
+      panel, the left panel is given back to the file by the action Figma’s Layers
+      shortcut and its Panels menu run, `toggle-layers`, which the engine handles, and
+      only where Figma says it can be done (it could, live, in a design file). Asked as
+      the page changes, in the AI watch’s own callback, and each second. Once each time
+      the assistant comes: what the action does where the layers already show is not
+      known, and Figma has not drawn the rail again by the page’s next change.
+    - So with the agents hidden the assistant’s panel is not to be had by its shortcut
+      either.
+    - Run cut out of `figmod.js` against stand-ins for the page and the dispatcher: asked
+      once, again when the assistant comes again, never while the agents show, the
+      editor is not up, the dispatcher is not found or Figma says it cannot.
+    - **Read back live** with a temporary reader, the owner making a file in the team’s
+      project and then pressing the assistant’s shortcut (⌘↩): the assistant took the
+      panel four times, was asked away in the same change to the page each time, and
+      was gone 30 ms after the first, with no frame drawn meanwhile. He saw no panel
+      and took the shortcut for doing nothing. Files made in Drafts came up with the
+      layers: Figma opened no assistant in them.
 - **The loading mark** (21 December 2026). Section 8 of the stylesheet and `markLoading` in
   `figmod.js`: while a file loads, Figmod’s mark is where Figma’s logo is, over Figma’s bar.
   No setting: it is there whenever Figmod is.
@@ -1564,6 +1592,13 @@ It bundles the proxy’s two scripts, `payload/` and `plugins/`, so rebuild afte
   Updates in the app’s menu, the menu bar item’s menu and the Help page. Not tried yet: an
   update put on for real, which is what shows whether the Node.js beside the executable and
   the launcher come through with their signatures.
+  - **A debug build is updated too** (22 December 2026): it has the app’s bundle id, its
+    feed and its key. One built before a version was raised is behind the feed, and the
+    release was put over it in `app/build/` at one of its restarts: the release’s
+    payload and plugins where the debug build’s had been (every file with the release’s
+    date), and a fix read back live an hour before was gone, taken at first for a fault
+    of the fix. Build again once a version is raised; a build of the feed’s own version
+    is left alone.
 - **A release** is made by `app/scripts/release.sh`, in two runs, whose header says what they
   need. The first builds it into `app/releases/`: the archive (kept in `app/build/`), the
   export with the Developer ID, Node.js signed again (see above), the disk image, notarized and

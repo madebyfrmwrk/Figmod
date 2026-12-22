@@ -937,6 +937,28 @@
     });
   }
 
+  // ---- Figma's assistant in the left panel ----------------------------------------------------
+  // In a file just made Figma puts its assistant in the left panel by itself, where the
+  // file's pages and layers would be (the owner's find, 22 December 2026; an onboarding of
+  // Figma's, read in its code, opens it). The rail's button for it is hidden with the
+  // agents, and its panel is not for showing either: the left panel is given back to the
+  // file, by the action Figma's own Layers shortcut runs. Which panel the left one shows
+  // the rail says, each of its buttons being expanded while its panel is the one. Asked
+  // once each time the assistant comes, not again while Figma has yet to draw what it was
+  // asked: what the action does where the layers already show is not known.
+  var ASSISTANT = '[data-testid="left-panel-assistant-left-rail"][aria-expanded="true"]';
+  var assistantAsked = false;
+
+  function syncAssistant() {
+    var shows = (settings.withoutAI || []).indexOf('agents') >= 0 && !!document.querySelector(ASSISTANT);
+    if (!shows) assistantAsked = false;
+    if (!shows || assistantAsked) return;
+    var actions = bindings && toolRows().length && figmaActions();
+    if (!actions || (actions.can && !actions.can('toggle-layers'))) return;
+    assistantAsked = true;
+    actions.run('toggle-layers', { source: 'toolbar' });
+  }
+
   // ---- Figma's AI tools that the page does not name -----------------------------------------
   // Some of what Figma offers for AI has nothing in the page to be told by, no test id and no
   // id, only words that change with the language: the tools it stands over the toolbar for a
@@ -1104,6 +1126,7 @@
             if (changes[i].addedNodes[j].nodeType === 1) markAI(changes[i].addedNodes[j]);
           }
         }
+        syncAssistant();
       });
       aiWatch.observe(document.documentElement, { childList: true, subtree: true });
     } else if (!wanted && aiWatch) {
@@ -2033,7 +2056,7 @@
   setInterval(function () {
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
-    try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); } catch (e) {}
+    try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); syncAssistant(); } catch (e) {}
     try { syncCorners(); } catch (e) {}
     if (settings.selectionColor || settings.hideSelection || settings.guideColor) resync();
     fetch(base + '/__figmod/settings' + tabsQuery()).then(function (r) { return r.json(); }).then(function (s) {

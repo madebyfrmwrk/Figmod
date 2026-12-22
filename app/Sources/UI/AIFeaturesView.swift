@@ -67,7 +67,7 @@ private extension FigmaAIFeature {
     var subtitle: String {
         switch self {
         case .agents:
-            return "The Agents button in the left sidebar, the agent in the Actions panel, and its sound switch in Figma’s Preferences."
+            return "The Agents button in the left sidebar and the panel it opens, the agent in the Actions panel, and its sound switch in Figma’s Preferences."
         case .canvasAgents:
             return "The agent’s mark beside what is selected on the canvas. Figmod turns Figma’s own preference for it off, and back on."
         case .suggestions:
