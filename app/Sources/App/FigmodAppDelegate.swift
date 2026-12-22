@@ -29,6 +29,28 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
     private var isAsking = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // One Figmod at a time. The system keeps to one of an app only by where it is, so a
+        // copy opened from somewhere else (a disk image, Downloads, a build) runs beside one
+        // that is running: and two each relaunch Figma through a proxy of their own, each
+        // taking the other's Figma for one launched without it, over and over. The owner had
+        // Figma start again every few seconds that way (22 December 2026). So this one goes,
+        // before it has touched anything, and the one that is running is opened as a click
+        // on its icon opens it, which shows its window.
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            .first { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !$0.isTerminated }
+        if let running {
+            // By `open`, and waited for: asked of the workspace from here, the one opened
+            // was not shown (tried), and this one is gone the moment it has asked.
+            if let url = running.bundleURL {
+                let open = Process()
+                open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                open.arguments = [url.path]
+                try? open.run()
+                open.waitUntilExit()
+            }
+            exit(0)
+        }
+
         // Close the blank window the Settings scene opens at launch.
         NSApp.windows.forEach { $0.orderOut(nil) }
 

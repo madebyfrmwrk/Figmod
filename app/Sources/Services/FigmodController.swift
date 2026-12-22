@@ -275,19 +275,21 @@ final class FigmodController: ObservableObject {
 
     /// A Figma has opened. Where it is one Figmod runs and was not started by it, it was
     /// launched without the proxy, and is relaunched through it: one that was waited for,
-    /// and, while another is run or waited for, one that failed before or has come to this
-    /// Mac since. It goes by that Figma's own state, whatever the other is doing meanwhile:
-    /// the two are opened seconds apart at login, and one is opened as the other is put back
-    /// after a switch. One that Figmod does not run is none of its business.
+    /// and, while another is run or waited for, one that has come to this Mac since. It goes
+    /// by that Figma's own state, whatever the other is doing meanwhile: the two are opened
+    /// seconds apart at login, and one is opened as the other is put back after a switch.
+    /// One that Figmod does not run is none of its business. Nor is one that failed: after
+    /// a failure Figma is opened as shipped by Figmod itself, and taking that launch for the
+    /// user's would try again, and fail again, without end.
     private func figmaLaunched(_ launched: FigmaApp) {
         if !installedFigmas.contains(launched) { installedFigmas = FigmaApp.installed }
         guard figmas.contains(launched) else { return }
         switch states[launched] ?? .stock {
         case .waiting:
             enable(launched, opening: true)
-        case .stock, .failed:
+        case .stock:
             if states.values.contains(where: \.isEnabled) { enable(launched, opening: true) }
-        case .starting, .modded, .restoring:
+        case .starting, .modded, .restoring, .failed:
             break
         }
     }
