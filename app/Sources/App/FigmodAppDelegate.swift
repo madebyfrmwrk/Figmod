@@ -97,10 +97,11 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard controller.quitRestartsFigma, !isSystemQuit else { return .terminateNow }
+        let restarting = controller.figmasQuitRestarts
+        guard !restarting.isEmpty, !isSystemQuit else { return .terminateNow }
         guard !isAsking else { return .terminateCancel }
         Task {
-            NSApp.reply(toApplicationShouldTerminate: await ask(.quit))
+            NSApp.reply(toApplicationShouldTerminate: await ask(.quit(restarting)))
         }
         return .terminateLater
     }

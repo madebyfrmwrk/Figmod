@@ -32,3 +32,17 @@ enum FigmaApp: String, CaseIterable, Identifiable {
         allCases.filter { $0.url != nil }
     }
 }
+
+/// Which of the Figma apps on this Mac Figmod runs: every one of them, or one alone.
+enum FigmaChoice: Hashable {
+    case all
+    case only(FigmaApp)
+
+    /// What the choice is called where it is made.
+    var title: String {
+        switch self {
+        case .all: "All versions"
+        case .only(let figma): figma.name
+        }
+    }
+}

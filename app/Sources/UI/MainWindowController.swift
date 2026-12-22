@@ -107,15 +107,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// Bring Figma's window up to just behind this one, for a change made here to be seen in.
+    /// Bring Figma's window up to just behind this one, for a change made here to be seen in:
+    /// of the Figmas running through Figmod, the one whose window is nearest the front.
     /// Only the app in front can put another's window there, and only by handing it the
     /// front: Figma is made the active app with this window held above it, and the front is
     /// taken back as soon as it has it. Nothing happens when Figma is behind already.
     func revealFigma() {
         // Not while the user is typing: for the moment Figma has the front, a key would go to it.
         guard let window, let controller, NSApp.isActive, revealObserver == nil, !(NSApp.keyWindow?.firstResponder is NSText),
-              let figma = NSRunningApplication.runningApplications(withBundleIdentifier: controller.figma.bundleID).first,
-              !isNextWindow(of: figma) else { return }
+              let figma = nearestTheFront(controller.moddedFigmas), !isNextWindow(of: figma) else { return }
 
         window.level = .floating
         revealObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -136,6 +136,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         window?.level = .normal
+    }
+
+    /// Of those Figmas, the running one whose window is nearest the front.
+    private func nearestTheFront(_ figmas: [FigmaApp]) -> NSRunningApplication? {
+        let running = figmas.compactMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).first }
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[CFString: Any]] ?? []
+        let owners = windows.filter { $0[kCGWindowLayer] as? Int == 0 }.compactMap { $0[kCGWindowOwnerPID] as? pid_t }
+        return owners.lazy.compactMap { owner in running.first { $0.processIdentifier == owner } }.first ?? running.first
     }
 
     /// Whether the first window behind this app's is one of the given app's.

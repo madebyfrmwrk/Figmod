@@ -64,7 +64,15 @@ final class TabHotkeys {
     private var isWanted: Bool {
         UserDefaults.standard.bool(forKey: UserSettings.tabNumbersSkipHomeKey)
             && controller.status == .modded
-            && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == controller.figma.bundleID
+            && figmaInFront != nil
+    }
+
+    /// The app in front, where it is a Figma running through Figmod.
+    private var figmaInFront: (figma: FigmaApp, app: NSRunningApplication)? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              let figma = app.bundleIdentifier.flatMap(FigmaApp.init(rawValue:)),
+              controller.moddedFigmas.contains(figma) else { return nil }
+        return (figma, app)
     }
 
     private func update() {
@@ -86,12 +94,12 @@ final class TabHotkeys {
     }
 
     private func show(_ number: Int) {
-        controller.showTab(number, inWindow: figmaWindowFrame() ?? .zero)
+        guard let front = figmaInFront else { return }
+        controller.showTab(number, of: front.figma, inWindow: Self.windowFrame(of: front.app) ?? .zero)
     }
 
-    /// The frame of Figma's window in front. The system lists windows from the front back.
-    private func figmaWindowFrame() -> CGRect? {
-        guard let figma = NSWorkspace.shared.frontmostApplication, figma.bundleIdentifier == controller.figma.bundleID else { return nil }
+    /// The frame of an app's window in front. The system lists windows from the front back.
+    private static func windowFrame(of figma: NSRunningApplication) -> CGRect? {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[CFString: Any]] ?? []
         let front = windows.first {

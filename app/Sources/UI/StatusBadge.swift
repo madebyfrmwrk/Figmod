@@ -231,9 +231,9 @@ struct StatusBadge: View {
     }
 }
 
-/// The Figma that Figmod runs, for a Mac that has more than one. A pop-up drawn as the button
-/// beside it is: in the toolbar the system draws its own as bare words, as it does a bordered
-/// button. The menu is the system's, put up by hand under the middle of the pop-up, which
+/// The Figmas that Figmod runs, for a Mac that has more than one: all of them, or one. A
+/// pop-up drawn as the button beside it is: in the toolbar the system draws its own as bare
+/// words, as it does a bordered button. The menu is the system's, put up by hand under the middle of the pop-up, which
 /// the owner asked for: one that SwiftUI puts up begins at the pop-up's leading edge.
 private struct FigmaMenu: View {
     @ObservedObject var controller: FigmodController
@@ -241,10 +241,10 @@ private struct FigmaMenu: View {
 
     var body: some View {
         Button {
-            menu.show(controller.installedFigmas, chosen: controller.figma) { controller.choose($0) }
+            menu.show([.all] + controller.installedFigmas.map(FigmaChoice.only), chosen: controller.choice) { controller.choose($0) }
         } label: {
             HStack(spacing: 5) {
-                Text(controller.figma.name)
+                Text(controller.choice.title)
                 Image(systemName: "chevron.up.chevron.down")
                     .imageScale(.small)
                     .fontWeight(.semibold)
@@ -255,29 +255,33 @@ private struct FigmaMenu: View {
         .toolbarButtonStyle()
         .background { FigmaMenuAnchor(menu: menu) }
         .accessibilityLabel("Figma app")
-        .accessibilityValue(controller.figma.name)
+        .accessibilityValue(controller.choice.title)
     }
 }
 
-/// Puts the menu of Figma apps up under the view it is given, in the middle.
+/// Puts the menu of Figma apps up under the view it is given, in the middle: every one of
+/// them first, and under a line each by itself.
 @MainActor
 private final class FigmaMenuPresenter: NSObject {
     weak var anchor: NSView?
-    private var choose: ((FigmaApp) -> Void)?
+    private var choices: [FigmaChoice] = []
+    private var choose: ((FigmaChoice) -> Void)?
 
     /// How far under the pop-up the menu is asked for, which has it 8 points under: where
     /// the system hangs a menu from a pop-up (both measured, on macOS 27).
     private static let gap: CGFloat = 13
 
-    func show(_ apps: [FigmaApp], chosen: FigmaApp, choose: @escaping (FigmaApp) -> Void) {
+    func show(_ choices: [FigmaChoice], chosen: FigmaChoice, choose: @escaping (FigmaChoice) -> Void) {
         guard let anchor else { return }
+        self.choices = choices
         self.choose = choose
         let menu = NSMenu()
-        for app in apps {
-            let item = NSMenuItem(title: app.name, action: #selector(pick), keyEquivalent: "")
+        for (index, choice) in choices.enumerated() {
+            if index == 1 { menu.addItem(.separator()) }
+            let item = NSMenuItem(title: choice.title, action: #selector(pick), keyEquivalent: "")
             item.target = self
-            item.representedObject = app.rawValue
-            item.state = app == chosen ? .on : .off
+            item.tag = index
+            item.state = choice == chosen ? .on : .off
             menu.addItem(item)
         }
         // The menu's top leading corner, in a view whose y runs upward.
@@ -286,8 +290,8 @@ private final class FigmaMenuPresenter: NSObject {
     }
 
     @objc private func pick(_ item: NSMenuItem) {
-        guard let app = (item.representedObject as? String).flatMap(FigmaApp.init(rawValue:)) else { return }
-        choose?(app)
+        guard choices.indices.contains(item.tag) else { return }
+        choose?(choices[item.tag])
     }
 }
 
@@ -341,6 +345,6 @@ struct StatusControl: View {
         // "Starting…" and "Running with Figmod" (measured). As a different view it is measured
         // again, so it is one for whatever changes its width: whether it has its words, what
         // they are, what the button says, and the Figma chosen where there is a choice.
-        .id("\(isCompact) \(controller.status.text) \(controller.status.actionTitle) \(controller.hasFigmaChoice ? controller.figma.name : "")")
+        .id("\(isCompact) \(controller.status.text) \(controller.status.actionTitle) \(controller.hasFigmaChoice ? controller.choice.title : "")")
     }
 }

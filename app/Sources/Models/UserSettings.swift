@@ -27,8 +27,8 @@ final class UserSettings: ObservableObject {
     /// Whether opening the app enables Figmod, which relaunches Figma.
     static let enableAtLaunchKey = "enableAtLaunch"
 
-    /// The Figma app Figmod runs where this Mac has more than one, by its bundle id
-    /// (`FigmaApp`).
+    /// The one Figma app Figmod runs, by its bundle id (`FigmaApp`), where the user chose
+    /// one. With none kept it runs every Figma on this Mac.
     static let figmaAppKey = "figmaApp"
 
     /// Whether ⌘1 to ⌘8 in Figma count its tabs from the first after Home (`TabHotkeys`).
