@@ -1191,10 +1191,9 @@
     return mark;
   }
 
-  // The mark has the colour Figma's own logo has, read from the logo before it is hidden: the
-  // border of its first pill (a test id of Figma's again), or the fill of a picture where the
-  // logo is one. So it is white on a dark theme and dark on a light one. A logo that gives
-  // neither leaves the mark the stylesheet's colour, the page's for an icon.
+  // The mark's colour is the stylesheet's, the token Figma's own logo is drawn in, and none is
+  // given it here: one read from the logo as it came stayed as it was when the theme turned
+  // after it, black on a dark page.
   function markLoading(root) {
     if (!root.querySelectorAll || document.documentElement.hasAttribute('data-figmod-off')) return;
     var within = root.closest(LOADER);
@@ -1204,12 +1203,8 @@
       // The column is the logo's block and the bar's: a first child with the bar in it, or
       // one that is ours already, is not a logo to take the place of.
       if (!logo || logo.querySelector('[data-testid="file-progress-bar"], [data-figmod-mark]')) return;
-      var mark = loadingMark();
-      var pill = logo.querySelector('[data-testid="animated-figma-logo-pill"]'), picture = logo.querySelector('svg');
-      var color = pill ? getComputedStyle(pill).borderLeftColor : picture ? getComputedStyle(picture).fill : '';
-      if (color && color !== 'none') mark.style.color = color;
       logo.setAttribute('data-figmod-loading', '');
-      logo.appendChild(mark);
+      logo.appendChild(loadingMark());
     });
   }
 

@@ -526,9 +526,16 @@ There is no build step and no test suite for the proxy and payload. Check change
     the mark 32px, so `margin-left: 50%` and a shift back), with 2px of negative margin
     under it so that the bar keeps its place. Read back live: the mark 32 by 32 at 74px of
     the 180, Figma’s three rows not displayed, the bar still 54px down.
-  - **Its colour is Figma’s logo’s**, read from the pill’s border before it is hidden
-    (white, live, in a dark theme), or a picture’s `fill` where the logo is one. Where the
-    logo gives neither it keeps `--color-icon`.
+  - **Its colour is Figma’s logo’s, by the token and not by a copy** (22 December 2026).
+    Each pill of Figma’s logo has `border-color: var(--color-icon)` (the rule read in the
+    page), and the mark has that token for its `color` in the stylesheet. It was first
+    read from the pill as the logo came and written on the mark, and the owner once had a
+    black mark on a dark page: a page that begins to load in Figma’s light mode, which a
+    theme then turns dark (`syncMode`), kept the light mode’s black. Nothing is written
+    on the mark now. A mock of the loader as read, with the token turned from one value
+    to another after the mark was made, had the old code’s mark stay black and this one
+    turn with the logo; read back live over four loads, the mark with no colour of its
+    own and the logo’s in every frame. Not seen live: a load that begins light.
   - **It is written, taken back and written again** for as long as the file loads, his
     choice over resting as the website’s does: each line drawn in 0.75 s on the website’s
     curve, 0.17 s after the one before, whole for half a second, undrawn the same way, in

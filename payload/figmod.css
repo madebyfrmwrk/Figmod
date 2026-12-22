@@ -1873,8 +1873,9 @@ html[data-figmod-ai-hidden~="mcp"]:not([data-figmod-off]) [data-onboarding-key="
  * matches and Figma's logo is as it was. */
 html:not([data-figmod-off]) [data-figmod-loading] > :not([data-figmod-mark]) { display: none !important; }
 
-/* Its colour is `color`, which the script sets to what Figma's own logo has: this is for
- * where that has none to give. In the middle of the block, which is narrower than it is. */
+/* Its colour is the token Figma's own logo is drawn in (`border-color: var(--color-icon)` on
+ * each of its pills, read in the page), so it turns with the theme as that logo does. In the
+ * middle of the block, which is narrower than it is. */
 [data-figmod-mark] { display: none; }
 html:not([data-figmod-off]) [data-figmod-mark] {
   display: block;
