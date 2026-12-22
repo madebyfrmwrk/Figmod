@@ -83,7 +83,7 @@ const CURSOR_SIZES = new Set([1.5, 2, 2.5, 3, 3.5, 4]);
 
 // The AI features that can be hidden, each wherever Figma offers it.
 const AI_FEATURES = ['agents', 'canvas-agents', 'suggestions', 'image-tools', 'text-tools', 'rename-layers', 'add-interactions',
-  'visual-search', 'make', 'mcp', 'home-prompt'];
+  'visual-search', 'make', 'mcp', 'balance', 'home-prompt'];
 
 // Which hosts to intercept. Everything else is tunnelled blind.
 const TARGETS = new Set(['www.figma.com', 'figma.com']);

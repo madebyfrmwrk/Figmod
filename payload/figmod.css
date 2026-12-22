@@ -1857,8 +1857,9 @@ html[data-figmod-ai-hidden~="make"]:not([data-figmod-off]) .propertiesPanel:has(
  * where it was: the shelf is all there is of it. */
 html[data-figmod-ai-hidden~="home-prompt"]:not([data-figmod-off]) [data-testid="make-prompt-box-shelf"] { display: none !important; }
 
-/* The main menu's AI balance is no one feature's: it goes when every one of them is hidden. */
-html[data-figmod-ai-hidden~="agents"][data-figmod-ai-hidden~="canvas-agents"][data-figmod-ai-hidden~="suggestions"][data-figmod-ai-hidden~="image-tools"][data-figmod-ai-hidden~="text-tools"][data-figmod-ai-hidden~="rename-layers"][data-figmod-ai-hidden~="add-interactions"][data-figmod-ai-hidden~="visual-search"][data-figmod-ai-hidden~="make"][data-figmod-ai-hidden~="mcp"][data-figmod-ai-hidden~="home-prompt"]:not([data-figmod-off]) [data-testid="main-menu"] [id^="mainMenu.ai-balance-"] { display: none !important; }
+/* The main menu's AI balance, the credits the account has left: a feature of its own, since
+ * the tools that spend them can be shown without it. */
+html[data-figmod-ai-hidden~="balance"]:not([data-figmod-off]) [data-testid="main-menu"] [id^="mainMenu.ai-balance-"] { display: none !important; }
 
 /* Figma MCP: the section the Design tab has for it while nothing is selected. */
 html[data-figmod-ai-hidden~="mcp"]:not([data-figmod-off]) [data-onboarding-key="design-mode-mcp-agents-panel-callout-target"] { display: none !important; }

@@ -59,6 +59,7 @@ private extension FigmaAIFeature {
         case .visualSearch: return "Visual search"
         case .make: return "Figma Make"
         case .mcp: return "Figma MCP"
+        case .balance: return "AI balance"
         case .homePrompt: return "Prompt on Home"
         }
     }
@@ -86,6 +87,8 @@ private extension FigmaAIFeature {
             return "Send to Figma Make and Build this with code, in the Actions panel, a layer’s menu and the Object menu."
         case .mcp:
             return "The MCP section of the Design panel."
+        case .balance:
+            return "The credits you have left, in Figma’s main menu."
         case .homePrompt:
             return "The box at the top of Home that asks you to describe what you want to build."
         }
