@@ -203,6 +203,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 /// something else takes the focus, and little in this window does. A field left focused also
 /// keeps Figma from being brought up behind the window (`revealFigma`).
 private final class MainWindow: NSWindow {
+    /// ⌃⌘F, the key full screen had before 🌐F. The menu's Enter Full Screen is AppKit's own,
+    /// which SwiftUI has it put in the View menu, and answers to 🌐F alone. Where an app's
+    /// main menu declares the item with ⌃⌘F, AppKit keeps that key beside 🌐F as a hidden
+    /// item of the menu; one declared here is gone the first time SwiftUI makes the View
+    /// menu again, which is when it is opened. So the window takes the key, as a window is
+    /// asked to before the menu is, and does what the menu's item does.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [.control, .command],
+              event.charactersIgnoringModifiers?.lowercased() == "f" else { return false }
+        toggleFullScreen(nil)
+        return true
+    }
+
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown, let editor = firstResponder as? NSText {
             // The field editor stands in for the field it edits, which is its delegate.
