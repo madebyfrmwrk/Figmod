@@ -11,7 +11,8 @@ enum OnboardingVersion {
 }
 
 /// The first-run screen, shown in the main window in place of its pages: what Figmod needs,
-/// and the way on to the app. Figmod is enabled from there, not from here.
+/// and the way on to the app, with four of its features pictured beside them
+/// (`WelcomeShowcase`). Figmod is enabled from there, not from here.
 struct WelcomeView: View {
     @AppStorage(OnboardingVersion.userDefaultsKey) private var completedVersion = 0
     @State private var installedFigmas = FigmaApp.installed
@@ -22,20 +23,50 @@ struct WelcomeView: View {
     // icon cache, which can lag behind a changed icon.
     private let appIcon: NSImage = Bundle.main.image(forResource: "AppIcon") ?? NSApp.applicationIconImage
 
+    /// The least each half is wide, the showcase's and the words'. A window with no room for
+    /// both has the words alone, in its middle.
+    private static let showcaseWidth: CGFloat = 400
+    private static let wordsWidth: CGFloat = 500
+    /// The most the list of Figma apps is wide, and the words with it.
+    private static let listWidth: CGFloat = 420
+    /// Between the showcase and the window's edges.
+    private static let showcaseInset: CGFloat = 12
+
     var body: some View {
-        VStack(spacing: 0) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                WelcomeShowcase()
+                    .padding([.leading, .vertical], Self.showcaseInset)
+                    .frame(minWidth: Self.showcaseWidth, idealWidth: Self.showcaseWidth, maxWidth: .infinity)
+                words
+                    .frame(minWidth: Self.wordsWidth, idealWidth: Self.wordsWidth, maxWidth: .infinity)
+            }
+            words
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // In the window, not in what the hidden toolbar leaves of it.
+        .ignoresSafeArea()
+        .darkModeBackground(.darkModePage)
+        // Figma may be installed while this screen waits.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            installedFigmas = FigmaApp.installed
+        }
+    }
+
+    /// Set from its leading edge, as wide as the list of Figma apps is.
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 0) {
             Image(nsImage: appIcon)
                 .resizable()
-                .frame(width: 64, height: 64)
+                .frame(width: 56, height: 56)
             Text("Welcome to Figmod")
-                // A little under the large title's 26 points.
-                .font(.system(size: 24, weight: .semibold))
+                // Well under the large title's 26 points.
+                .font(.system(size: 20, weight: .semibold))
                 .padding(.top, 12)
             // A sentence a line.
             Text("An open-source client mod for the Figma app on your Mac.\nCustom themes, toolbars, and community plugins.")
                 .font(.title3)
                 .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
                 .padding(.top, 6)
 
             PageSection {
@@ -56,17 +87,19 @@ struct WelcomeView: View {
                             }
                             installedBadge
                         }
+                        // A little taller than a page's rows.
+                        .padding(.vertical, 3)
                     }
                 }
             }
-            .frame(maxWidth: 420)
-            .padding(.top, 32)
+            .padding(.top, 20)
 
             Button {
                 completedVersion = OnboardingVersion.current
             } label: {
                 Text("Get started")
-                    .padding(.horizontal, 48)
+                    .padding(.horizontal, 60)
+                    .padding(.vertical, 3)
             }
             .glassButtonStyle(prominent: true)
             .controlSize(.large)
@@ -74,15 +107,9 @@ struct WelcomeView: View {
             .disabled(!isFigmaInstalled)
             .padding(.top, 24)
         }
+        .frame(maxWidth: Self.listWidth, alignment: .leading)
         .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Centred in the window, not in what the hidden toolbar leaves of it.
-        .ignoresSafeArea()
-        .darkModeBackground(.darkModePage)
-        // Figma may be installed while this screen waits.
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            installedFigmas = FigmaApp.installed
-        }
+        .frame(maxHeight: .infinity)
     }
 
     private var isFigmaInstalled: Bool {
@@ -114,7 +141,7 @@ struct WelcomeView: View {
         HStack(spacing: 6) {
             Circle()
                 .frame(width: 8, height: 8)
-            Text(isFigmaInstalled ? "Installed" : "Not installed")
+            Text(isFigmaInstalled ? "Ready" : "Not installed")
         }
         .foregroundStyle(isFigmaInstalled ? .green : .red)
     }
