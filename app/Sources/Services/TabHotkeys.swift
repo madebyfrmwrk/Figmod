@@ -62,9 +62,7 @@ final class TabHotkeys {
 
     /// Whether the keys are to be taken now.
     private var isWanted: Bool {
-        UserDefaults.standard.bool(forKey: UserSettings.tabNumbersSkipHomeKey)
-            && controller.status == .modded
-            && figmaInFront != nil
+        UserDefaults.standard.bool(forKey: UserSettings.tabNumbersSkipHomeKey) && figmaInFront != nil
     }
 
     /// The app in front, where it is a Figma running through Figmod.

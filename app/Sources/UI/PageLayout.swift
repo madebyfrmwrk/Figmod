@@ -297,7 +297,7 @@ struct ReloadNotice: View {
     @EnvironmentObject private var controller: FigmodController
 
     var body: some View {
-        if settings.needsReload, controller.status == .modded {
+        if settings.needsReload, !controller.moddedFigmas.isEmpty {
             HStack(spacing: PageMetrics.rowSpacing) {
                 NoticeTile(color: .orange)
                 VStack(alignment: .leading, spacing: 2) {

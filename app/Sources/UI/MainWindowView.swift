@@ -87,8 +87,9 @@ struct MainWindowView: View {
             }
         }
         // The least the window can be: the toolbar still holds the status's dot and its
-        // button, and the Figma to choose where there is one (measured, on macOS 27: with
-        // "Figma Beta" chosen the three are moved into the overflow menu under 657 points).
+        // button, and the Figma to choose where there is one. Measured, on macOS 27: at 620
+        // points the three are moved into the overflow menu, and at 660 they are held with
+        // the longest choice.
         .frame(minWidth: controller.hasFigmaChoice ? 660 : 620, minHeight: 420)
         // A setup opened from a file, from the Import & Export page or from Finder: the sheet
         // is on the window itself, so it shows whatever page is up.

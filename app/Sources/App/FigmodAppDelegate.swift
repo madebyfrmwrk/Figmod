@@ -24,6 +24,8 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
     private var defaultsObserver: Any?
     private var changeObserver: AnyCancellable?
     private var loadObserver: AnyCancellable?
+    /// Whether a Figma was running through Figmod when its status last changed.
+    private var wasModded = false
     private var isAsking = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -61,8 +63,13 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Figma started through Figmod has loaded its files with the settings as they are.
-        loadObserver = controller.$status.sink { [weak self] status in
-            if status == .modded { self?.interfaceSettings.figmaDidLoad() }
+        // The first of them to: with one running already, another's start says nothing of
+        // what the first loaded with.
+        loadObserver = controller.$status.sink { [weak self] _ in
+            guard let self else { return }
+            let isModded = !controller.moddedFigmas.isEmpty
+            if isModded, !wasModded { interfaceSettings.figmaDidLoad() }
+            wasModded = isModded
         }
 
         controller.confirmRestart = { [weak self] question in

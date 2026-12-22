@@ -237,7 +237,7 @@ struct StatusBadge: View {
 /// the owner asked for: one that SwiftUI puts up begins at the pop-up's leading edge.
 private struct FigmaMenu: View {
     @ObservedObject var controller: FigmodController
-    @State private var menu = FigmaMenuPresenter()
+    @StateObject private var menu = FigmaMenuPresenter()
 
     var body: some View {
         Button {
@@ -262,7 +262,7 @@ private struct FigmaMenu: View {
 /// Puts the menu of Figma apps up under the view it is given, in the middle: every one of
 /// them first, and under a line each by itself.
 @MainActor
-private final class FigmaMenuPresenter: NSObject {
+private final class FigmaMenuPresenter: NSObject, ObservableObject {
     weak var anchor: NSView?
     private var choices: [FigmaChoice] = []
     private var choose: ((FigmaChoice) -> Void)?

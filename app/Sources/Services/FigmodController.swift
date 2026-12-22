@@ -55,7 +55,7 @@ final class FigmodController: ObservableObject {
     /// What it is doing to each Figma. One it does not run is as shipped.
     private var states: [FigmaApp: Status] = [:] {
         didSet {
-            let summary = Self.summary(of: states.values)
+            let summary = Self.summary(of: FigmaApp.allCases.compactMap { states[$0] })
             if summary != status { status = summary }
         }
     }
@@ -92,12 +92,14 @@ final class FigmodController: ObservableObject {
     }
 
     /// One status for them all, by what most wants telling: a Figma on its way to Figmod, one
-    /// on its way back, one running through it, one waited for, and one that failed.
-    private static func summary(of states: some Collection<Status>) -> Status {
-        for status in [Status.starting, .restoring, .modded, .waiting] where states.contains(status) {
+    /// on its way back, one running through it, one that failed, and one waited for. A
+    /// failure is told before a wait, or it would never be told: nothing follows a wait.
+    private static func summary(of states: [Status]) -> Status {
+        for status in [Status.starting, .restoring, .modded] where states.contains(status) {
             return status
         }
-        return states.first { if case .failed = $0 { true } else { false } } ?? .stock
+        let failure = states.first { if case .failed = $0 { true } else { false } }
+        return failure ?? (states.contains(.waiting) ? .waiting : .stock)
     }
 
     /// The user's choice, which is one Figma only where this Mac still has that one.
@@ -125,20 +127,14 @@ final class FigmodController: ObservableObject {
         FigmaApp.allCases.filter { states[$0] == .modded }
     }
 
-    /// While Figmod is enabled the choice is kept: those it runs are running, or waited for.
-    /// One that has come to this Mac meanwhile, and is to be run, is waited for too.
+    /// Looks for the Figmas on this Mac again, and for the choice among them. While Figmod is
+    /// enabled the choice is kept: those it runs are running, or waited for.
     private func findFigmas() {
         let installed = FigmaApp.installed
         if installed != installedFigmas { installedFigmas = installed }
-        guard !isBusy else { return }
-        if status.isEnabled {
-            for figma in figmas where (states[figma] ?? .stock) == .stock && !figma.isRunning {
-                states[figma] = .waiting
-            }
-        } else {
-            let chosen = Self.storedChoice(among: installed)
-            if chosen != choice { choice = chosen }
-        }
+        guard !status.isEnabled, !isBusy else { return }
+        let chosen = Self.storedChoice(among: installed)
+        if chosen != choice { choice = chosen }
     }
 
     var isBusy: Bool {
@@ -150,6 +146,8 @@ final class FigmodController: ObservableObject {
     /// and waited for: enabling is not to open an app nobody had open (the owner's choice).
     func start() {
         guard !isBusy else { return }
+        // The one chosen may have left this Mac since the choice was last looked at.
+        findFigmas()
         let opensClosed = figmas.count == 1
         for figma in figmas {
             enable(figma, opening: opensClosed)
@@ -180,7 +178,7 @@ final class FigmodController: ObservableObject {
     }
 
     private func disable(_ figma: FigmaApp) {
-        // With Figma closed there is nothing to put back.
+        // Only one running through its proxy has anything to put back.
         guard states[figma] == .modded else {
             states[figma] = .stock
             return
@@ -248,8 +246,8 @@ final class FigmodController: ObservableObject {
         }
     }
 
-    /// The Figmas that quitting the app restarts: those running through a proxy, which goes
-    /// with the app.
+    /// The Figmas that quitting the app restarts: those running through a proxy, or being
+    /// started through one, which goes with the app.
     var figmasQuitRestarts: [FigmaApp] {
         FigmaApp.allCases.filter { states[$0] == .modded || states[$0] == .starting }
     }
@@ -275,11 +273,23 @@ final class FigmodController: ObservableObject {
         states[figma] = .waiting
     }
 
-    /// A Figma has opened. While it is waited for, it is one that was launched without the
-    /// proxy. One that Figmod does not run is none of its business.
+    /// A Figma has opened. Where it is one Figmod runs and was not started by it, it was
+    /// launched without the proxy, and is relaunched through it: one that was waited for,
+    /// and, while another is run or waited for, one that failed before or has come to this
+    /// Mac since. It goes by that Figma's own state, whatever the other is doing meanwhile:
+    /// the two are opened seconds apart at login, and one is opened as the other is put back
+    /// after a switch. One that Figmod does not run is none of its business.
     private func figmaLaunched(_ launched: FigmaApp) {
-        guard states[launched] == .waiting, !isBusy else { return }
-        enable(launched, opening: true)
+        if !installedFigmas.contains(launched) { installedFigmas = FigmaApp.installed }
+        guard figmas.contains(launched) else { return }
+        switch states[launched] ?? .stock {
+        case .waiting:
+            enable(launched, opening: true)
+        case .stock, .failed:
+            if states.values.contains(where: \.isEnabled) { enable(launched, opening: true) }
+        case .starting, .modded, .restoring:
+            break
+        }
     }
 }
 

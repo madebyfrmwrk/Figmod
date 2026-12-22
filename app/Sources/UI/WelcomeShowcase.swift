@@ -31,7 +31,12 @@ private enum WelcomeFeature: Int, CaseIterable, Identifiable {
     /// shortcuts' a list of tools with their keys, both made for this. Each is square and has no ground of its
     /// own, so the card's shows through and stays as the pictures change.
     var picture: String {
-        "Welcome" + title
+        switch self {
+        case .themes: "WelcomeThemes"
+        case .toolbar: "WelcomeToolbar"
+        case .plugins: "WelcomePlugins"
+        case .shortcuts: "WelcomeShortcuts"
+        }
     }
 }
 
@@ -127,6 +132,7 @@ struct WelcomeShowcase: View {
                     VStack(alignment: .leading, spacing: 8) {
                         ShowcaseBar(run: counted == each ? each.rawValue : nil, isFull: reduceMotion && each == feature)
                             .frame(height: ShowcaseBarView.height)
+                            .allowsHitTesting(false)
                         Text(each.title)
                             .font(.callout)
                             .foregroundStyle(each == feature ? .primary : .secondary)

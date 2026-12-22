@@ -117,7 +117,7 @@ Plugins are written by whoever wants one, sent as pull requests, read before the
 
 ## Install
 
-Download the Mac app from [figmod.dev](https://figmod.dev) or from this repository’s [releases](https://github.com/madebyfrmwrk/Figmod/releases). It needs macOS Sonoma or later and the Figma desktop app, and nothing else: Node.js is inside it.
+Download the Mac app from [figmod.dev](https://figmod.dev) or from this repository’s [releases](https://github.com/madebyfrmwrk/Figmod/releases). It needs macOS Sonoma or later and the Figma desktop app, or Figma Beta, and nothing else: Node.js is inside it. Where a Mac has both, Figmod runs both, or the one you choose.
 
 Open it and click Enable Figmod: Figma restarts through it. The app keeps itself up to date, looking for a new version once a day, or at once from Check for Updates in its menu.
 
