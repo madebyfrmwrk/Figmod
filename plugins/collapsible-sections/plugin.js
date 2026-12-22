@@ -21,6 +21,9 @@
 // what was added shows. Figma adds on the press, so by the click that ends the same press
 // the section has something in it: that click is not taken for one on its title.
 //
+// Styles is told another way, its title's button there having no name of its own: with no
+// style in it, its heading is all the section has.
+//
 // Where Figma collapses a panel itself, as in Dev Mode, its own chevron shows in the
 // heading, and that section is left to Figma.
 var PANEL = '[data-testid="properties-panel"]';
@@ -65,6 +68,14 @@ function headingOf(title, section) {
   return null;
 }
 
+// Whether a heading is all its section has: nothing is beside it, nor beside what holds it.
+function alone(heading, section) {
+  for (var at = heading; at !== section; at = at.parentElement) {
+    if (at.parentElement.childElementCount > 1) return false;
+  }
+  return true;
+}
+
 function titleOf(heading) {
   return (heading.matches(TITLE) ? heading : heading.querySelector(TITLE)).textContent;
 }
@@ -89,7 +100,8 @@ function mark() {
     headings.push(heading);
     sections.push(section);
     put(heading, HEADING, '');
-    put(section, SECTION, heading.querySelector(EMPTY_TITLE) ? 'empty' : closed[title.textContent] ? 'closed' : 'open');
+    var empty = heading.querySelector(EMPTY_TITLE) || alone(heading, section);
+    put(section, SECTION, empty ? 'empty' : closed[title.textContent] ? 'closed' : 'open');
   });
   [].forEach.call(document.querySelectorAll('[' + HEADING + '], [' + SECTION + ']'), function (marked) {
     if (headings.indexOf(marked) < 0) marked.removeAttribute(HEADING);

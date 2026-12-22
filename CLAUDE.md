@@ -1264,6 +1264,28 @@ There is no build step and no test suite for the proxy and payload. Check change
       collapsed at once: a press that begins in an empty section is noted (`adding`),
       and its click is not taken. A press on an empty title expands a section kept as
       collapsed, as “+” does.
+    - **Styles with no style in it** (22 December 2026), which the owner found: collapsed,
+      it was cut short. Its heading is then all the section has: the block holds
+      `styles--localStylesPanel` and that the heading’s row alone, to which Figma gives
+      `margin-bottom: -12px` as an only child (seen live; the rule is in its
+      stylesheet), so that the block is 41px. Its title is a button there too, but one
+      inside the `<h2>` with no name of its own, whose press opens the menu “+” has
+      (`eN` in the saved bundle), and it is plain words again while that menu is open
+      or a style is being made. So the section was taken for one with something in it:
+      it had a chevron, and collapsed it lost its 12px a second time, 29px (read live).
+      A section whose heading has nothing beside it, nor beside what holds it, is
+      empty now (`alone`), by that and by no class name. Read back live at 41px with no
+      chevron, and still so in the moment between the owner’s press and the new style,
+      with the title plain words.
+      - **The mock hid it at first.** With no styles the panel is as tall as the
+        heading, so the reader took the panel for the section’s first row and the mock
+        gave it that height, which no rule of Figma’s does: the margin under the
+        heading went nowhere, and the code as it was passed at 41px. Built with the
+        heading as the row, the mock showed 29px before the fix and 41px after.
+      - Kept as collapsed, Styles is collapsed again once it has a style: its title and
+        its “+” open a menu, and neither is taken for adding. In the one live reading
+        of it the section was open a second after the style came, and no longer kept:
+        whether by the owner’s click is not known.
     - **Two marks and nothing else go into the page**: the section’s state
       (`data-figmod-collapsible-sections`: `open`, `closed`, `empty`) and its heading
       (`-heading`). Closed, the stylesheet has the block’s 12px gone and hides whatever
