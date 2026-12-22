@@ -19,6 +19,15 @@
   <a href="#license">License</a>
 </p>
 
+<div align="center">
+
+[![macOS 14+][macos-badge]][macos-url]
+[![Swift 6][swift-badge]][swift-url]
+[![License MIT][license-badge]][license-url]
+[![Website][site-badge]][site-url]
+
+</div>
+
 ## About
 
 Figmod changes how the Figma desktop app looks and works: themes, an accent colour and corners of your choosing, a toolbar you arrange, shortcuts of your own, and plugins that anyone can write.
@@ -239,3 +248,12 @@ Some of what is here is Figma’s and not Figmod’s to license: Figma’s icons
 The app runs the proxy on [Node.js](https://nodejs.org) and updates itself with [Sparkle](https://sparkle-project.org). Both are fetched when the app is built, and each is under its own license.
 
 Figma is a trademark of Figma, Inc. Figmod is not affiliated with or endorsed by Figma, Inc.
+
+[macos-badge]: https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white
+[macos-url]: https://www.apple.com/macos/
+[swift-badge]: https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white
+[swift-url]: https://www.swift.org
+[license-badge]: https://img.shields.io/badge/license-MIT-blue
+[license-url]: LICENSE
+[site-badge]: https://img.shields.io/badge/website-figmod.dev-blue
+[site-url]: https://figmod.dev
