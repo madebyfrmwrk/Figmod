@@ -64,7 +64,7 @@ final class TabHotkeys {
     private var isWanted: Bool {
         UserDefaults.standard.bool(forKey: UserSettings.tabNumbersSkipHomeKey)
             && controller.status == .modded
-            && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == figmaBundleID
+            && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == controller.figma.bundleID
     }
 
     private func update() {
@@ -86,12 +86,12 @@ final class TabHotkeys {
     }
 
     private func show(_ number: Int) {
-        controller.showTab(number, inWindow: Self.figmaWindowFrame() ?? .zero)
+        controller.showTab(number, inWindow: figmaWindowFrame() ?? .zero)
     }
 
     /// The frame of Figma's window in front. The system lists windows from the front back.
-    private static func figmaWindowFrame() -> CGRect? {
-        guard let figma = NSWorkspace.shared.frontmostApplication, figma.bundleIdentifier == figmaBundleID else { return nil }
+    private func figmaWindowFrame() -> CGRect? {
+        guard let figma = NSWorkspace.shared.frontmostApplication, figma.bundleIdentifier == controller.figma.bundleID else { return nil }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[CFString: Any]] ?? []
         let front = windows.first {

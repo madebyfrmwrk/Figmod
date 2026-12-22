@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 extension FigmodController.Status {
@@ -230,8 +231,81 @@ struct StatusBadge: View {
     }
 }
 
-/// The status beside the button that enables and disables Figmod. In the window's toolbar,
-/// which every page has.
+/// The Figma that Figmod runs, for a Mac that has more than one. A pop-up drawn as the button
+/// beside it is: in the toolbar the system draws its own as bare words, as it does a bordered
+/// button. The menu is the system's, put up by hand under the middle of the pop-up, which
+/// the owner asked for: one that SwiftUI puts up begins at the pop-up's leading edge.
+private struct FigmaMenu: View {
+    @ObservedObject var controller: FigmodController
+    @State private var menu = FigmaMenuPresenter()
+
+    var body: some View {
+        Button {
+            menu.show(controller.installedFigmas, chosen: controller.figma) { controller.choose($0) }
+        } label: {
+            HStack(spacing: 5) {
+                Text(controller.figma.name)
+                Image(systemName: "chevron.up.chevron.down")
+                    .imageScale(.small)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .toolbarButtonStyle()
+        .background { FigmaMenuAnchor(menu: menu) }
+        .accessibilityLabel("Figma app")
+        .accessibilityValue(controller.figma.name)
+    }
+}
+
+/// Puts the menu of Figma apps up under the view it is given, in the middle.
+@MainActor
+private final class FigmaMenuPresenter: NSObject {
+    weak var anchor: NSView?
+    private var choose: ((FigmaApp) -> Void)?
+
+    /// How far under the pop-up the menu is asked for, which has it 8 points under: where
+    /// the system hangs a menu from a pop-up (both measured, on macOS 27).
+    private static let gap: CGFloat = 13
+
+    func show(_ apps: [FigmaApp], chosen: FigmaApp, choose: @escaping (FigmaApp) -> Void) {
+        guard let anchor else { return }
+        self.choose = choose
+        let menu = NSMenu()
+        for app in apps {
+            let item = NSMenuItem(title: app.name, action: #selector(pick), keyEquivalent: "")
+            item.target = self
+            item.representedObject = app.rawValue
+            item.state = app == chosen ? .on : .off
+            menu.addItem(item)
+        }
+        // The menu's top leading corner, in a view whose y runs upward.
+        let corner = NSPoint(x: anchor.bounds.midX - menu.size.width / 2, y: anchor.bounds.minY - Self.gap)
+        menu.popUp(positioning: nil, at: corner, in: anchor)
+    }
+
+    @objc private func pick(_ item: NSMenuItem) {
+        guard let app = (item.representedObject as? String).flatMap(FigmaApp.init(rawValue:)) else { return }
+        choose?(app)
+    }
+}
+
+/// The view the menu is hung from: as large as the pop-up, behind it.
+private struct FigmaMenuAnchor: NSViewRepresentable {
+    let menu: FigmaMenuPresenter
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        menu.anchor = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+/// The status beside the button that enables and disables Figmod, with the Figma it is for
+/// between them where there is one to choose. In the window's toolbar, which every page has.
 struct StatusControl: View {
     @ObservedObject var controller: FigmodController
     /// Just the dot for a status, where the toolbar has no room for its words.
@@ -246,12 +320,18 @@ struct StatusControl: View {
                 StatusBadge(status: controller.status)
                     .lineLimit(1)
             }
-            Button(controller.status.actionTitle) { controller.toggle() }
-                // Blue while it is the one to press, as the offer on the Figmod page has it.
-                .toolbarButtonStyle(prominent: !controller.status.isEnabled)
-                // The toolbar's own size for a control is a large one.
-                .controlSize(.regular)
-                .disabled(controller.isBusy)
+            // The two controls closer to each other than to the status.
+            HStack(spacing: 6) {
+                if controller.hasFigmaChoice {
+                    FigmaMenu(controller: controller)
+                }
+                Button(controller.status.actionTitle) { controller.toggle() }
+                    // Blue while it is the one to press, as the offer on the Figmod page has it.
+                    .toolbarButtonStyle(prominent: !controller.status.isEnabled)
+            }
+            // The toolbar's own size for a control is a large one.
+            .controlSize(.regular)
+            .disabled(controller.isBusy)
         }
         // The toolbar sets its last item 8 points from the window's edge, and a page's cards
         // end 20 points from it (both measured, on macOS 27): the button ends where they do.
@@ -260,7 +340,7 @@ struct StatusControl: View {
         // that is set over it off its place: the button moved 9 points sideways between
         // "Starting…" and "Running with Figmod" (measured). As a different view it is measured
         // again, so it is one for whatever changes its width: whether it has its words, what
-        // they are, and what the button says.
-        .id("\(isCompact) \(controller.status.text) \(controller.status.actionTitle)")
+        // they are, what the button says, and the Figma chosen where there is a choice.
+        .id("\(isCompact) \(controller.status.text) \(controller.status.actionTitle) \(controller.hasFigmaChoice ? controller.figma.name : "")")
     }
 }

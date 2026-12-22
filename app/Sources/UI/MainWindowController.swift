@@ -10,6 +10,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The size the window opens at the first time. After that it reopens where it was left.
     private static let defaultSize = NSSize(width: 1080, height: 680)
 
+    private var controller: FigmodController?
     private var welcomeObserver: Any?
     private var relaunchObserver: AnyCancellable?
     private var isRelaunchingFigma = false
@@ -28,19 +29,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
 
         self.init(window: window)
+        self.controller = controller
         window.delegate = self
 
         // An `NSHostingController` as the content view controller, with the toolbar and title
         // bridged: that is what lets SwiftUI own the window chrome, so `NavigationSplitView`
         // draws the native sidebar and unified toolbar a SwiftUI-scene window gets. The minimum
-        // size lives on the content and `[.minSize]` carries it to the window.
+        // size lives on the content (`MainWindowView`) and `[.minSize]` carries it to the window.
         let host = NSHostingController(
             rootView: MainWindowView()
                 .environmentObject(userSettings)
                 .environmentObject(interfaceSettings)
                 .environmentObject(controller)
                 .environmentObject(exchange)
-                .frame(minWidth: 620, minHeight: 420)
         )
         host.sceneBridgingOptions = [.toolbars, .title]
         host.sizingOptions = [.minSize]
@@ -112,8 +113,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// taken back as soon as it has it. Nothing happens when Figma is behind already.
     func revealFigma() {
         // Not while the user is typing: for the moment Figma has the front, a key would go to it.
-        guard let window, NSApp.isActive, revealObserver == nil, !(NSApp.keyWindow?.firstResponder is NSText),
-              let figma = NSRunningApplication.runningApplications(withBundleIdentifier: figmaBundleID).first,
+        guard let window, let controller, NSApp.isActive, revealObserver == nil, !(NSApp.keyWindow?.firstResponder is NSText),
+              let figma = NSRunningApplication.runningApplications(withBundleIdentifier: controller.figma.bundleID).first,
               !isNextWindow(of: figma) else { return }
 
         window.level = .floating

@@ -1,7 +1,5 @@
 import AppKit
 
-let figmaBundleID = "com.figma.Desktop"
-
 /// What Figmod is doing to Figma, for the UI. The work itself is `ProxyEngine`'s.
 ///
 /// Once enabled, Figma is modded whenever it runs. It can go by itself (quit, a crash, a relaunch
@@ -32,21 +30,32 @@ final class FigmodController: ObservableObject {
         }
     }
 
-    /// Whether the Figma desktop app is on this Mac.
-    static var isFigmaInstalled: Bool {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: figmaBundleID) != nil
-    }
-
     @Published private(set) var status: Status = .stock
 
-    /// Asked before `toggle` restarts a Figma that is running, with whether it is to enable,
-    /// and answers whether to go ahead. Whoever shows the app's windows sets it.
-    var confirmRestart: ((_ enabling: Bool) async -> Bool)?
+    /// The Figma apps on this Mac.
+    @Published private(set) var installedFigmas: [FigmaApp]
+    /// The one Figmod runs: the user's choice where this Mac has it, and otherwise the first
+    /// it has.
+    @Published private(set) var figma: FigmaApp
+
+    /// Whether this Mac has more than one Figma to choose among.
+    var hasFigmaChoice: Bool {
+        installedFigmas.count > 1
+    }
+
+    /// Asked before a Figma that is running is restarted under the user, and answers whether
+    /// to go ahead. Whoever shows the app's windows sets it.
+    var confirmRestart: ((RestartQuestion) async -> Bool)?
 
     private let engine = ProxyEngine()
     private var launchObserver: Any?
+    private var activeObserver: Any?
 
     init() {
+        let installed = FigmaApp.installed
+        installedFigmas = installed
+        figma = Self.chosenFigma(among: installed)
+
         engine.whenFigmaExits = { [weak self] in
             Task { @MainActor in self?.figmaExited() }
         }
@@ -56,9 +65,33 @@ final class FigmodController: ObservableObject {
             queue: .main
         ) { [weak self] notification in
             let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            guard app?.bundleIdentifier == figmaBundleID else { return }
-            Task { @MainActor in self?.figmaLaunched() }
+            guard let launched = app?.bundleIdentifier.flatMap(FigmaApp.init(rawValue:)) else { return }
+            Task { @MainActor in self?.figmaLaunched(launched) }
         }
+        // A Figma may be installed, or removed, while the app runs.
+        activeObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.findFigmas() }
+        }
+    }
+
+    /// The Figma the user chose, where it is among those, and otherwise the first of them.
+    /// With none on this Mac it is Figma, which is then not found.
+    private static func chosenFigma(among installed: [FigmaApp]) -> FigmaApp {
+        let chosen = UserDefaults.standard.string(forKey: UserSettings.figmaAppKey).flatMap(FigmaApp.init(rawValue:))
+        return chosen.flatMap { installed.contains($0) ? $0 : nil } ?? installed.first ?? .figma
+    }
+
+    /// While Figmod is enabled the one it runs is kept: that one is running, or waited for.
+    private func findFigmas() {
+        let installed = FigmaApp.installed
+        if installed != installedFigmas { installedFigmas = installed }
+        guard !status.isEnabled, !isBusy else { return }
+        let chosen = Self.chosenFigma(among: installed)
+        if chosen != figma { figma = chosen }
     }
 
     var isBusy: Bool {
@@ -68,8 +101,12 @@ final class FigmodController: ObservableObject {
     /// Start the proxy and relaunch Figma through it.
     func start() {
         guard !isBusy else { return }
+        launch()
+    }
+
+    private func launch() {
         status = .starting
-        engine.start { [weak self] failure in
+        engine.start(figma) { [weak self] failure in
             Task { @MainActor in
                 // Figma may be gone again before this arrives; `figmaExited` has the last word.
                 guard let self, self.status == .starting else { return }
@@ -87,7 +124,7 @@ final class FigmodController: ObservableObject {
             return
         }
         status = .restoring
-        engine.stop { [weak self] in
+        engine.stop(figma) { [weak self] in
             Task { @MainActor in
                 self?.status = .stock
             }
@@ -99,18 +136,50 @@ final class FigmodController: ObservableObject {
     func toggle() {
         guard !isBusy else { return }
         let enabling = !status.isEnabled
-        guard let confirmRestart, status != .waiting, isFigmaRunning else {
+        guard let confirmRestart, status != .waiting, figma.isRunning else {
             if enabling { start() } else { stop() }
             return
         }
         Task {
-            guard await confirmRestart(enabling) else { return }
+            guard await confirmRestart(enabling ? .enable : .disable) else { return }
             if enabling { start() } else { stop() }
         }
     }
 
-    private var isFigmaRunning: Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: figmaBundleID).isEmpty
+    /// Has Figmod run another of the Figma apps on this Mac. While it is enabled that
+    /// disables it for the one it ran and enables it for the other, so the user is asked
+    /// first where that restarts a Figma that is running: the one running through the proxy,
+    /// and the other where it is open.
+    func choose(_ app: FigmaApp) {
+        guard !isBusy, app != figma else { return }
+        let restarting = (status == .modded ? [figma] : []) + (status.isEnabled && app.isRunning ? [app] : [])
+        guard let confirmRestart, !restarting.isEmpty else {
+            switchTo(app)
+            return
+        }
+        Task {
+            guard await confirmRestart(.switchFigma(to: app, restarting: restarting)) else { return }
+            switchTo(app)
+        }
+    }
+
+    private func switchTo(_ app: FigmaApp) {
+        guard !isBusy else { return }
+        let ran = figma
+        figma = app
+        UserDefaults.standard.set(app.rawValue, forKey: UserSettings.figmaAppKey)
+        switch status {
+        case .modded:
+            status = .restoring
+            engine.stop(ran) { [weak self] in
+                Task { @MainActor in self?.launch() }
+            }
+        // Open, it is one that was launched without the proxy. Closed, it is waited for.
+        case .waiting where app.isRunning:
+            launch()
+        case .starting, .waiting, .restoring, .stock, .failed:
+            break
+        }
     }
 
     /// Whether quitting the app restarts Figma: when it is running through the proxy, which
@@ -121,7 +190,7 @@ final class FigmodController: ObservableObject {
 
     /// On quit.
     func shutdown() {
-        engine.shutdown(restoreFigma: quitRestartsFigma)
+        engine.shutdown(restoring: quitRestartsFigma ? figma : nil)
     }
 
     /// Has Figma show the tab of that number, counted from the first after Home, in the window
@@ -137,9 +206,10 @@ final class FigmodController: ObservableObject {
         status = .waiting
     }
 
-    /// A Figma has opened. While waiting, it is one that was launched without the proxy.
-    private func figmaLaunched() {
-        guard status == .waiting else { return }
+    /// A Figma has opened. While waiting for it, it is one that was launched without the
+    /// proxy. The other Figma is none of Figmod's business.
+    private func figmaLaunched(_ launched: FigmaApp) {
+        guard status == .waiting, launched == figma else { return }
         start()
     }
 }
@@ -168,11 +238,6 @@ private final class ProxyEngine: @unchecked Sendable {
     private var proxyScript: URL? { Bundle.main.url(forResource: "figmod-proxy", withExtension: "js") }
     private var payloadDir: URL? { Bundle.main.resourceURL?.appendingPathComponent("payload", isDirectory: true) }
     private var pluginsDir: URL? { Bundle.main.resourceURL?.appendingPathComponent("plugins", isDirectory: true) }
-    private var figma: URL? {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: figmaBundleID)
-            .flatMap(Bundle.init(url:))?.executableURL
-    }
-
     // MARK: - Tools
 
     private func firstExecutable(_ paths: [String]) -> String? {
@@ -235,37 +300,37 @@ private final class ProxyEngine: @unchecked Sendable {
         shell("'\(openssl)' x509 -in '\(certURL.path)' -pubkey -noout | '\(openssl)' pkey -pubin -outform der | '\(openssl)' dgst -sha256 -binary | base64")
     }
 
-    private func figmaRunning() -> Bool { !shell("pgrep -x Figma").isEmpty }
+    private func figmaRunning(_ figma: FigmaApp) -> Bool { !shell("pgrep -x '\(figma.name)'").isEmpty }
 
-    private func figmaHasWindow() -> Bool {
+    private func figmaHasWindow(_ figma: FigmaApp) -> Bool {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[CFString: Any]] ?? []
         return windows.contains {
-            $0[kCGWindowOwnerName] as? String == "Figma" && $0[kCGWindowLayer] as? Int == 0
+            $0[kCGWindowOwnerName] as? String == figma.name && $0[kCGWindowLayer] as? Int == 0
         }
     }
 
     /// Figma is some seconds from starting to putting its window up, and a relaunch is not
     /// over until it has: that window goes in front of every other, which the app's own
     /// window is waiting out.
-    private func awaitFigmaWindow(while waiting: () -> Bool = { true }) {
-        for _ in 0..<150 where waiting() && !figmaHasWindow() { Thread.sleep(forTimeInterval: 0.1) }
+    private func awaitFigmaWindow(_ figma: FigmaApp, while waiting: () -> Bool = { true }) {
+        for _ in 0..<150 where waiting() && !figmaHasWindow(figma) { Thread.sleep(forTimeInterval: 0.1) }
     }
 
-    private func quitFigma() {
-        run("/usr/bin/osascript", ["-e", "tell application \"Figma\" to quit"], wait: true)
-        for _ in 0..<24 where figmaRunning() { Thread.sleep(forTimeInterval: 0.5) }
-        if figmaRunning() { run("/usr/bin/pkill", ["-x", "Figma"], wait: true) }
+    private func quitFigma(_ figma: FigmaApp) {
+        run("/usr/bin/osascript", ["-e", "tell application id \"\(figma.bundleID)\" to quit"], wait: true)
+        for _ in 0..<24 where figmaRunning(figma) { Thread.sleep(forTimeInterval: 0.5) }
+        if figmaRunning(figma) { run("/usr/bin/pkill", ["-x", figma.name], wait: true) }
         Thread.sleep(forTimeInterval: 1)
     }
 
     /// Returns why Figma could not be relaunched through the proxy, or nil once it is running
     /// through it. Figma is left as it is when there is nothing to run it through, and put back
     /// as shipped when the proxy lets it down.
-    private func launchModded() -> String? {
+    private func launchModded(_ figma: FigmaApp) -> String? {
         guard let node, let launcher, let proxyScript, let payloadDir, let pluginsDir else { return "The app bundle is incomplete" }
-        guard let figma else { return "Figma not found" }
-        stopFigma()
+        guard let executable = figma.url.flatMap(Bundle.init(url:))?.executableURL else { return "Figma not found" }
+        stopFigma(figma)
         try? FileManager.default.removeItem(at: devProfile)
         let input = Pipe()
         // A proxy that has gone leaves a pipe nobody reads, and writing to one ends the
@@ -282,7 +347,7 @@ private final class ProxyEngine: @unchecked Sendable {
             "FIGMOD_PAYLOAD": payloadDir.path,
             "FIGMOD_PLUGINS": pluginsDir.path,
             "FIGMOD_SETTINGS": InterfaceSettings.fileURL.path,
-            "FIGMOD_FIGMA": figma.path,
+            "FIGMOD_FIGMA": executable.path,
             "FIGMOD_LAUNCHER": launcher.path,
         ], input: input, whenDone: { [weak self] process in
             guard let self else { return }
@@ -292,21 +357,21 @@ private final class ProxyEngine: @unchecked Sendable {
         if let proxy {
             // The proxy launches Figma once it listens, and exits if it cannot do either.
             for _ in 0..<100 where proxy.isRunning {
-                if !shell("pgrep -P \(proxy.processIdentifier) -x Figma").isEmpty {
-                    awaitFigmaWindow { proxy.isRunning }
+                if !shell("pgrep -P \(proxy.processIdentifier) -x '\(figma.name)'").isEmpty {
+                    awaitFigmaWindow(figma) { proxy.isRunning }
                     return nil
                 }
                 Thread.sleep(forTimeInterval: 0.1)
             }
         }
         stopProxy()
-        openFigma()
+        openFigma(figma)
         return "The proxy didn’t start"
     }
 
     /// Figma as shipped, opened without being brought to the front: whoever is there stays.
-    private func openFigma() {
-        run("/usr/bin/open", ["-g", "-a", "Figma"])
+    private func openFigma(_ figma: FigmaApp) {
+        run("/usr/bin/open", ["-g", "-b", figma.bundleID])
     }
 
     private func stopProxy() {
@@ -324,26 +389,27 @@ private final class ProxyEngine: @unchecked Sendable {
     }
 
     /// Figma first: it dies with the proxy that launched it, and is to quit in its own time.
-    private func stopFigma() {
-        quitFigma()
+    private func stopFigma(_ figma: FigmaApp) {
+        quitFigma(figma)
         stopProxy()
     }
 
     // MARK: - Entry points
 
     /// Calls back with the reason it failed, or nil when Figma is running through the proxy.
-    func start(_ completion: @escaping @Sendable (String?) -> Void) {
+    func start(_ figma: FigmaApp, _ completion: @escaping @Sendable (String?) -> Void) {
         queue.async {
             self.ensureCert()
-            completion(self.launchModded())
+            completion(self.launchModded(figma))
         }
     }
 
-    func stop(_ completion: @escaping @Sendable () -> Void) {
+    /// Calls back once that Figma, which was running through the proxy, is up as shipped.
+    func stop(_ figma: FigmaApp, _ completion: @escaping @Sendable () -> Void) {
         queue.async {
-            self.stopFigma()
-            self.openFigma()
-            self.awaitFigmaWindow()
+            self.stopFigma(figma)
+            self.openFigma(figma)
+            self.awaitFigmaWindow(figma)
             completion()
         }
     }
@@ -357,12 +423,12 @@ private final class ProxyEngine: @unchecked Sendable {
         }
     }
 
-    /// Does not block termination. Figma, when asked for, is relaunched as shipped by a detached
+    /// Does not block termination. A Figma to restore is relaunched as shipped by a detached
     /// shell that outlives the app; the proxy is left to it, and exits when Figma has quit. The
     /// shell waits for that: opening Figma while it is still quitting opens nothing.
-    func shutdown(restoreFigma: Bool) {
-        if restoreFigma {
-            run("/bin/zsh", ["-c", "osascript -e 'tell application \"Figma\" to quit'; for i in {1..50}; do pgrep -x Figma >/dev/null || break; sleep 0.2; done; open -a Figma"])
+    func shutdown(restoring figma: FigmaApp?) {
+        if let figma {
+            run("/bin/zsh", ["-c", "osascript -e 'tell application id \"\(figma.bundleID)\" to quit'; for i in {1..50}; do pgrep -x '\(figma.name)' >/dev/null || break; sleep 0.2; done; open -b \(figma.bundleID)"])
         } else {
             stopProxy()
         }

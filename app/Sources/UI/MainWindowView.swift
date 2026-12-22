@@ -15,8 +15,10 @@ struct MainWindowView: View {
     /// back to the page does not bring the offer back.
     @State private var offersEnabling = true
     /// A toolbar that cannot hold an item moves it into an overflow menu. The status gives up
-    /// its words before that.
+    /// its words before that: under one width of the page, and under a greater one where
+    /// the Figma to choose is in the toolbar too.
     @State private var isToolbarTight = false
+    @State private var isToolbarTightWithChoice = false
 
     enum Page: String, CaseIterable, Identifiable {
         case home = "Figmod"
@@ -84,6 +86,10 @@ struct MainWindowView: View {
                 WelcomeView()
             }
         }
+        // The least the window can be: the toolbar still holds the status's dot and its
+        // button, and the Figma to choose where there is one (measured, on macOS 27: with
+        // "Figma Beta" chosen the three are moved into the overflow menu under 657 points).
+        .frame(minWidth: controller.hasFigmaChoice ? 660 : 620, minHeight: 420)
         // A setup opened from a file, from the Import & Export page or from Finder: the sheet
         // is on the window itself, so it shows whatever page is up.
         .sheet(item: $exchange.incoming) { setup in
@@ -175,10 +181,16 @@ struct MainWindowView: View {
             }
             .darkModeBackground(.darkModePage)
             .onGeometryChange(for: Bool.self) { $0.size.width < 520 } action: { isToolbarTight = $0 }
+            // Wider by the room the pop-up takes with its longer name in it.
+            .onGeometryChange(for: Bool.self) { $0.size.width < 635 } action: { isToolbarTightWithChoice = $0 }
             .toolbar {
                 statusItem
             }
         }
+    }
+
+    private var isStatusCompact: Bool {
+        controller.hasFigmaChoice ? isToolbarTightWithChoice : isToolbarTight
     }
 
     /// The status and its button, straight on the toolbar: on macOS 26 and later an item is
@@ -187,12 +199,12 @@ struct MainWindowView: View {
     private var statusItem: some ToolbarContent {
         if #available(macOS 26.0, *) {
             ToolbarItem(placement: .primaryAction) {
-                StatusControl(controller: controller, isCompact: isToolbarTight)
+                StatusControl(controller: controller, isCompact: isStatusCompact)
             }
             .sharedBackgroundVisibility(.hidden)
         } else {
             ToolbarItem(placement: .primaryAction) {
-                StatusControl(controller: controller, isCompact: isToolbarTight)
+                StatusControl(controller: controller, isCompact: isStatusCompact)
             }
         }
     }

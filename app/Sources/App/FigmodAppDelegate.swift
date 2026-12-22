@@ -65,8 +65,8 @@ final class FigmodAppDelegate: NSObject, NSApplicationDelegate {
             if status == .modded { self?.interfaceSettings.figmaDidLoad() }
         }
 
-        controller.confirmRestart = { [weak self] enabling in
-            await self?.ask(enabling ? .enable : .disable) ?? false
+        controller.confirmRestart = { [weak self] question in
+            await self?.ask(question) ?? false
         }
 
         hasLaunched = true
