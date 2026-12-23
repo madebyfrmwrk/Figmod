@@ -85,12 +85,18 @@ struct Plugin: Identifiable {
         }
     }
 
+    /// The version of the app that is running.
+    static let release = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+
     /// The plugin's folder, which is what `settings.json` knows it by.
     let id: String
     let name: String
     let description: String
     let authors: [Author]
     let options: [Option]
+    /// The release of the app the plugin first came in. The plugins that were there before
+    /// releases were noted have none.
+    let since: String?
     /// What the plugin does, shown on a piece of Figma: `preview.png` in its folder, made by
     /// `scripts/plugin-preview.sh`. A plugin can be without one.
     let preview: NSImage?
@@ -100,14 +106,21 @@ struct Plugin: Identifiable {
         authors.contains { $0.github.caseInsensitiveCompare(Self.project) == .orderedSame }
     }
 
-    /// The plugins the app was built with, in the order of their ids: every folder of the
-    /// bundle's `plugins` whose manifest reads. The proxy asks more of a manifest than its
-    /// reading (`proxy/figmod-plugins.js`), and `scripts/check-plugins.js` holds every plugin
-    /// in the repository to that.
+    /// Whether the plugin is new: its release is the one running. A build made before the
+    /// version is raised has the coming release's plugins as new too.
+    var isNew: Bool {
+        guard let since else { return false }
+        return since.compare(Self.release, options: .numeric) != .orderedAscending
+    }
+
+    /// The plugins the app was built with, those of the latest release first and in the order
+    /// of their ids within one: every folder of the bundle's `plugins` whose manifest reads.
+    /// The proxy asks more of a manifest than its reading (`proxy/figmod-plugins.js`), and
+    /// `scripts/check-plugins.js` holds every plugin in the repository to that.
     static let all: [Plugin] = {
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("plugins", isDirectory: true),
               let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
-        return names.sorted().compactMap { name in
+        let plugins: [Plugin] = names.compactMap { name in
             let plugin = folder.appendingPathComponent(name, isDirectory: true)
             guard name.wholeMatch(of: /[a-z0-9]+(-[a-z0-9]+)*/) != nil,
                   let data = try? Data(contentsOf: plugin.appendingPathComponent("plugin.json")),
@@ -118,8 +131,13 @@ struct Plugin: Identifiable {
                 description: manifest.description,
                 authors: manifest.authors,
                 options: manifest.options ?? [],
+                since: manifest.since,
                 preview: NSImage(contentsOf: plugin.appendingPathComponent("preview.png"))
             )
+        }
+        return plugins.sorted { one, other in
+            let order = (one.since ?? "").compare(other.since ?? "", options: .numeric)
+            return order == .orderedDescending || order == .orderedSame && one.id < other.id
         }
     }()
 
@@ -129,6 +147,7 @@ struct Plugin: Identifiable {
         let description: String
         let authors: [Author]
         let options: [Option]?
+        let since: String?
     }
 }
 

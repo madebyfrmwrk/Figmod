@@ -74,6 +74,14 @@ private struct PluginCard: View {
         VStack(alignment: .leading, spacing: 0) {
             picture
                 .aspectRatio(16 / 9, contentMode: .fit)
+                .overlay(alignment: .topTrailing) {
+                    if plugin.isNew {
+                        // A plugin's picture is dark in a light window too.
+                        NewBadge()
+                            .environment(\.colorScheme, .dark)
+                            .padding(8)
+                    }
+                }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     HStack(spacing: 4) {

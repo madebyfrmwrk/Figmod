@@ -15,6 +15,7 @@ enum OnboardingVersion {
 /// (`WelcomeShowcase`). Figmod is enabled from there, not from here.
 struct WelcomeView: View {
     @AppStorage(OnboardingVersion.userDefaultsKey) private var completedVersion = 0
+    @AppStorage(UserSettings.seenPluginsVersionKey) private var seenPluginsVersion = ""
     @State private var installedFigmas = FigmaApp.installed
 
     private static let figmaDownloadURL = URL(string: "https://www.figma.com/downloads/")!
@@ -96,6 +97,8 @@ struct WelcomeView: View {
 
             Button {
                 completedVersion = OnboardingVersion.current
+                // Someone new has no update behind them: the sidebar marks nothing as new.
+                seenPluginsVersion = Plugin.release
             } label: {
                 Text("Get started")
                     .padding(.horizontal, 60)

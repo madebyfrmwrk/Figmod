@@ -34,6 +34,9 @@ final class UserSettings: ObservableObject {
     /// Whether ⌘1 to ⌘8 in Figma count its tabs from the first after Home (`TabHotkeys`).
     nonisolated static let tabNumbersSkipHomeKey = "tabNumbersSkipHome"
 
+    /// The version of the app whose new plugins the user has seen, or begun with.
+    static let seenPluginsVersionKey = "seenPluginsVersion"
+
     /// The sections last chosen to go in an exported setup, their names with commas between.
     static let exportedSectionsKey = "exportedSections"
 }

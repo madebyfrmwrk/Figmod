@@ -9,6 +9,9 @@ struct MainWindowView: View {
     @EnvironmentObject private var controller: FigmodController
     @EnvironmentObject private var exchange: SetupExchange
     @AppStorage(OnboardingVersion.userDefaultsKey) private var completedVersion = 0
+    /// The version whose new plugins have been seen: the sidebar marks Plugins as new after
+    /// an update that brought some, until the page is opened.
+    @AppStorage(UserSettings.seenPluginsVersionKey) private var seenPluginsVersion = ""
     @State private var selection: Page? = .home
     /// Whether the Figmod page still offers to enable Figmod while it is not: until the offer
     /// is turned down, and again the next time the app is opened. Kept here, so that coming
@@ -107,12 +110,29 @@ struct MainWindowView: View {
         Binding { exchange.problem != nil } set: { if !$0 { exchange.problem = nil } }
     }
 
+    private var hasUnseenPlugins: Bool {
+        seenPluginsVersion != Plugin.release && Plugin.all.contains(where: \.isNew)
+    }
+
     private func row(_ page: Page) -> some View {
         Label {
             // The system sets the selected row in bold, which changes the label's width as
             // the selection moves. An explicit weight stops it.
             Text(page.rawValue)
                 .fontWeight(.regular)
+                // After the word and taking no room, hung from a point at the word's end:
+                // beside it in a stack, the word sat half a point lower.
+                .overlay(alignment: .trailing) {
+                    if page == .plugins, hasUnseenPlugins {
+                        Color.clear
+                            .frame(width: 0, height: 0)
+                            .overlay(alignment: .leading) {
+                                NewBadge()
+                                    .fixedSize()
+                                    .padding(.leading, 6)
+                            }
+                    }
+                }
         } icon: {
             SidebarIcon(image: page.icon)
         }
@@ -143,6 +163,9 @@ struct MainWindowView: View {
                     .padding(10)
             }
             .background(SidebarFocusRefusal())
+            .onChange(of: selection) {
+                if selection == .plugins { seenPluginsVersion = Plugin.release }
+            }
             .darkModeBackground(.darkModeSidebar)
             .toolbar(removing: .sidebarToggle)
             // Outermost on the column: applied inside `toolbar(removing:)` it is ignored.
