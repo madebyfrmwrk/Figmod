@@ -21,7 +21,7 @@ struct ToolbarPreset: Identifiable {
             summary: "Figmod’s own: every boolean and Mask a click away, with notes, history and Present.",
             toolbar: [
                 .move, .divider(1), .union, .subtract, .intersect, .exclude, .mask, .divider(2),
-                .sticky, .versionHistory, .actions, .divider(3), .present, .modes,
+                .sticky, .versionHistory, .actions, .divider(3), .libraries, .variables, .divider(4), .present,
             ],
             withoutMenus: [.move],
             withoutModes: [.draw, .motion]
