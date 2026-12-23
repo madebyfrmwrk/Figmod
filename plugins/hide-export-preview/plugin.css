@@ -1,0 +1,13 @@
+/* Hide the export preview: the Preview that Figma puts under the Export section's button, a
+ * title that opens and closes and a picture of what would be exported. The section is
+ * three things one after another (seen live, 24 December 2026): the list of export
+ * settings, the button and the preview, the last two each in a wrapper that has no box of
+ * its own. Nothing of the preview has a test id, and its picture's holder is in the page
+ * only once it has been opened. So its wrapper is told by its title, a button that says
+ * whether what it controls is open and brings up nothing: the list's buttons that say so
+ * each bring up a menu, a list or a dialog, and the list is passed over besides. With the
+ * wrapper gone the section ends under its button, with the room every row of it has.
+ */
+html[data-figmod-plugins~="hide-export-preview"]:not([data-figmod-off]) [data-testid="fullscreen-export-panel"] > :not([data-keyboard-receiver]):has(button[aria-expanded][aria-controls]:not([aria-haspopup])) {
+  display: none;
+}

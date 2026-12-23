@@ -10,6 +10,7 @@ Two to copy from:
 - [`frame-search`](frame-search): a script that adds a field and a list of its own to a panel, and a stylesheet. A search over the sizes Figma offers for a new frame.
 - [`prototype-buttons`](prototype-buttons): a script that adds two buttons of its own beside Figma’s, and a stylesheet. Present and Preview, a click each.
 - [`export-defaults`](export-defaults): a script of a few lines and four options. The format the Export section’s “+” adds, by what is selected.
+- [`hide-export-preview`](hide-export-preview): one rule. The Preview under the Export section’s button, hidden.
 - [`hide-help`](hide-help): one rule. The round “?” button over the bottom right corner, hidden.
 - [`favorite-fonts`](favorite-fonts): a script that adds a button, a list and a field of its own to Figma’s font picker, and a stylesheet that draws on Figma’s rows. Stars in the font picker, and a list of the fonts that have one.
 - [`selection-fonts`](selection-fonts): a script that reads the selection and adds a section of its own to a panel, and a stylesheet. The fonts of what is selected, in the Design panel, each with a button that selects the layers that have it.
@@ -81,6 +82,7 @@ You need not send the picture. It is made when the plugin is merged, by the peop
 | `description` | required | One sentence on what it does, for the row under the name. At most 200 characters. |
 | `authors` | required | Who wrote it: a `name` and a `github` login each. |
 | `options` | optional | The plugin’s own settings, in the order the app shows them. At most 16. |
+| `since` | optional | The Figmod release the plugin first came in, `"0.1.7"`. The app lists the plugins of later releases first, and marks as new those of the release that is running. It is written when the plugin is merged, as its picture is made: leave it out. |
 
 An option:
 

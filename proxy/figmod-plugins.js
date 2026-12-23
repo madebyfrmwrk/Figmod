@@ -25,6 +25,8 @@ const LOGIN = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
 const NAME_LENGTH = 60;
 const DESCRIPTION_LENGTH = 200;
 const OPTIONS_LENGTH = 16;
+// The Figmod release a plugin first came in, as the app's version is written.
+const RELEASE = /^\d+\.\d+(\.\d+)?$/;
 // The most a text option holds. What the user types into one is theirs, so it is held to a
 // length and to having nothing in it that is not for showing.
 const TEXT_LENGTH = 32;
@@ -113,7 +115,10 @@ function manifestProblems(manifest) {
       });
     }
   }
-  only(manifest, ['name', 'description', 'authors', 'options']).forEach((k) => problems.push('has "' + k + '", which a manifest does not'));
+  if ('since' in manifest && !(typeof manifest.since === 'string' && RELEASE.test(manifest.since))) {
+    problems.push('since must be the Figmod release the plugin first came in, as "0.1.7"');
+  }
+  only(manifest, ['name', 'description', 'authors', 'options', 'since']).forEach((k) => problems.push('has "' + k + '", which a manifest does not'));
   return problems;
 }
 
