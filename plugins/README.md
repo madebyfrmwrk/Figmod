@@ -15,6 +15,7 @@ Two to copy from:
 - [`export-formats`](export-formats): a script of one call, a stylesheet and an option, for the Mac app alone. WebP, AVIF, TIFF, BMP, HEIC and HEIF among the formats of the Export section.
 - [`export-menu`](export-menu): a stylesheet with an option, which places a menu of Figma’s by CSS anchors. A row’s format menu in the Export section, all of it in view.
 - [`hide-export-preview`](hide-export-preview): one rule. The Preview under the Export section’s button, hidden.
+- [`pinned-export`](pinned-export): one rule. The Export section held at the foot of the right panel, by `position: sticky`.
 - [`hide-help`](hide-help): one rule. The round “?” button over the bottom right corner, hidden.
 - [`favorite-fonts`](favorite-fonts): a script that adds a button, a list and a field of its own to Figma’s font picker, and a stylesheet that draws on Figma’s rows. Stars in the font picker, and a list of the fonts that have one.
 - [`selection-fonts`](selection-fonts): a script that reads the selection and adds a section of its own to a panel, and a stylesheet. The fonts of what is selected, in the Design panel, each with a button that selects the layers that have it.

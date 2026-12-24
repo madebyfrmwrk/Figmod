@@ -1,0 +1,25 @@
+/* Pinned export section: the Export section at the foot of the right panel, in view
+ * wherever the panel is scrolled to. It is the last section of the Design tab, and under
+ * a layer with much to set it is below the panel's foot, a scroll away.
+ *
+ * The panel, seen live (25 December 2026): a scroller (`#properties-panel-scroll-container`)
+ * and in it, two plain boxes down, the column the sections are in
+ * (`properties_panel--propertiesPanel`), each section in a wrapper with no box of its own.
+ * Nothing between the scroller and the section clips, scrolls or is transformed. So the
+ * section is made sticky to the scroller's foot, and nothing is moved or measured: it
+ * keeps its own room in the column, so the panel scrolls as far as it did, and scrolled
+ * to its end the section before Export ends where Export begins, with nothing under it.
+ * A panel short enough to show Export is as it was. The section is as tall as its
+ * exports make it, however many: the owner's choice over a list that scrolls.
+ *
+ * A section has no ground of its own, the column's being behind it, so this one is given
+ * the panel's. The line at its head is a shadow, which takes no room: at rest it falls
+ * on the line the section before it draws at its own foot.
+ */
+html[data-figmod-plugins~="pinned-export"]:not([data-figmod-off]) [data-testid="fullscreen-export-panel"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--color-bg);
+  box-shadow: 0 -1px 0 var(--color-border);
+}
