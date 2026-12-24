@@ -11,6 +11,7 @@ Two to copy from:
 - [`prototype-buttons`](prototype-buttons): a script that adds two buttons of its own beside Figma’s, and a stylesheet. Present and Preview, a click each.
 - [`export-defaults`](export-defaults): a script of a few lines and four options. The format the Export section’s “+” adds, by what is selected.
 - [`export-formats`](export-formats): a script of one call, a stylesheet and an option, for the Mac app alone. WebP, AVIF, TIFF, BMP, HEIC and HEIF among the formats of the Export section.
+- [`export-menu`](export-menu): a stylesheet with an option, which places a menu of Figma’s by CSS anchors. A row’s format menu in the Export section, all of it in view.
 - [`hide-export-preview`](hide-export-preview): one rule. The Preview under the Export section’s button, hidden.
 - [`hide-help`](hide-help): one rule. The round “?” button over the bottom right corner, hidden.
 - [`favorite-fonts`](favorite-fonts): a script that adds a button, a list and a field of its own to Figma’s font picker, and a stylesheet that draws on Figma’s rows. Stars in the font picker, and a list of the fonts that have one.

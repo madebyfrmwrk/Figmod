@@ -1,0 +1,20 @@
+{
+  "name": "Whole export menu",
+  "description": "Opens a row’s format menu in the Export section with every format in view, above the row or over it, where Figma cuts it short and has it scroll.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "up",
+      "type": "boolean",
+      "title": "Open upward",
+      "description": "The menu opens above the format field, against it. Off, the chosen format sits over the field, as Figma has it.",
+      "default": true
+    }
+  ],
+  "since": "0.1.7"
+}

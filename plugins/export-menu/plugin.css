@@ -1,0 +1,81 @@
+/* Whole export menu: a row's format menu in the Export section, open with every format
+ * in view.
+ *
+ * Figma opens the menu with the row's format over the row's select, and holds it there:
+ * where the window ends before the menu does, which is often, the Export section being
+ * the last of its panel, the menu is cut short and scrolls, an arrow at its foot.
+ *
+ * The menu is in an overlay of its own, far from the row (seen live, 24 December 2026): a
+ * box Figma places by a transform written on it, holding the list, whose options are told
+ * by their values and whose height Figma holds to what it measured. So the box is placed
+ * here in Figma's stead, by the select itself, which is its anchor while its menu is open,
+ * 8px before the select's start, as Figma has it. One of two ways, by the plugin's option.
+ *
+ * Upward, which is how the plugin starts: the menu is over the select and against it,
+ * its foot on the select's head, as Figma sets a menu it places whole beside its select.
+ * The Export section being at the panel's foot, the room is over it.
+ *
+ * Or over the select, as Figma has it: the chosen format on the select (measured: the
+ * option's top on the select's). Which option that is is its place among the options,
+ * each 1.5rem tall: the first unless a rule below says another. Figma's own choice is
+ * what counts, as it is what Figma goes by: a row in a format another plugin gave it is
+ * PNG to Figma. A menu that fitted is then where Figma had it.
+ *
+ * Either way the box is given the room from where it is to begin to the window's far
+ * edge, less 8px, and set at the near end of that room: where it is taller than the room,
+ * a box so set is moved to stay in the window, by as much as it takes and no more.
+ *
+ * Only while a format menu of the Export section is the one open, so that no other menu
+ * that offers PNG is given an anchor it has not got.
+ */
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off]) [data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"] {
+  anchor-name: --figmod-export-menu;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]) {
+  position: fixed !important;
+  position-anchor: --figmod-export-menu;
+  left: calc(anchor(left) - 8px) !important;
+  max-height: none !important;
+  transform: none !important;
+}
+html[data-figmod-plugins~="export-menu"][data-figmod-plugin-export-menu-up]:not([data-figmod-off]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]) {
+  top: 0 !important;
+  bottom: anchor(top) !important;
+  align-self: end;
+  margin-top: 8px;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off], [data-figmod-plugin-export-menu-up]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]) {
+  top: max(8px, calc(anchor(top) - var(--spacer-2, 8px) - var(--figmod-export-menu-before, 0rem))) !important;
+  bottom: 0 !important;
+  align-self: start;
+  margin-bottom: 8px;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off], [data-figmod-plugin-export-menu-up]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]):has(> ul > li:nth-child(2)[data-fpl-select-value][aria-selected="true"]) {
+  --figmod-export-menu-before: 1.5rem;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off], [data-figmod-plugin-export-menu-up]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]):has(> ul > li:nth-child(3)[data-fpl-select-value][aria-selected="true"]) {
+  --figmod-export-menu-before: 3rem;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off], [data-figmod-plugin-export-menu-up]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]):has(> ul > li:nth-child(4)[data-fpl-select-value][aria-selected="true"]) {
+  --figmod-export-menu-before: 4.5rem;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off], [data-figmod-plugin-export-menu-up]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]):has(> ul > li:nth-child(5)[data-fpl-select-value][aria-selected="true"]) {
+  --figmod-export-menu-before: 6rem;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off], [data-figmod-plugin-export-menu-up]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]):has(> ul > li:nth-child(6)[data-fpl-select-value][aria-selected="true"]) {
+  --figmod-export-menu-before: 7.5rem;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off], [data-figmod-plugin-export-menu-up]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]):has(> ul > li:nth-child(7)[data-fpl-select-value][aria-selected="true"]) {
+  --figmod-export-menu-before: 9rem;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off], [data-figmod-plugin-export-menu-up]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]):has(> ul > li:nth-child(8)[data-fpl-select-value][aria-selected="true"]) {
+  --figmod-export-menu-before: 10.5rem;
+}
+/* The list is as tall as its options, to the window's height at most, and has no arrows
+ * to scroll by: there is nothing of it out of sight. */
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]) > ul {
+  max-height: calc(100vh - 16px) !important;
+}
+html[data-figmod-plugins~="export-menu"]:not([data-figmod-off]):has([data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger][aria-expanded="true"]) [data-fpl-floating-overlay] div:has(> ul[role="listbox"] > li[data-fpl-select-value="PNG"]) > ul > [data-fpl-select-direction] {
+  display: none !important;
+}
