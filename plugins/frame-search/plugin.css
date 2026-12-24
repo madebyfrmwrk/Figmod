@@ -7,8 +7,11 @@
  * round it, in the colour of a selection, while it has the focus.
  * While there is something in it, Figma's own list, which is what follows, is not shown,
  * and ours is: a row a size, 32px, its name and its width and height where Figma's rows
- * have theirs, under the name of its group. What matched is in the accent's colour for
- * text. The row that Return would choose has the fill of one under the pointer.
+ * have theirs, under the name of its group. What matched is in heavier type and in the
+ * text's own colour, as a match is in the results of Figma's Find, by its rule for one
+ * (font-weight: 600, read in the page, 25 December 2026): 150 over the text's weight, which
+ * is that 600 over Figma's 450, so that it is heavier than the text where that is bolder
+ * too. The row that Return would choose has the fill of one under the pointer.
  */
 html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search][data-searching] + [role="group"] {
   display: none;
@@ -94,5 +97,6 @@ html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-fr
 }
 html[data-figmod-plugins~="frame-search"]:not([data-figmod-off]) [data-figmod-frame-search] mark {
   background: none;
-  color: var(--color-text-brand);
+  color: inherit;
+  font-weight: calc(var(--text-body-medium-font-weight, 450) + 150);
 }

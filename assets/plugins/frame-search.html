@@ -9,12 +9,15 @@
   /* The right panel with the Frame tool in hand: its heading as Figma has it (40px, read from
    * the live panel, which is 314px wide), then the plugin's field with something typed and
    * the sizes found, marked up as plugin.js makes them. The colours are Figma's own in dark
-   * mode, the accent's for text among them. */
-  html { --color-icon: #ffffff; --color-bg-secondary: #383838; --color-text-tertiary: #ffffff66; --color-text-brand: #7cc4f8; --color-border-selected: #0c8ce9; --color-icon-secondary: #ffffffb2; }
+   * mode. */
+  html { --color-icon: #ffffff; --color-bg-secondary: #383838; --color-text-tertiary: #ffffff66; --color-border-selected: #0c8ce9; --color-icon-secondary: #ffffffb2; }
   .panel { width: 314px; }
   h2 { height: 40px; margin: 0; padding-left: 16px; font: inherit; font-weight: 550; line-height: 40px; }
   /* The field as it is while typed in: the text, and no placeholder. */
   [data-figmod-frame-search] .typed { flex: 1; }
+  /* What matched is drawn heavier here than the plugin has it (600), so that it reads on a
+   * small card. */
+  [data-figmod-frame-search] mark { font-weight: 800 !important; }
 </style>
 
 <div class="panel">

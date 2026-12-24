@@ -7,7 +7,7 @@
 // typed: each word is looked for in a size's name, and one that is figures, three or more,
 // in its width and height too ("1920", "402x874"); a size is found when all of them are.
 // Fewer figures are part of a name ("iphone 16"), and would be in nearly every size. What is found is listed under the
-// field, group by group, in place of Figma's list, with what matched in the accent colour.
+// field, group by group, in place of Figma's list, with what matched in heavier type.
 //
 // The sizes come from Figmod as words and numbers (figmod.framePresets), and choosing one,
 // by a click or by Return on the one marked, has Figma make the frame as a click on its own
