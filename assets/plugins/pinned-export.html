@@ -12,7 +12,8 @@
    * with 12px under it and a line at its foot, a heading 40px and a row 32px. */
   /* The picture is the panel's foot, and ends there: nothing runs off it to fade. */
   html::after { display: none; }
-  .scroller { width: 314px; height: 180px; overflow: hidden; }
+  /* As wide as the picture, 6px over the panel's 314px, so that neither ground ends short of its edge. */
+  .scroller { width: 320px; height: 180px; overflow: hidden; background: #1f1f1f; }
   .column { display: flex; flex-direction: column; padding-bottom: 50px; }
   .wrapper { display: contents; }
   .section { position: relative; padding-bottom: 12px; border-bottom: 1px solid var(--color-border); }
@@ -35,6 +36,10 @@
   .export { left: 16px; top: 4px; box-sizing: border-box; width: 282px; height: 24px; border: 1px solid var(--color-border); border-radius: 5px; line-height: 22px; text-align: center; }
   /* What is further down the panel than the picture shows, for Export to be held over. */
   .rest { height: 240px; }
+  /* The picture's own, to say at a glance that the section is held over what scrolls: what is
+   * behind it is a little darker than the panel, and the row there fades as it goes under
+   * the section's line. The plugin draws neither. */
+  [data-testid="fullscreen-export-panel"]::before { content: ""; position: absolute; inset: auto 0 100%; height: 36px; border-bottom: 1px solid var(--color-border); background: linear-gradient(to bottom, transparent, #1f1f1f); }
 </style>
 
 <svg width="0" height="0" style="position: absolute">
