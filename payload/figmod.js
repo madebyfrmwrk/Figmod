@@ -1349,6 +1349,13 @@
   // layer's arrow expands that one with all that is in it, and only on the user's own press
   // of a key or a button.
   //
+  // figmod.fourCorners(on) has Figma show a field for each of the four corners in the
+  // Appearance section, or the one field alone, as its own button there does.
+  // figmod.cornerSmoothing() is how smooth the corners of the selected layers are, and
+  // figmod.setCornerSmoothing(value, commit) has Figma give them a smoothness, as its own
+  // window for it does, and only while the user presses a key or a button. It changes
+  // the selected layers, as chooseFont does, and by Figma's own call.
+  //
   // figmod.framePresets() is the list of sizes Figma offers for a new frame while its Frame
   // tool is the one in hand, every group of them, open or not: [{ group, name, width,
   // height }], or null while the list is not in the page. figmod.chooseFramePreset(n) has
@@ -1656,6 +1663,89 @@
       if (!page || !helpers || !engine || typeof helpers.setExpandedRecursive !== 'function' || typeof engine.commit !== 'function') return false;
       helpers.setExpandedRecursive(page.guid, true);
       engine.commit();
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---- the Appearance section's corners ----
+  // Under Corner radius the Appearance section has a button that shows a field for each of
+  // the four corners, and with those a button that opens a window with how smooth the
+  // corners are. Both are had here without the buttons.
+  //
+  // Whether the four fields show Figma's button keeps in two places, read in its code: in
+  // the engine, for the file (Fullscreen's setCornerRadiusToolPreferencesForFile), which is
+  // read again as the selection changes, and in the panel's own state, which the button is
+  // handed the setter of (setRectangleCornerToolIndependentActive). A click sets both. It is
+  // the panel's and no layer's: read with a layer selected while the button was pressed,
+  // nothing of the layer changed.
+  //
+  // How smooth the corners are is a layer's cornerSmoothing, from 0 to 1, a getter. Figma's
+  // window writes it by one call, updateSelectionProperties of the page's own handle on the
+  // engine (window._fullscreen_), with shouldCommit 0 while its slider is dragged and 1 as it
+  // is let go, so that a drag is one step to undo.
+
+  // Whether the user holds a button of the pointer down: a slider is dragged for longer
+  // than the browser counts a press as just made. The release is still held for what it
+  // asks itself, and over once it has been heard. The window losing the focus ends it too,
+  // heard on the window alone: a field's own loss of focus, which a press on a slider
+  // brings, is not that.
+  var holding = false;
+  function letGo() {
+    setTimeout(function () { holding = false; }, 0);
+  }
+  window.addEventListener('pointerdown', function (event) { if (event.isTrusted) holding = true; }, true);
+  window.addEventListener('pointerup', letGo, true);
+  window.addEventListener('pointercancel', letGo, true);
+  window.addEventListener('blur', letGo);
+
+  // Has Figma show the four corners' fields, or the one field alone, as its own button
+  // does, and says whether it was asked to. Only where that button is in the page and can be
+  // pressed.
+  function fourCorners(on) {
+    try {
+      var button = document.querySelector('[data-testid="appearance-panel"] [data-testid="individual-corners-toggle-button"]');
+      var engine = bindings && bindings.Fullscreen;
+      if (!button || button.getAttribute('aria-disabled') === 'true' || !engine || typeof engine.setCornerRadiusToolPreferencesForFile !== 'function') return false;
+      for (var fiber = fiberOf(button), up = 0; fiber && up < 12; fiber = fiber.return, up++) {
+        var set = fiber.memoizedProps && fiber.memoizedProps.setRectangleCornerToolIndependentActive;
+        if (typeof set !== 'function') continue;
+        engine.setCornerRadiusToolPreferencesForFile(!!on);
+        set(!!on);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  // { value, mixed }: how smooth the corners of the selected layers are, from 0 to 1, and
+  // whether they differ, where the value is 0. Null where nothing is selected, or there is
+  // no editor.
+  function cornerSmoothing() {
+    try {
+      var get = figmaScene(), graph = get && get();
+      if (!graph) return null;
+      var layers = graph.getDirectlySelectedNodes(), value = null;
+      for (var i = 0; i < layers.length && i < LAYERS; i++) {
+        var smooth = layers[i].cornerSmoothing;
+        if (typeof smooth !== 'number') continue;
+        if (value !== null && smooth !== value) return { value: 0, mixed: true };
+        value = smooth;
+      }
+      return value === null ? null : { value: value, mixed: false };
+    } catch (e) { return null; }
+  }
+
+  // Has Figma give the selected layers' corners a smoothness, from 0 to 1, as its own
+  // window does, and says whether it was asked to. Committed or not, as the caller says: not
+  // while a slider is dragged, and at its end. Only while the user presses: has just pressed
+  // a key or a button, or holds one down.
+  function setCornerSmoothing(value, commit) {
+    try {
+      if (typeof value !== 'number' || !(value >= 0 && value <= 1)) return false;
+      if (!holding && !(navigator.userActivation && navigator.userActivation.isActive)) return false;
+      var page = window._fullscreen_;
+      if (!bindings || !page || typeof page.updateSelectionProperties !== 'function') return false;
+      page.updateSelectionProperties({ cornerSmoothing: Math.round(value * 100) / 100 }, { shouldCommit: commit ? 1 : 0 });
       return true;
     } catch (e) { return false; }
   }
@@ -2365,6 +2455,9 @@
       show: function (view) { return plugin.running ? show(view) : false; },
       canExpandLayers: function () { return plugin.running ? canExpandLayers() : null; },
       expandLayers: function () { return plugin.running ? expandLayers() : false; },
+      fourCorners: function (on) { return plugin.running ? fourCorners(on) : false; },
+      cornerSmoothing: function () { return plugin.running ? cornerSmoothing() : null; },
+      setCornerSmoothing: function (value, commit) { return plugin.running ? setCornerSmoothing(value, commit) : false; },
       framePresets: function () { return plugin.running ? framePresets() : null; },
       chooseFramePreset: function (n) { return plugin.running ? chooseFramePreset(n) : false; },
       chooseFont: function (family) { return plugin.running ? chooseFont(family) : false; },

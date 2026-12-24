@@ -1,0 +1,193 @@
+/* Corner settings up front: the Appearance section with neither of its corner buttons, its
+ * rows as wide as the section, and the slider plugin.js puts under them.
+ *
+ * A row there is a grid: two fields, 8px apart, and a third column of 24px for a button,
+ * with 16px before and 8px after. The first row has the button that shows the four corners'
+ * fields, the row of the lower two corners has the one that opens Figma's window for how
+ * smooth the corners are, and the row between them has an empty place. With the buttons
+ * not shown the three have two columns and 16px after, as before.
+ *
+ * Figma's button for the four corners is not shown unless plugin.js has left it to the
+ * user, which it marks. Its button for the window is not shown where our slider is, which
+ * is the element after its row.
+ *
+ * The slider and its field are those of Figma's window, by its own rules, read in the page:
+ * a track of 16px with the thumb's width to spare at its ends, the part up to the thumb
+ * in the brand's colour, a dot at iOS's smoothness and the word under it, and a field of
+ * 44px, 6px on. The thumb is white, and a ring once it is off nothing. Where it is comes
+ * from a variable plugin.js sets on the whole (--figmod-corner-settings-at).
+ */
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-testid="appearance-panel"] fieldset > div:has([data-testid="individual-corners-toggle-button"]:not([data-figmod-corner-settings])),
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-testid="appearance-panel"] div:has(+ [data-figmod-corner-settings]) > fieldset > div:has(> [data-testid="cornerSmoothingToggle"]) {
+  display: none;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-testid="appearance-panel"] fieldset:has([data-testid="layer-opacity-input"]):not(:has([data-testid="cornerSmoothingToggle"], [data-testid="individual-corners-toggle-button"][data-figmod-corner-settings])),
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-testid="appearance-panel"] div:has(+ [data-figmod-corner-settings]) > fieldset,
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-testid="appearance-panel"] div:has(+ div + [data-figmod-corner-settings]) > fieldset {
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas: "label1 label2" "input1 input2";
+  padding-right: 16px;
+}
+
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings=""] {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  column-gap: 6px;
+  align-items: center;
+  padding: 0 16px 1px;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="label"] {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  color: var(--color-text-secondary);
+  font-family: var(--text-body-small-strong-font-family);
+  font-size: var(--text-body-small-strong-font-size);
+  font-weight: var(--text-body-small-strong-font-weight);
+  letter-spacing: var(--text-body-small-strong-letter-spacing);
+  line-height: var(--text-body-small-strong-line-height);
+}
+
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="slider"] {
+  position: relative;
+  height: 16px;
+  margin: 8px;
+  outline: 0;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="slider"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  border-radius: var(--radius-full, 9999px);
+  outline: 1px solid var(--color-bordertranslucentstrong);
+  outline-offset: -1px;
+  background: var(--color-bg-secondary);
+}
+/* The room round the track that a press still counts in, as Figma's slider has it. */
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="slider"]::after {
+  content: "";
+  position: absolute;
+  inset: -4px -12px;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="slider"] > i {
+  position: absolute;
+  pointer-events: none;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="range"] {
+  left: 0;
+  right: calc(100% - var(--figmod-corner-settings-at, 0%));
+  height: 100%;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="range"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  border-radius: var(--radius-full, 9999px);
+  outline: 1px solid var(--color-bordertranslucent);
+  outline-offset: -1px;
+  background: var(--color-bg-brand);
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="hint"] {
+  left: 60%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-full, 9999px);
+  background: var(--color-icon-tertiary);
+  transform: translate(-50%, -50%);
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="thumb"] {
+  left: var(--figmod-corner-settings-at, 0%);
+  top: 0;
+  width: 16px;
+  height: 16px;
+  transform: translateX(-50%);
+}
+/* The thumb's shadow, and the thumb. */
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="thumb"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px 2px 0;
+  border-radius: var(--radius-full, 9999px);
+  box-shadow: var(--elevation-300);
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="thumb"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 0 solid var(--color-icon-onbrand);
+  border-radius: var(--radius-full, 9999px);
+  background: var(--color-icon-onbrand);
+  box-shadow: 0 0 0 1px var(--color-controlknoboffoutline), inset 0 0 0 1px transparent;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="slider"][data-modified] > [data-figmod-corner-settings="thumb"]::after {
+  border-width: 4px;
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--color-controlknoboffoutline), inset 0 0 0 1px var(--color-controlknoboffoutline);
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="slider"]:focus-visible > [data-figmod-corner-settings="thumb"]::after {
+  inset: -2px;
+  outline: 1px solid var(--color-border-selected);
+  outline-offset: -2px;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="slider"][data-modified]:focus-visible > [data-figmod-corner-settings="thumb"]::after {
+  border-width: 6px;
+}
+/* Layers whose corners differ: no thumb, and nothing filled. */
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="slider"][data-mixed] > :is([data-figmod-corner-settings="range"], [data-figmod-corner-settings="thumb"]) {
+  opacity: 0;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="slider"][data-mixed]:focus-visible {
+  outline: 1px solid var(--color-border-selected);
+  outline-offset: 1px;
+  border-radius: var(--radius-full, 9999px);
+}
+
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="field"] {
+  box-sizing: border-box;
+  width: 44px;
+  height: var(--spacer-4, 24px);
+  margin: 0;
+  padding: 0 0 0 7px;
+  border: 1px solid var(--color-bg-secondary);
+  border-radius: var(--radius-medium, 5px);
+  outline: 0;
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  font-family: var(--text-body-medium-font-family);
+  font-size: var(--text-body-medium-font-size);
+  font-weight: var(--text-body-medium-font-weight);
+  letter-spacing: var(--text-body-medium-letter-spacing);
+  line-height: var(--text-body-medium-line-height);
+  cursor: default;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="field"]:focus {
+  border-color: var(--color-border-selected);
+  outline: 1px solid var(--color-border-selected);
+  outline-offset: -2px;
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="field"]::selection {
+  background-color: var(--color-texthighlight);
+}
+
+/* The word, under the dot: 3px below the track, as in Figma's window. */
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="ios"] {
+  grid-column: 1;
+  justify-self: start;
+  margin: -5px 0 0 calc(8px + (100% - 16px) * 0.6);
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--color-text-tertiary);
+  font-family: var(--text-body-medium-font-family);
+  font-size: var(--text-body-medium-font-size);
+  font-weight: var(--text-body-medium-font-weight);
+  letter-spacing: var(--text-body-medium-letter-spacing);
+  line-height: 16px;
+  cursor: default;
+  transform: translateX(-50%);
+}
+html[data-figmod-plugins~="corner-settings"]:not([data-figmod-off]) [data-figmod-corner-settings="ios"]:focus-visible {
+  outline: 1px solid var(--color-border-selected);
+}

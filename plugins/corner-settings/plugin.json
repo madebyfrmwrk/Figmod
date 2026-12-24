@@ -1,0 +1,11 @@
+{
+  "name": "Corner settings up front",
+  "description": "Shows a field for each corner and the corner smoothing slider in the Appearance section at all times, where Figma keeps each behind a button.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "since": "0.1.8"
+}
