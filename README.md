@@ -82,29 +82,30 @@ Smaller additions to Figma, each turned on by itself on the app’s Plugins page
   <tr>
     <td width="33%" valign="top"><img alt="Stroke and Effects collapsed over an open Selection colors section" src="plugins/collapsible-sections/preview.png"><br><b>Collapsible sections</b><br>Click a section’s title in the right panel to collapse it, and again to expand it. What you collapsed stays collapsed in every file.</td>
     <td width="33%" valign="top"><img alt="The Export section with a row set to SVG" src="plugins/export-defaults/preview.png"><br><b>Export defaults</b><br>The Export section’s “+” adds the format and size you choose for what is selected, where Figma always adds PNG at 1x.</td>
-    <td width="33%" valign="top"><img alt="The font picker with a star beside each font" src="plugins/favorite-fonts/preview.png"><br><b>Favorite fonts</b><br>Star fonts in the font picker, and see only the ones you starred.</td>
+    <td width="33%" valign="top"><img alt="A row’s format menu with WebP, AVIF and more after Figma’s own" src="plugins/export-formats/preview.png"><br><b>Extended export options</b><br>Adds WebP, AVIF, TIFF, BMP, HEIC and HEIF to the formats of the Export section. With the Figmod app only.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="The font picker with a star beside each font" src="plugins/favorite-fonts/preview.png"><br><b>Favorite fonts</b><br>Star fonts in the font picker, and see only the ones you starred.</td>
     <td width="33%" valign="top"><img alt="A search for “iphone 16” over the sizes for a new frame" src="plugins/frame-search/preview.png"><br><b>Frame size search</b><br>A search over the sizes Figma offers for a new frame, in every group at once, by name or by size.</td>
     <td width="33%" valign="top"><img alt="The Export section with its Preview under the button" src="plugins/hide-export-preview/preview.png"><br><b>Hide the export preview</b><br>Takes the Preview out from under the Export section’s button in the right panel. The export settings and the button stay.</td>
-    <td width="33%" valign="top"><img alt="The help button over the last rows of the Design panel" src="plugins/hide-help/preview.png"><br><b>Hide the help button</b><br>Takes the round “?” button off the bottom right of the editor and of Home. Help stays in Figma’s Help menu.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="The help button over the last rows of the Design panel" src="plugins/hide-help/preview.png"><br><b>Hide the help button</b><br>Takes the round “?” button off the bottom right of the editor and of Home. Help stays in Figma’s Help menu.</td>
     <td width="33%" valign="top"><img alt="The Layers panel with lines joining nested layers" src="plugins/layer-guides/preview.png"><br><b>Layer indent guides</b><br>Lines in the Layers panel that show how deep each layer is nested.</td>
     <td width="33%" valign="top"><img alt="A tooltip with the whole of a long layer name" src="plugins/layer-names/preview.png"><br><b>Full layer names</b><br>Point at a layer whose name runs out of the Layers panel to see all of it.</td>
-    <td width="33%" valign="top"><img alt="A locked layer and a hidden one, tinted in the Layers panel" src="plugins/layer-states/preview.png"><br><b>Hidden and locked layers</b><br>Marks the layers that are hidden or locked in the Layers panel, so they are easy to spot.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="A locked layer and a hidden one, tinted in the Layers panel" src="plugins/layer-states/preview.png"><br><b>Hidden and locked layers</b><br>Marks the layers that are hidden or locked in the Layers panel, so they are easy to spot.</td>
     <td width="33%" valign="top"><img alt="“3 words · 18 characters” over the toolbar, for a selected text layer" src="plugins/letter-count/preview.png"><br><b>Letter count</b><br>Counts the words and characters of the text you select, or of all the text in what you select.</td>
     <td width="33%" valign="top"><img alt="A bar along the foot of the open tab" src="plugins/memory-meter/preview.png"><br><b>Memory meter</b><br>Shows on a file’s tab how much of its memory is used, long before Figma warns that it is running out.</td>
-    <td width="33%" valign="top"><img alt="Present and Preview as two buttons beside Share" src="plugins/prototype-buttons/preview.png"><br><b>Present and Preview buttons</b><br>Present and Preview at the top of the right panel as buttons of their own, in place of Figma’s play button.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="Present and Preview as two buttons beside Share" src="plugins/prototype-buttons/preview.png"><br><b>Present and Preview buttons</b><br>Present and Preview at the top of the right panel as buttons of their own, in place of Figma’s play button.</td>
     <td width="33%" valign="top"><img alt="A tooltip over a button of the right panel" src="plugins/quiet-panel/preview.png"><br><b>No tooltips in the right panel</b><br>Stops the tooltips that come up over the right panel’s controls. Tooltips everywhere else stay.</td>
     <td width="33%" valign="top"><img alt="A Selection fonts section that lists three fonts" src="plugins/selection-fonts/preview.png"><br><b>Selection fonts</b><br>Lists the fonts used in what you select, in the Design panel, and selects the layers that use one.</td>
-    <td width="33%" valign="top"><img alt="⌘ and D shown in a corner of the canvas" src="plugins/show-keys/preview.png"><br><b>Show keys</b><br>Shows each shortcut and click as you make it, for anyone watching your screen.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="⌘ and D shown in a corner of the canvas" src="plugins/show-keys/preview.png"><br><b>Show keys</b><br>Shows each shortcut and click as you make it, for anyone watching your screen.</td>
     <td width="33%" valign="top"><img alt="Tabs with their teams’ pictures before their names" src="plugins/team-tabs/preview.png"><br><b>Team pictures in tabs</b><br>Shows the team’s picture on each tab, to tell files of different teams apart.</td>
     <td width="33%" valign="top"><img alt="The Variables window with every other row shaded" src="plugins/variable-stripes/preview.png"><br><b>Striped variables</b><br>Shades every other row of the Variables window, so a value is easier to follow across to its name.</td>
   </tr>

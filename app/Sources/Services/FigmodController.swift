@@ -314,6 +314,8 @@ private final class ProxyEngine: @unchecked Sendable {
     private var proxy: Process?
     /// The proxy's standard input, which it is told things down: nobody else can write to it.
     private var proxyInput: FileHandle?
+    /// What the proxy has said that does not yet end in a line's end.
+    private var proxyOutput = Data()
 
     // MARK: - Locations
 
@@ -342,6 +344,7 @@ private final class ProxyEngine: @unchecked Sendable {
         env: [String: String]? = nil,
         wait: Bool = false,
         input: Pipe? = nil,
+        output: Pipe? = nil,
         whenDone: (@Sendable (Process) -> Void)? = nil
     ) -> Process? {
         let process = Process()
@@ -349,6 +352,7 @@ private final class ProxyEngine: @unchecked Sendable {
         process.arguments = args
         process.terminationHandler = whenDone
         if let input { process.standardInput = input }
+        if let output { process.standardOutput = output }
         if let env {
             var merged = ProcessInfo.processInfo.environment
             for (key, value) in env { merged[key] = value }
@@ -428,6 +432,14 @@ private final class ProxyEngine: @unchecked Sendable {
         // A proxy that has gone leaves a pipe nobody reads, and writing to one ends the
         // writer unless it has said it would sooner be told.
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        // What the proxy says is its log, but for the lines that ask where an export goes.
+        let output = Pipe()
+        proxyOutput = Data()
+        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let said = handle.availableData
+            guard !said.isEmpty else { return handle.readabilityHandler = nil }
+            self?.queue.async { self?.hear(said) }
+        }
         // The proxy takes any free port and points Figma at it, so none can be taken already.
         proxy = run(node.path, [proxyScript.path,
                            "--ignore-certificate-errors-spki-list=\(spkiPin())",
@@ -441,7 +453,8 @@ private final class ProxyEngine: @unchecked Sendable {
             "FIGMOD_SETTINGS": InterfaceSettings.fileURL.path,
             "FIGMOD_FIGMA": executable.path,
             "FIGMOD_LAUNCHER": launcher.path,
-        ], input: input, whenDone: { [weak self] process in
+            "FIGMOD_APP": "1",
+        ], input: input, output: output, whenDone: { [weak self] process in
             guard let self else { return }
             queue.async { self.proxyExited(process) }
         })
@@ -506,6 +519,32 @@ private final class ProxyEngine: @unchecked Sendable {
         }
     }
 
+    /// What the proxy said, a line at a time: a line that asks where an export goes is
+    /// answered, and any other is the proxy's log, passed on as it was.
+    private func hear(_ said: Data) {
+        proxyOutput.append(said)
+        while let end = proxyOutput.firstIndex(of: 0x0A) {
+            let line = proxyOutput[proxyOutput.startIndex..<end]
+            proxyOutput.removeSubrange(proxyOutput.startIndex...end)
+            if let asked = try? JSONDecoder().decode(ExportAsked.self, from: line) {
+                place(asked.save)
+            } else {
+                FileHandle.standardOutput.write(line + [0x0A])
+            }
+        }
+    }
+
+    /// Has the user say where an export goes, and tells the proxy: the place, or none.
+    private func place(_ asked: ExportAsked.Save) {
+        DispatchQueue.main.async {
+            let place = ExportSaver.place(for: asked.names)
+            self.queue.async {
+                guard let answer = try? JSONSerialization.data(withJSONObject: ["saved": asked.id, "path": place?.path as Any? ?? NSNull()]) else { return }
+                try? self.proxyInput?.write(contentsOf: answer + [0x0A])
+            }
+        }
+    }
+
     /// Tells the proxy to have Figma show a tab: a line of JSON, the tab's number and the
     /// frame of the window it is wanted in, as the system has it.
     func showTab(_ number: Int, inWindow frame: CGRect) {
@@ -525,6 +564,17 @@ private final class ProxyEngine: @unchecked Sendable {
             stopProxy()
         }
     }
+}
+
+/// What the proxy asks when it has an export to save: the files' names, and a number to
+/// answer by.
+private struct ExportAsked: Decodable {
+    struct Save: Decodable {
+        let id: Int
+        let names: [String]
+    }
+
+    let save: Save
 }
 
 extension URL {

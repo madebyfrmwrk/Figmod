@@ -1362,6 +1362,12 @@
   // '1080h'), or none. It is the one thing a plugin can have changed in what is written to a
   // document, and it is Figma that writes it, on the user's own click (see the Export
   // panel, below).
+  //
+  // figmod.exportFormats({ formats, quality }) has the Export section offer formats Figma
+  // has none of, where there is a Mac app to save them: those named of 'webp', 'avif',
+  // 'tiff', 'bmp', 'heic' and 'heif', at that quality, 1 to 100, for the ones that have one. A row in one of them is a PNG
+  // row in the file, marked by its suffix, and that is written by Figma, on the user's own
+  // choice in the row's menu.
   var plugins = {};
   // Figma's own way to the scene, once found, and when it was last looked for. Not looked for
   // until the engine is up: the module loader gives up for the page if asked before then.
@@ -1926,6 +1932,347 @@
     findExports();
   }
 
+  // ---- exports in formats Figma has none of ----
+  // Figma exports PNG, JPG, SVG and PDF. A plugin can have it export WebP, AVIF, TIFF, BMP,
+  // HEIC and HEIF too, where the Mac app runs the proxy: the proxy says which of them this
+  // Mac can write, and none where there is no app to save them.
+  //
+  // What a row exports is a closed list in the file, and Figma's code throws at any other.
+  // So such a row is a PNG row in the file, and its suffix says the rest: a PNG row whose
+  // suffix ends ".webp" is a WebP row. The suffix is the one thing of a PNG row Figma keeps
+  // as it was written, and it goes where the row goes. Without Figmod the row exports
+  // "name.webp.png".
+  //
+  // The saving (seen live, 24 December 2026). The engine hands every file of an export to
+  // the app object Figma keeps at window._fullscreen_, by desktopAppQueueFileForWriting
+  // (name, bytes), and then calls desktopAppWriteFiles once, looking both up on the object
+  // at each call. Figma's desktop app saves a file only under one of its own extensions,
+  // so a file in another format cannot go that way. Both functions are stood in for: a
+  // run's files are held, and where none is marked they are handed to Figma's own as they
+  // came. Where one is, every file of the run goes to the proxy, a marked one in its
+  // format, and the Mac app asks once where they all go. WebP is made here, by the canvas,
+  // which is the one thing on a Mac that writes it; the rest the proxy makes from the PNG.
+  // What cannot be made or saved is handed to Figma as it came, under Figma's name.
+  //
+  // The menu (seen live, the same day). A row's format menu is written out in Figma's code,
+  // with no list to add to. It opens as a listbox in an overlay, Figma's options and after
+  // them two scroll arrows, and the formats are put between: copies of Figma's own option,
+  // with none of React's handlers, lit under the pointer by Figma's own rule. Choosing one
+  // is one write, made by the rows' own list, by the function its rows' own controls write
+  // with: the row as PNG, as Figma's own change of format makes one, with the mark on its
+  // suffix. One step to undo. Figma's own PNG on a marked row changes nothing by itself,
+  // the row being PNG already, so that choice takes the mark off here.
+  //
+  // What Figma writes afterwards goes through the panel's onExportChange, and is tidied
+  // there in the same write: a row Figma turned to another format loses its mark, and the
+  // "@2x" before a mark follows a change of scale, as Figma has a suffix of its own follow.
+  var FORMATS = { webp: 'WebP', avif: 'AVIF', tiff: 'TIFF', bmp: 'BMP', heic: 'HEIC', heif: 'HEIF' };
+  var FORMAT = 'data-figmod-export-format';
+  // What Figma's app saves that the proxy can take with the rest of a run, as it is.
+  var FORMATS_KEPT = /\.(png|jpg|svg|pdf)$/;
+  var formatsOffered = (Array.isArray(CONFIG.exports) ? CONFIG.exports : []).filter(function (format) { return FORMATS.hasOwnProperty(format); });
+  var FORMAT_MARK = new RegExp('\\.(' + Object.keys(FORMATS).join('|') + ')$', 'i');
+  // A marked row's file as Figma names it: the suffix, the number Figma gives a second file
+  // of a name where it counts them after the suffix, and Figma's extension.
+  var FORMAT_FILE = new RegExp('\\.(' + Object.keys(FORMATS).join('|') + ')(-\\d+)?\\.png$', 'i');
+  // What a running plugin has asked for, while one has: { formats, quality }, the formats a
+  // row's menu is to offer and the quality, 1 to 100. A format this Mac writes that is not
+  // among them is still a row's that has it, and is saved as it.
+  var formatsWanted = null, formatsWatch = null, formatsAsked = false;
+
+  function formatOf(suffix) {
+    var read = FORMAT_MARK.exec(typeof suffix === 'string' ? suffix : '');
+    return read && formatsOffered.indexOf(read[1].toLowerCase()) >= 0 ? read[1].toLowerCase() : null;
+  }
+
+  // A file of a run as it is to be saved: under its own name in the format it has, or, for
+  // a marked one, under the name without Figma's extension, in the format marked.
+  function formatFile(name, bytes) {
+    var read = FORMAT_FILE.exec(name), format = read && read[1].toLowerCase();
+    if (!read || formatsOffered.indexOf(format) < 0) return { name: name, bytes: bytes, format: null };
+    return { name: name, bytes: bytes, format: format, as: name.slice(0, read.index) + (read[2] || '') + '.' + format };
+  }
+
+  // The colour space a PNG is in, as a canvas names it: Display P3 where its profile says
+  // so by name, which a PNG has before its pixels.
+  function pngSpace(bytes) {
+    for (var at = 8; at + 12 <= bytes.length;) {
+      var length = (bytes[at] << 24 | bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3]) >>> 0;
+      var type = String.fromCharCode(bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]);
+      if (type === 'IDAT') break;
+      if (type === 'iCCP') return /p3/i.test(String.fromCharCode.apply(null, bytes.subarray(at + 8, at + 8 + Math.min(length, 79)))) ? 'display-p3' : 'srgb';
+      at += 12 + length;
+    }
+    return 'srgb';
+  }
+
+  // A PNG as WebP, by the canvas: without loss at the best quality, and not at all past
+  // the 16383 pixels a side WebP has, where the canvas would cut the picture short.
+  function webp(bytes, quality) {
+    return createImageBitmap(new Blob([bytes], { type: 'image/png' })).then(function (picture) {
+      if (picture.width > 16383 || picture.height > 16383) throw new Error('too large for WebP');
+      var canvas = document.createElement('canvas');
+      canvas.width = picture.width;
+      canvas.height = picture.height;
+      canvas.getContext('2d', { colorSpace: pngSpace(bytes) }).drawImage(picture, 0, 0);
+      picture.close();
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (made) { return made && made.type === 'image/webp' ? resolve(made) : reject(new Error('no WebP')); }, 'image/webp', quality / 100);
+      });
+    });
+  }
+
+  // Hands a run's files to the proxy and has them saved. Resolves once they are, or the
+  // user has turned the saving down, and rejects where they could not be.
+  function saveFormats(files, quality) {
+    var batch = (Math.random().toString(36) + Math.random().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 16);
+    var sent = function (path, body) {
+      return fetch(base + path, { method: 'POST', body: body }).then(function (answer) { if (!answer.ok) throw new Error('refused'); });
+    };
+    return Promise.all(files.map(function (file) {
+      var made = file.format === 'webp' ? webp(file.bytes, quality) : Promise.resolve(file.bytes);
+      var format = file.format || /[^.]+$/.exec(file.name)[0];
+      return made.then(function (body) {
+        // Sent as bytes of no type: a body that names one, as the canvas's WebP does, has
+        // the browser ask the proxy's leave before it sends, and the proxy answers no such
+        // question.
+        return sent('/__figmod/export?batch=' + batch + '&name=' + encodeURIComponent(file.as || file.name) + '&format=' + format + '&quality=' + quality, new Blob([body]));
+      });
+    })).then(function () { return sent('/__figmod/export/save?batch=' + batch); });
+  }
+
+  // Stands in for the two functions the engine hands an export's files to, once, on the
+  // object Figma keeps. With no plugin asking, each call is Figma's own.
+  function hookFunnel() {
+    var app = window._fullscreen_;
+    if (!app || typeof app.desktopAppQueueFileForWriting !== 'function' || typeof app.desktopAppWriteFiles !== 'function' || app.desktopAppWriteFiles.figmod) return;
+    var queue = app.desktopAppQueueFileForWriting, write = app.desktopAppWriteFiles, held = [];
+    var figmas = function (files) {
+      files.forEach(function (file) { queue.call(app, file.name, file.bytes); });
+      write.call(app);
+    };
+    app.desktopAppQueueFileForWriting = function (name, bytes) {
+      if (!formatsWanted || typeof name !== 'string' || !(bytes instanceof Uint8Array)) return queue.apply(this, arguments);
+      // A copy: the bytes are the engine's own, and are read here after it has moved on.
+      held.push(formatFile(name, new Uint8Array(bytes)));
+    };
+    app.desktopAppWriteFiles = function () {
+      var files = held, quality = formatsWanted && formatsWanted.quality;
+      held = [];
+      if (!files.length) return write.apply(this, arguments);
+      // A run with nothing marked in it, or with something in it the proxy does not take,
+      // is Figma's to save.
+      var ours = quality && files.some(function (file) { return file.format; }) &&
+        files.every(function (file) { return file.format || FORMATS_KEPT.test(file.name); });
+      if (!ours) return figmas(files);
+      saveFormats(files, quality).catch(function () { figmas(files); });
+    };
+    app.desktopAppWriteFiles.figmod = true;
+  }
+
+  // The row a format select is in: Figma's list of the rows, the row's place in it and its
+  // export as the list has it now. The list is a component of Figma's, found from the
+  // select by React's records, whose instance writes one row by onPropertyChange, as each
+  // of its rows' own controls does. The export is taken from the instance and the place
+  // from the page, not from React's record of the row: React keeps two records of each
+  // thing, and the one an element leads to can be the older, with the row as it was.
+  function exportRow(trigger) {
+    var grid = trigger.closest('[data-fpl-grid-root]'), at = trigger.closest('[data-fpl-grid-row]');
+    var index = grid && at ? [].indexOf.call(grid.querySelectorAll('[data-fpl-grid-row]'), at) : -1;
+    var key = Object.keys(trigger).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
+    for (var fiber = key && trigger[key], up = 0; fiber && up < 80; fiber = fiber.return, up++) {
+      var list = fiber.stateNode;
+      if (!list || typeof list.onPropertyChange !== 'function' || !list.props) continue;
+      var rows = list.props.propertyList;
+      if (list.props.disablePropertyMutations || !Array.isArray(rows) || rows.length !== grid.querySelectorAll('[data-fpl-grid-row]').length) return null;
+      return rows[index] && typeof rows[index] === 'object' ? { list: list, index: index, setting: rows[index] } : null;
+    }
+    return null;
+  }
+
+  // What Figma's select keeps for its menu, from its trigger: the functions that choose
+  // and that close it. Only of a format select of the Design panel's Export section,
+  // which Figma names: Dev Mode's has another name, and keeps its rows elsewhere.
+  function formatSelect(trigger) {
+    var key = Object.keys(trigger).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
+    for (var fiber = key && trigger[key], up = 0; fiber && up < 20; fiber = fiber.return, up++) {
+      var held = fiber.memoizedProps && fiber.memoizedProps.value;
+      if (held && typeof held === 'object' && typeof held.handleSelect === 'function' && typeof held.setOpen === 'function') {
+        return /^exportsPanel\.exportList\.\d+\.imageType$/.test(held.recordingKey) ? held : null;
+      }
+    }
+    return null;
+  }
+
+  // A row's export as a PNG row with the suffix given: what Figma's own change of a row
+  // to PNG makes of it, a row that was a PDF going back to 1x.
+  function formatRow(setting, suffix) {
+    return {
+      imageType: 'PNG', contentsOnly: setting.contentsOnly, colorProfile: setting.colorProfile,
+      useAbsoluteBounds: setting.useAbsoluteBounds, useBicubicSampler: setting.useBicubicSampler, suffix: suffix,
+      constraint: setting.imageType === 'PDF' ? { type: 'CONTENT_SCALE', value: 1 } : setting.constraint
+    };
+  }
+
+  // Sets the row of a format menu's trigger to a format of ours, or, with none, takes the
+  // mark off it, and closes the menu. On the user's own press alone.
+  function chooseFormat(trigger, format) {
+    var row = exportRow(trigger), select = formatSelect(trigger);
+    if (!row || !select || !navigator.userActivation || !navigator.userActivation.isActive) return;
+    var suffix = String(row.setting.suffix || '').replace(FORMAT_MARK, '');
+    row.list.onPropertyChange(row.index, formatRow(row.setting, format ? suffix + '.' + format : suffix));
+    select.setOpen(false);
+    trigger.focus({ preventScroll: true });
+  }
+
+  // The format menus that have been filled, and when each opened.
+  var formatMenus = new WeakMap();
+
+  // Has a format menu that is open hold the formats wanted, after Figma's options, and says
+  // on the menu which of them its row has. A menu is filled as it opens, and again when
+  // what is wanted changes under it; with nothing wanted, what was put in is taken out.
+  function fillFormats(list) {
+    var trigger = document.querySelector('[aria-controls="' + CSS.escape(list.id) + '"][aria-expanded="true"]');
+    var png = list.querySelector(':scope > li[data-fpl-select-value="PNG"]'), select = trigger && png ? formatSelect(trigger) : null;
+    var row = formatsWanted && select ? exportRow(trigger) : null;
+    var has = row && row.setting.imageType === 'PNG' ? formatOf(row.setting.suffix) : null;
+    // What the menu is to have of ours: the formats wanted, and the row's own whether
+    // wanted or not. None in a menu that is not a row's, or with no plugin asking.
+    var wanted = row ? formatsOffered.filter(function (format) { return formatsWanted.formats.indexOf(format) >= 0 || format === has; }) : [];
+    var ours = [].slice.call(list.querySelectorAll(':scope > li[' + FORMAT + ']'));
+    if (has && list.getAttribute(FORMAT) !== has) list.setAttribute(FORMAT, has);
+    else if (!has && list.hasAttribute(FORMAT)) list.removeAttribute(FORMAT);
+    // A menu that has them already is left as it is: it is made again only where what is
+    // wanted has changed while it was open, as it does when the plugin's options do.
+    if (ours.map(function (option) { return option.getAttribute(FORMAT); }).join() === wanted.join()) return;
+    ours.forEach(function (option) { option.remove(); });
+    // Figma is told its menu has other options than it had, by the function each of its
+    // own options tells it by, and measures the menu again. It holds the menu to the
+    // height it last measured, and by itself measures only when the menu's size changes:
+    // which it does as options go, and cannot as they come, being held. So options put
+    // back into an open menu were there and out of sight, past its foot.
+    if (select && typeof select.notifyItemRegistered === 'function') select.notifyItemRegistered();
+    if (!wanted.length) return;
+    var before = list.querySelector(':scope > [data-fpl-select-direction]'), opened = formatMenus.get(list);
+    // An option is chosen as Figma's own are: on the release of the button over it, after
+    // a press on it or once the menu has been open for the 300 ms Figma waits, so that the
+    // press that opened the menu chooses nothing. Figma closes its menu on that release,
+    // and a click never comes.
+    var chosenBy = function (option, choose) {
+      var pressed = false;
+      option.addEventListener('pointerdown', function () { pressed = true; });
+      option.addEventListener('pointerup', function (event) {
+        if (event.button === 0 && (pressed || performance.now() - opened >= 300)) choose();
+      });
+    };
+    if (opened === undefined) {
+      formatMenus.set(list, opened = performance.now());
+      // Figma's own PNG, chosen on a row of ours: Figma has nothing to change, so the mark
+      // is taken off here. Listened for once, however often the menu is filled.
+      chosenBy(png, function () { if (list.hasAttribute(FORMAT)) chooseFormat(trigger, null); });
+    }
+    wanted.forEach(function (format) {
+      var option = png.cloneNode(true), words = option.querySelector('span');
+      if (!words) return;
+      option.removeAttribute('data-fpl-select-value');
+      // Figma lights an option that is marked as not the one lit while the pointer is over
+      // it, and its own lit one is put out by the function its options put it out with.
+      option.setAttribute('data-fpl-selected', 'false');
+      option.removeAttribute('id');
+      option.setAttribute(FORMAT, format);
+      option.setAttribute('aria-selected', String(format === has));
+      option.setAttribute('tabindex', '-1');
+      words.textContent = FORMATS[format];
+      option.addEventListener('pointerenter', function () {
+        var select = formatSelect(trigger);
+        if (select && typeof select.handleHighlight === 'function') select.handleHighlight(null);
+      });
+      chosenBy(option, function () { chooseFormat(trigger, format); });
+      list.insertBefore(option, before);
+    });
+  }
+
+  // What Figma is about to write of the Export section's rows, tidied: against the rows
+  // as they were, by their places.
+  function tidyFormats(rows, were) {
+    if (!Array.isArray(rows)) return rows;
+    return rows.map(function (row, i) {
+      var suffix = row && typeof row.suffix === 'string' ? row.suffix : '', mark = FORMAT_MARK.exec(suffix);
+      if (!mark || !Object.prototype.hasOwnProperty.call(FORMATS, mark[1].toLowerCase())) return row;
+      var before = suffix.slice(0, mark.index), was = Array.isArray(were) && rows.length === were.length ? were[i] : null;
+      if (row.imageType !== 'PNG') return Object.assign({}, row, { suffix: before });
+      var scaled = was && was.constraint && row.constraint && was.constraint.type === 'CONTENT_SCALE' && row.constraint.type === 'CONTENT_SCALE' &&
+        was.constraint.value !== row.constraint.value && was.suffix === suffix && before !== '' && before === (EXPORT_SUFFIXES[was.constraint.value] || '');
+      return scaled ? Object.assign({}, row, { suffix: (EXPORT_SUFFIXES[row.constraint.value] || '') + mark[0] }) : row;
+    });
+  }
+
+  // Stands in for a panel's writer, once, and has the rows' selects marked again whenever
+  // React has drawn the panel again: a change that is only of a suffix, an undo of a
+  // format of ours among them, changes nothing in the page for the page's watch to see.
+  function hookFormats(panel) {
+    var write = panel.onExportChange, drawn = panel.componentDidUpdate;
+    if (write.figmod) return;
+    panel.componentDidUpdate = function () {
+      try { [].forEach.call(document.querySelectorAll(EXPORT_SECTION), markFormats); } catch (e) {}
+      if (typeof drawn === 'function') return drawn.apply(this, arguments);
+    };
+    panel.onExportChange = function (rows) {
+      var given = [].slice.call(arguments);
+      if (formatsWanted) given[0] = tidyFormats(rows, panel.props && panel.props.exportSettings);
+      return write.apply(this, given);
+    };
+    panel.onExportChange.figmod = true;
+  }
+
+  // Each row's format select says the row's real format, for the stylesheet to draw.
+  function markFormats(section) {
+    [].forEach.call(section.querySelectorAll('button[data-fpl-select-trigger]'), function (trigger) {
+      var row = formatsWanted && formatSelect(trigger) ? exportRow(trigger) : null;
+      var has = row && row.setting.imageType === 'PNG' ? formatOf(row.setting.suffix) : null;
+      var words = trigger.querySelector('span');
+      if (!words) return;
+      if (has && words.getAttribute(FORMAT) !== FORMATS[has]) words.setAttribute(FORMAT, FORMATS[has]);
+      else if (!has && words.hasAttribute(FORMAT)) words.removeAttribute(FORMAT);
+    });
+  }
+
+  function findFormats() {
+    formatsAsked = false;
+    [].forEach.call(document.querySelectorAll(EXPORT_SECTION), function (section) {
+      try {
+        var panel = formatsWanted && exportPanel(section);
+        if (panel) hookFormats(panel);
+        markFormats(section);
+      } catch (e) {}
+    });
+    if (formatsWanted) { try { hookFunnel(); } catch (e) {} }
+    [].forEach.call(document.querySelectorAll('[data-fpl-floating-overlay] ul[role="listbox"]'), function (list) {
+      try { fillFormats(list); } catch (e) {}
+    });
+  }
+
+  // What is wanted is what the first running plugin that asked wants. While one has, the
+  // page is watched for the panel and for its menus.
+  function syncFormats() {
+    formatsWanted = null;
+    Object.keys(plugins).forEach(function (id) {
+      if (!formatsWanted && formatsOffered.length && plugins[id].running && plugins[id].formats) formatsWanted = plugins[id].formats;
+    });
+    if (formatsWanted && !formatsWatch) {
+      formatsWatch = new MutationObserver(function () {
+        if (formatsAsked) return;
+        formatsAsked = true;
+        requestAnimationFrame(findFormats);
+      });
+      formatsWatch.observe(document.documentElement, { childList: true, subtree: true });
+    } else if (!formatsWanted && formatsWatch) {
+      formatsWatch.disconnect();
+      formatsWatch = null;
+    }
+    findFormats();
+  }
+
   // This page, to the proxy: an id of its own, made new with every load.
   var PAGE = Math.random().toString(36).slice(2, 12), tabsSaid = '{}';
 
@@ -1971,6 +2318,12 @@
         plugin.exports = plugin.running ? exportsChecked(map) : null;
         syncExports();
       },
+      exportFormats: function (wanted) {
+        var quality = wanted && wanted.quality, formats = wanted && wanted.formats;
+        var sound = plugin.running && Number.isInteger(quality) && quality >= 1 && quality <= 100 && Array.isArray(formats);
+        plugin.formats = sound ? { quality: quality, formats: formats.filter(function (format) { return FORMATS.hasOwnProperty(format); }) } : null;
+        syncFormats();
+      },
       observe: function (fn) {
         if (!plugin.running || typeof fn !== 'function') return;
         var watch = new MutationObserver(function (changes) { try { fn(changes); } catch (e) {} });
@@ -1994,6 +2347,7 @@
       plugin.note = null;
       unwatch(plugin);
       if (plugin.exports) { plugin.exports = null; syncExports(); }
+      if (plugin.formats) { plugin.formats = null; syncFormats(); }
     }
     plugin.started = wanted;
     if (wanted === null) return;
@@ -2011,6 +2365,7 @@
       plugin.note = null;
       unwatch(plugin);
       if (plugin.exports) { plugin.exports = null; syncExports(); }
+      if (plugin.formats) { plugin.formats = null; syncFormats(); }
     }
   }
 

@@ -26,6 +26,8 @@
 //   FIGMOD_PLUGINS   directory of the plugins, a folder each (default plugins/)
 //   FIGMOD_FIGMA  Figma's executable: launched through the proxy once it listens, with this
 //                  script's arguments, and the proxy exits when it does (default: not launched)
+//   FIGMOD_APP    "1" where the Mac app runs this: it is asked where exports are saved, a
+//                 line of JSON on standard output each time, and answers on standard input
 //   FIGMOD_LAUNCHER   a program to start Figma through, given Figma's executable and its
 //                  arguments as its own, which becomes Figma: the same process, with the pipe.
 //                  The Mac app's makes Figma answer to macOS for itself (default: none)
@@ -37,8 +39,9 @@ const http = require('http');
 const https = require('https');
 const net = require('net');
 const tls = require('tls');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const readline = require('readline');
 const plugins = require('./figmod-plugins');
@@ -52,6 +55,7 @@ const KEY = process.env.FIGMOD_KEY || path.join(__dirname, 'cert', 'figmod-key.p
 const SETTINGS = process.env.FIGMOD_SETTINGS;
 const FIGMA = process.env.FIGMOD_FIGMA;
 const LAUNCHER = process.env.FIGMOD_LAUNCHER;
+const APP = process.env.FIGMOD_APP === '1';
 const THEMES = new Set(['default', 'darker', 'oled', 'custom']);
 const CORNER_RADII = new Set(['sharp', 'default', 'rounded']);
 // The name of something the editor's toolbar can show. The payload knows which there are
@@ -165,7 +169,7 @@ function readSettings() {
     hideSelection: s.hideSelection === true,
     guideColor: s.overrideGuideColor === true ? color(s.guideColor) : null,
     withoutAI: s.hideAI === true ? AI_FEATURES : Array.isArray(s.withoutAI) ? AI_FEATURES.filter((id) => s.withoutAI.includes(id)) : [],
-    plugins: plugins.settings(PLUGINS_DIR, s.plugins),
+    plugins: plugins.settings(PLUGINS_DIR, s.plugins, APP),
     reloads: Number.isSafeInteger(s.reloads) && s.reloads > 0 ? s.reloads : 0,
   };
 }
@@ -182,7 +186,7 @@ function readPayload(name) {
 function buildInjection(csp) {
   const nonce = /'nonce-([^']+)'/.exec(csp || '');
   const nonced = nonce ? ' nonce="' + nonce[1] + '"' : '';
-  const found = plugins.list(PLUGINS_DIR).filter((plugin) => !plugin.problems.length);
+  const found = plugins.usable(PLUGINS_DIR, APP);
   const styles = found.map((plugin) => [plugin.id, plugins.read(PLUGINS_DIR, plugin, 'css')]).filter((style) => style[1])
     .map((style) => '<style id="figmod-plugin-' + style[0] + '">\n' + style[1] + '\n</style>\n').join('');
   const scripts = found.map((plugin) => [plugin.id, plugins.read(PLUGINS_DIR, plugin, 'js')]).filter((script) => script[1])
@@ -190,7 +194,7 @@ function buildInjection(csp) {
       ', function (figmod) {\n' + script[1] + '\n});\n</script>\n').join('');
   // The message is the user's own text, and "</script>" in it must not end the script it is in.
   const cfg = 'window.__FIGMOD__=' +
-    JSON.stringify({ port: proxy.address().port, settings: readSettings() }).replace(/</g, '\\u003c') + ';';
+    JSON.stringify({ port: proxy.address().port, exports: exportFormats, settings: readSettings() }).replace(/</g, '\\u003c') + ';';
   return (
     '\n<style id="figmod-style">\n' + readPayload('figmod.css') + '\n</style>\n' +
     styles +
@@ -247,7 +251,7 @@ function hearPage(query, enabled) {
 // What the tab strip is to show: for each open file that a page spoke for, what each plugin
 // that is still on said of it.
 function tabNotes() {
-  const settings = plugins.settings(PLUGINS_DIR, readStored().plugins), now = Date.now(), notes = {};
+  const settings = plugins.settings(PLUGINS_DIR, readStored().plugins, APP), now = Date.now(), notes = {};
   pages.forEach((page, id) => {
     if (now - page.heard > PAGE_LIFE) { pages.delete(id); return; }
     Object.keys(page.notes).filter((plugin) => settings[plugin] && settings[plugin].enabled).forEach((plugin) => {
@@ -255,6 +259,146 @@ function tabNotes() {
     });
   });
   return notes;
+}
+
+// ---- exports in formats Figma has none of ----
+// Figma exports PNG, JPG, SVG and PDF, and its app saves a file of no other kind. A page can
+// hand over what Figma exported, each file with the format it is wanted in, and they are
+// saved by the Mac app's own panel: WebP as the page made it, which nothing on a Mac
+// writes, and the rest turned from Figma's PNG by the system's sips. Only where the app
+// runs this, since it is the app that asks where to save.
+//
+// A format is offered where sips says it writes it. HEIF is the HEIC picture by its other
+// name: the system writes no other. A file in one of Figma's own formats is taken too, as
+// it is, so that an export of both kinds is saved in one place, asked for once.
+const SIPS = '/usr/bin/sips';
+const EXPORT_AS = { webp: null, avif: 'avif', tiff: 'tiff', bmp: 'bmp', heic: 'heic', heif: 'heic' };
+const EXPORT_KEPT = ['png', 'jpg', 'svg', 'pdf'];
+// The most a batch holds, and how long one waits to be saved.
+const EXPORT_BYTES = 1 << 30;
+const EXPORT_WAIT = 5 * 60 * 1000;
+const EXPORT_BATCH = /^[a-z0-9]{8,32}$/;
+let exportFormats = [];
+const exportBatches = new Map();
+const exportAsked = new Map();
+let exportAsks = 0;
+// What the app says, a line of JSON each time: where an export goes, and which tab to show.
+const appLines = APP || FIGMA ? readline.createInterface({ input: process.stdin }) : null;
+
+if (APP) {
+  appLines.on('line', exportAnswered);
+  execFile(SIPS, ['--formats'], (error, out) => {
+    const writes = new Set();
+    String(error ? '' : out).split('\n').forEach((line) => {
+      const read = /^\S+\s+(\S+)\s+Writable\s*$/.exec(line.trim());
+      if (read) writes.add(read[1]);
+    });
+    exportFormats = Object.keys(EXPORT_AS).filter((format) => !EXPORT_AS[format] || writes.has(EXPORT_AS[format]));
+  });
+}
+
+// A file's name as the page gave it, where it is one to save under: parts with "/" between
+// them, which are folders, none of them a way out of the folder chosen, ending in the
+// format's own extension.
+function exportName(name, format) {
+  if (typeof name !== 'string' || name.length > 1024 || /[\u0000-\u001f\u007f:\\]/.test(name)) return null;
+  const parts = name.split('/');
+  if (!parts.every((part) => part && part.length <= 255 && part !== '.' && part !== '..' && part.trim() === part)) return null;
+  return name.toLowerCase().endsWith('.' + format) ? parts : null;
+}
+
+// A file of a batch in the format wanted: as it came, or turned by sips in the folder given.
+function exportConverted(file, folder, index) {
+  const kind = EXPORT_AS[file.format];
+  if (!kind) return Promise.resolve(file.bytes);
+  const from = path.join(folder, index + '.png'), to = path.join(folder, index + '.' + kind);
+  // sips fails at an AVIF of the best quality, and writes one of 99.
+  const options = kind === 'tiff' ? ['-s', 'formatOptions', 'lzw']
+    : kind === 'bmp' ? [] : ['-s', 'formatOptions', String(Math.min(file.quality, kind === 'avif' ? 99 : 100))];
+  fs.writeFileSync(from, file.bytes);
+  return new Promise((resolve, reject) => {
+    execFile(SIPS, ['-s', 'format', kind].concat(options, [from, '--out', to]), (error) => {
+      if (error) return reject(error);
+      fs.readFile(to, (failed, bytes) => (failed ? reject(failed) : resolve(bytes)));
+    });
+  });
+}
+
+// Asks the app where to save files of these names, and answers with the place: a file's
+// path for one file in no folder, a folder's for anything else, or null where the user
+// turned it down.
+function exportPlace(names) {
+  return new Promise((resolve) => {
+    const id = ++exportAsks;
+    exportAsked.set(id, resolve);
+    process.stdout.write(JSON.stringify({ save: { id, names } }) + '\n');
+  });
+}
+
+// What a line from the app says of a place asked for, taken up where it is one.
+function exportAnswered(line) {
+  let said = null;
+  try { said = JSON.parse(line); } catch (e) {}
+  const resolve = said && typeof said === 'object' ? exportAsked.get(said.saved) : null;
+  if (!resolve) return;
+  exportAsked.delete(said.saved);
+  resolve(typeof said.path === 'string' && path.isAbsolute(said.path) ? said.path : null);
+}
+
+// Converts a batch, asks where it goes and writes it there. How many files were saved.
+async function exportSave(files) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'figmod-export-'));
+  try {
+    const made = [];
+    for (let i = 0; i < files.length; i++) made.push(await exportConverted(files[i], folder, i));
+    const alone = files.length === 1 && files[0].parts.length === 1;
+    const place = await exportPlace(files.map((file) => file.parts.join('/')));
+    if (!place) return 0;
+    files.forEach((file, i) => {
+      const to = alone ? place : path.join(place, ...file.parts);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.writeFileSync(to, made[i]);
+    });
+    return files.length;
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+// A file for a batch, or the word to save one. True where the request was one of these.
+function handleExport(req, res, cors, pathname, searchParams) {
+  const id = searchParams.get('batch');
+  if (req.method !== 'POST' || !EXPORT_BATCH.test(id || '')) return false;
+  const answer = (status, body) => { res.writeHead(status, Object.assign({ 'content-type': 'application/json' }, cors)); res.end(JSON.stringify(body)); };
+  if (pathname === '/__figmod/export') {
+    const format = searchParams.get('format'), quality = parseInt(searchParams.get('quality'), 10);
+    const parts = exportFormats.includes(format) || EXPORT_KEPT.includes(format) ? exportName(searchParams.get('name'), format) : null;
+    const batch = exportBatches.get(id) || { files: [], bytes: 0 };
+    if (!parts || !(quality >= 1 && quality <= 100)) { req.resume(); answer(400, { error: 'not an export' }); return true; }
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => { size += chunk.length; if (batch.bytes + size <= EXPORT_BYTES) chunks.push(chunk); });
+    req.on('end', () => {
+      if (batch.bytes + size > EXPORT_BYTES || !size) return answer(413, { error: 'too large' });
+      if (!exportBatches.has(id)) {
+        exportBatches.set(id, batch);
+        setTimeout(() => exportBatches.delete(id), EXPORT_WAIT).unref();
+      }
+      batch.bytes += size;
+      batch.files.push({ parts, format, quality, bytes: Buffer.concat(chunks) });
+      answer(200, { held: batch.files.length });
+    });
+    return true;
+  }
+  if (pathname === '/__figmod/export/save') {
+    const batch = exportBatches.get(id);
+    exportBatches.delete(id);
+    req.resume();
+    if (!batch) { answer(404, { error: 'no such batch' }); return true; }
+    exportSave(batch.files).then((saved) => answer(200, { saved }), (e) => { log('export failed:', e && e.message); answer(500, { error: 'could not be saved' }); });
+    return true;
+  }
+  return false;
 }
 
 // ---- local endpoints (hit directly by the injected script; localhost bypasses the proxy) ----
@@ -278,6 +422,7 @@ function handleLocal(req, res) {
     res.end(JSON.stringify(settings));
     return;
   }
+  if (APP && fromPage && handleExport(req, res, cors, pathname, searchParams)) return;
   res.writeHead(404, cors); res.end('figmod');
 }
 
@@ -399,7 +544,7 @@ function launchFigma() {
   const mark = (sessionId) => {
     if (!sessionId) return;
     const styles = {};
-    plugins.list(PLUGINS_DIR).filter((plugin) => !plugin.problems.length).forEach((plugin) => {
+    plugins.usable(PLUGINS_DIR, APP).forEach((plugin) => {
       const style = plugins.read(PLUGINS_DIR, plugin, 'shell');
       if (style) styles[plugin.id] = style;
     });
@@ -467,7 +612,7 @@ function launchFigma() {
       : inFront.find((one) => one.frame.every((edge, i) => Math.abs(edge - frame[i]) <= 1));
     if (strip) send('Runtime.evaluate', { expression: '(' + stripShowTab + ')(' + number + ')' }, strip.sessionId);
   }
-  readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  appLines.on('line', (line) => {
     const wanted = tabWanted(line);
     if (wanted) showTab(wanted.tab, wanted.window);
   });

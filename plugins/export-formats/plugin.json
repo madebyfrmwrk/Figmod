@@ -1,0 +1,64 @@
+{
+  "name": "Extended export options",
+  "description": "Adds WebP, AVIF, TIFF, BMP, HEIC and HEIF to the formats of the Export section. A row in one of them is a PNG row in the file, marked by its suffix.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "webp",
+      "type": "boolean",
+      "title": "WebP",
+      "default": true
+    },
+    {
+      "id": "avif",
+      "type": "boolean",
+      "title": "AVIF",
+      "default": true
+    },
+    {
+      "id": "tiff",
+      "type": "boolean",
+      "title": "TIFF",
+      "default": true
+    },
+    {
+      "id": "bmp",
+      "type": "boolean",
+      "title": "BMP",
+      "default": true
+    },
+    {
+      "id": "heic",
+      "type": "boolean",
+      "title": "HEIC",
+      "default": true
+    },
+    {
+      "id": "heif",
+      "type": "boolean",
+      "title": "HEIF",
+      "description": "The HEIC picture under its other name.",
+      "default": true
+    },
+    {
+      "id": "quality",
+      "type": "select",
+      "title": "Quality",
+      "description": "For WebP, AVIF, HEIC and HEIF. At Best, WebP is saved without loss.",
+      "default": "90",
+      "choices": [
+        { "value": "100", "title": "Best" },
+        { "value": "90", "title": "High" },
+        { "value": "75", "title": "Medium" },
+        { "value": "50", "title": "Low" }
+      ]
+    }
+  ],
+  "since": "0.1.7",
+  "needs": "app"
+}

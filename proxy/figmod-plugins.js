@@ -118,7 +118,8 @@ function manifestProblems(manifest) {
   if ('since' in manifest && !(typeof manifest.since === 'string' && RELEASE.test(manifest.since))) {
     problems.push('since must be the Figmod release the plugin first came in, as "0.1.7"');
   }
-  only(manifest, ['name', 'description', 'authors', 'options', 'since']).forEach((k) => problems.push('has "' + k + '", which a manifest does not'));
+  if ('needs' in manifest && manifest.needs !== 'app') problems.push('needs can only be "app", for a plugin that works with the Mac app alone');
+  only(manifest, ['name', 'description', 'authors', 'options', 'since', 'needs']).forEach((k) => problems.push('has "' + k + '", which a manifest does not'));
   return problems;
 }
 
@@ -145,12 +146,19 @@ function list(dir) {
       description: sound ? manifest.description : '',
       authors: sound ? manifest.authors : [],
       options: sound ? manifest.options || [] : [],
+      needsApp: sound && manifest.needs === 'app',
       css: kind(path.join(folder, FILES.css)) === 'file',
       shell: kind(path.join(folder, FILES.shell)) === 'file',
       js: kind(path.join(folder, FILES.js)) === 'file',
       problems,
     };
   });
+}
+
+// The plugins that can go into a page: the sound ones, less those that need the Mac app
+// where it is not the app that runs the proxy.
+function usable(dir, hasApp) {
+  return list(dir).filter((plugin) => !plugin.problems.length && (hasApp || !plugin.needsApp));
 }
 
 // What keeps a plugin's stylesheet or script out of the page; nothing where it can go in. A
@@ -177,16 +185,16 @@ function read(dir, plugin, which) {
   return fileProblems(which, source).length ? '' : source;
 }
 
-// What the page is told of the plugins: for each sound one, whether it is on and what each of
+// What the page is told of the plugins: for each one it can have, whether it is on and what each of
 // its options is. `stored` is the settings file's "plugins", the user's to have written
 // anything in: a plugin it does not name is off, and an option it does not name, or names
 // wrongly, is as the manifest has it. The folders are what is gone through, so nothing in the
 // file is ever part of a path.
-function settings(dir, stored) {
+function settings(dir, stored, hasApp) {
   const known = plain(stored) ? stored : {};
   const own = (object, k) => Object.prototype.hasOwnProperty.call(object, k);
   const result = {};
-  list(dir).filter((plugin) => !plugin.problems.length).forEach((plugin) => {
+  usable(dir, hasApp).forEach((plugin) => {
     const state = own(known, plugin.id) && plain(known[plugin.id]) ? known[plugin.id] : {};
     const chosen = plain(state.options) ? state.options : {};
     const options = {};
@@ -218,4 +226,4 @@ function note(raw) {
   return checked;
 }
 
-module.exports = { FILES, list, read, fileProblems, settings, note };
+module.exports = { FILES, list, usable, read, fileProblems, settings, note };

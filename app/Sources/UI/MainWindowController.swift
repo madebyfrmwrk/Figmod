@@ -213,6 +213,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 /// something else takes the focus, and little in this window does. A field left focused also
 /// keeps Figma from being brought up behind the window (`revealFigma`).
 private final class MainWindow: NSWindow {
+    /// Not while an export's place is asked for from behind another app (`ExportSaver`). As
+    /// its panel goes, AppKit makes key whatever window of the app can be, and a window made
+    /// key comes to the front: this one came up over Figma for a moment after every save,
+    /// which the owner saw. Measured in a throwaway app: able to be key, the window is in
+    /// front of the other app's as the panel ends; unable, it does not move.
+    override var canBecomeKey: Bool { !ExportSaver.isPlacing && super.canBecomeKey }
+    override var canBecomeMain: Bool { !ExportSaver.isPlacing && super.canBecomeMain }
+
     /// ⌃⌘F, the key full screen had before 🌐F. The menu's Enter Full Screen is AppKit's own,
     /// which SwiftUI has it put in the View menu, and answers to 🌐F alone. Where an app's
     /// main menu declares the item with ⌃⌘F, AppKit keeps that key beside 🌐F as a hidden

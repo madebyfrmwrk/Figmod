@@ -1,0 +1,25 @@
+/* Extended export options: what Figmod marks in the Export section, drawn.
+ *
+ * A row in a format of ours is a PNG row to Figma, whose select says "PNG". Figmod marks
+ * the words of the select with the row's real format, and they are drawn over Figma's,
+ * which keep their place and are not shown: so the line they are on is Figma's own. Drawn
+ * in their stead at no size, Figma's words left a line 4px taller and ours 2px high on it.
+ *
+ * The row's menu has the formats after Figma's own, as copies of Figma's options, drawn by
+ * Figma's rules. Figma ticks PNG in the menu of such a row, which is ours to tick: the
+ * menu is marked with the row's format while it has one, and PNG's tick is not shown.
+ */
+html[data-figmod-plugins~="export-formats"]:not([data-figmod-off]) [data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger] span[data-figmod-export-format] {
+  position: relative;
+  visibility: hidden;
+}
+html[data-figmod-plugins~="export-formats"]:not([data-figmod-off]) [data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger] span[data-figmod-export-format]::before {
+  content: attr(data-figmod-export-format);
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: visible;
+}
+html[data-figmod-plugins~="export-formats"]:not([data-figmod-off]) ul[role="listbox"][data-figmod-export-format] > li[data-fpl-select-value="PNG"] > svg {
+  opacity: 0;
+}
