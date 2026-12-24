@@ -1362,6 +1362,12 @@
   // Figma make a frame of the nth, as a click on its row does, and only on the user's own
   // press of a key or a button.
   //
+  // figmod.pages() is the file's pages as the left panel lists them, dividers left out:
+  // [{ name, current }], or null while that list is not in the page or its rows cannot be
+  // read. figmod.showPage(n) has
+  // Figma go to the nth, as a click on its row does, and only on the user's own press of a
+  // key or a button. It changes which page is shown and nothing in the file.
+  //
   // figmod.chooseFont(family) has Figma's font picker, while it is open, give the selected
   // text that family, as a click on its row does, and only on the user's own press of a key
   // or a button.
@@ -1821,6 +1827,64 @@
       var all = navigator.userActivation && navigator.userActivation.isActive ? presetList() : null;
       if (!all || !Number.isInteger(n) || !all[n]) return false;
       all[n][2](all[n][1]);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---- the Pages list ----
+  // The left panel lists the file's pages a row each, and every row is in the page whether
+  // it is in view or not. A row's element was handed the row itself, with the page's name
+  // and whether it is a divider, and the row's button was handed the function a click on it
+  // runs: nothing for a divider or a page being renamed, a word that it cannot be had for a
+  // page that is not loaded while offline, and otherwise Figma goes to the page. That is
+  // which page is shown, and nothing in the file.
+  //
+  // What an element was handed is read from the element, where React keeps the latest: its
+  // record of the element may be the older of the two it has, with a name from before a
+  // page was renamed.
+  //
+  // A plugin is given the names. It names a page by its place in the list it was last
+  // given, and the button's own function is called as Figma's own playback of a recorded
+  // click calls it: with a stand-in for the event that says no key is held, which is all
+  // that is read of it. Only while the browser says the user has just pressed something,
+  // and with the rows looked for again, so that nothing is called that is no longer in the
+  // page.
+  var PAGES = '[data-testid="pagesList"]';
+  var PAGE_ROW = PAGES + ' [data-testid="PagesRowWrapper"]';
+
+  function handedTo(el) {
+    var key = el && Object.keys(el).filter(function (k) { return k.indexOf('__reactProps$') === 0; })[0];
+    return key ? el[key] : null;
+  }
+
+  // The pages as the list has them, dividers left out: [{ name, current, go }]. Null where
+  // there is no list, or no row of it was handed what a row is: a list that cannot be read
+  // is not one with no pages in it.
+  function pageRows() {
+    var all = [], read = 0;
+    [].forEach.call(document.querySelectorAll(PAGE_ROW), function (row) {
+      var held = handedTo(row), first = held && [].concat(held.children)[0], page = first && first.props;
+      if (!page || typeof page.nodeName !== 'string' || typeof page.isDivider !== 'boolean') return;
+      read++;
+      var button = row.querySelector('button'), click = (handedTo(button) || {}).onClick;
+      if (page.isDivider || typeof click !== 'function') return;
+      all.push({ name: page.nodeName, current: button.getAttribute('aria-current') === 'page', go: click });
+    });
+    return read ? all : null;
+  }
+
+  function pages() {
+    try {
+      var rows = pageRows();
+      return rows && rows.map(function (row) { return { name: row.name, current: row.current }; });
+    } catch (e) { return null; }
+  }
+
+  function showPage(n) {
+    try {
+      var rows = navigator.userActivation && navigator.userActivation.isActive ? pageRows() : null;
+      if (!rows || !Number.isInteger(n) || !rows[n]) return false;
+      rows[n].go({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, preventDefault: function () {}, stopPropagation: function () {} });
       return true;
     } catch (e) { return false; }
   }
@@ -2460,6 +2524,8 @@
       setCornerSmoothing: function (value, commit) { return plugin.running ? setCornerSmoothing(value, commit) : false; },
       framePresets: function () { return plugin.running ? framePresets() : null; },
       chooseFramePreset: function (n) { return plugin.running ? chooseFramePreset(n) : false; },
+      pages: function () { return plugin.running ? pages() : null; },
+      showPage: function (n) { return plugin.running ? showPage(n) : false; },
       chooseFont: function (family) { return plugin.running ? chooseFont(family) : false; },
       previewFont: function (family) { return plugin.running ? previewFont(family) : false; },
       exportDefaults: function (map) {

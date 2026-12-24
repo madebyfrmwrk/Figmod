@@ -1,0 +1,20 @@
+{
+  "name": "Page search",
+  "description": "Adds a search to the Pages list, and ⌥⌘F to go to it. It finds pages by name as you type, and a click or Return goes to one.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "keep",
+      "type": "boolean",
+      "title": "Keep the search",
+      "description": "Leave what you typed, and the pages found, as they are after you go to a page. Off, the field empties.",
+      "default": false
+    }
+  ],
+  "since": "0.1.10"
+}

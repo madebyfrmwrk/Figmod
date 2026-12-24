@@ -105,16 +105,17 @@ Smaller additions to Figma, each turned on by itself on the app’s Plugins page
     <td width="33%" valign="top"><img alt="A bar along the foot of the open tab" src="plugins/memory-meter/preview.png"><br><b>Memory meter</b><br>Shows on a file’s tab how much of its memory is used, long before Figma warns that it is running out.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="A search for “home” under the Pages heading, over the pages found" src="plugins/page-search/preview.png"><br><b>Page search</b><br>A search over a file’s pages, by name, in a field under the Pages heading, with ⌥⌘F to go to it. A click or Return goes to a page found.</td>
     <td width="33%" valign="top"><img alt="The Export section at the foot of the panel, a Fill row running under it" src="plugins/pinned-export/preview.png"><br><b>Pinned export section</b><br>Keeps the Export section at the foot of the right panel, in view however far up the panel is scrolled.</td>
     <td width="33%" valign="top"><img alt="Present and Preview as two buttons beside Share" src="plugins/prototype-buttons/preview.png"><br><b>Present and Preview buttons</b><br>Present and Preview at the top of the right panel as buttons of their own, in place of Figma’s play button.</td>
-    <td width="33%" valign="top"><img alt="A tooltip over a button of the right panel" src="plugins/quiet-panel/preview.png"><br><b>No tooltips in the right panel</b><br>Stops the tooltips that come up over the right panel’s controls. Tooltips everywhere else stay.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="A tooltip over a button of the right panel" src="plugins/quiet-panel/preview.png"><br><b>No tooltips in the right panel</b><br>Stops the tooltips that come up over the right panel’s controls. Tooltips everywhere else stay.</td>
     <td width="33%" valign="top"><img alt="A Selection fonts section that lists three fonts" src="plugins/selection-fonts/preview.png"><br><b>Selection fonts</b><br>Lists the fonts used in what you select, in the Design panel, and selects the layers that use one.</td>
     <td width="33%" valign="top"><img alt="⌘ and D shown in a corner of the canvas" src="plugins/show-keys/preview.png"><br><b>Show keys</b><br>Shows each shortcut and click as you make it, for anyone watching your screen.</td>
-    <td width="33%" valign="top"><img alt="Tabs with their teams’ pictures before their names" src="plugins/team-tabs/preview.png"><br><b>Team pictures in tabs</b><br>Shows the team’s picture on each tab, to tell files of different teams apart.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="Tabs with their teams’ pictures before their names" src="plugins/team-tabs/preview.png"><br><b>Team pictures in tabs</b><br>Shows the team’s picture on each tab, to tell files of different teams apart.</td>
     <td width="33%" valign="top"><img alt="The Variables window with every other row shaded" src="plugins/variable-stripes/preview.png"><br><b>Striped variables</b><br>Shades every other row of the Variables window, so a value is easier to follow across to its name.</td>
   </tr>
 </table>

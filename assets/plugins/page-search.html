@@ -1,0 +1,58 @@
+<!doctype html>
+<html data-figmod-plugins="page-search">
+<meta charset="utf-8">
+<title>Page search</title>
+<link rel="stylesheet" href="preview.css">
+<!-- The plugin's own stylesheet draws the field and what it finds. -->
+<link rel="stylesheet" href="../../plugins/page-search/plugin.css">
+<style>
+  /* The left panel's Pages list: its heading as Figma has it (a row of 40px, the title 16px
+   * in, and its two buttons, 24px each, 4px apart and 8px from the panel's edge, read from
+   * the live panel), then the plugin's field with something typed and the pages found,
+   * marked up as plugin.js makes them, in the box Figma's list is in. The colours are
+   * Figma's own in dark mode, the accent's for a selection among them. */
+  html { --color-icon: #ffffff; --color-icon-secondary: #ffffffb2; --color-bg-secondary: #383838; --color-text-tertiary: #ffffff66; --color-border-selected: #0c8ce9; }
+  /* A little room over the heading, so that its plus is clear of the mark the app puts on
+   * the corner of a new plugin's picture. */
+  .panel { width: 320px; padding-top: 6px; }
+  h2 { margin: 0; font: inherit; font-weight: 550; }
+  h2 > div { display: flex; align-items: center; height: 40px; padding: 0 8px 0 16px; }
+  h2 span { flex: 1; }
+  h2 svg { width: 24px; height: 24px; margin-left: 4px; fill: var(--color-icon); }
+  [data-testid="pagesList"] { position: relative; height: 245px; }
+  /* The field as it is while typed in: the text and no placeholder, the line round it and
+   * the magnifier as they are with the focus in it. */
+  [data-figmod-page-search] .typed { flex: 1; }
+  div[data-figmod-page-search] > label { outline-color: var(--color-border-selected) !important; }
+  div[data-figmod-page-search] > label > svg { fill: var(--color-icon) !important; }
+  /* What matched is drawn heavier here than the plugin has it (600), so that it reads on a
+   * small card. */
+  ol[data-figmod-page-search] mark { font-weight: 800 !important; }
+</style>
+
+<div class="panel">
+  <h2>
+    <div>
+      <span>Pages</span>
+      <!-- Figma's own magnifier and plus, as the heading has them. -->
+      <svg viewBox="0 0 24 24"><path d="M11.5 6a5.5 5.5 0 0 1 4.226 9.019l2.127 2.127a.5.5 0 1 1-.707.707l-2.127-2.127A5.5 5.5 0 1 1 11.5 6m0 1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M12 6a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 12 6"/></svg>
+    </div>
+  </h2>
+  <div data-figmod-page-search>
+    <label>
+      <svg viewBox="0 0 24 24"><path d="M11.5 6a5.5 5.5 0 0 1 4.226 9.019l2.127 2.127a.5.5 0 1 1-.707.707l-2.127-2.127A5.5 5.5 0 1 1 11.5 6m0 1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9"/></svg>
+      <span class="typed">home</span>
+      <button type="button"><svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14m0 1a6 6 0 1 0 0 12 6 6 0 0 0 0-12m2.147 3.146a.5.5 0 1 1 .707.708L12.707 12l2.147 2.146.064.079a.5.5 0 0 1-.693.693l-.078-.064L12 12.707l-2.146 2.146a.5.5 0 1 1-.707-.707L11.293 12 9.147 9.854a.5.5 0 1 1 .707-.708L12 11.293z"/></svg></button>
+    </label>
+  </div>
+  <div data-testid="pagesList">
+    <ol data-figmod-page-search data-searching>
+      <li><button type="button" data-marked><span><mark>Home</mark></span></button></li>
+      <li><button type="button"><span><mark>Home</mark> on a phone</span></button></li>
+      <li><button type="button"><span>Old <mark>home</mark>page</span></button></li>
+      <li><button type="button"><span><mark>Home</mark> icons</span></button></li>
+    </ol>
+  </div>
+</div>
+</html>

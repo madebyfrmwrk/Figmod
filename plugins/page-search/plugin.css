@@ -1,0 +1,186 @@
+/* Page search: the field plugin.js puts under the Pages heading, and the list of what it
+ * finds.
+ *
+ * The field is the Assets panel's search field, by Figma's own rules for it, read from the
+ * page's stylesheets (25 December 2026): 24px high in the panel's second grey, with Figma's
+ * corners for a field; a line of 1px just inside its edge, in the border's colour under the
+ * pointer and in a selection's while it has the focus; its magnifier in a box of 24px, in
+ * the second grey for icons until the pointer or the focus is in the field; the text
+ * straight after it and to the field's end; and at the end, while something is typed, a
+ * button of 24px that empties it, in the second grey for icons until the pointer is on it.
+ * It is set as that field is in its panel: 8px under the heading, 8px over the list and
+ * 16px in, where the heading's title begins, and as far in at the other end. The rows of
+ * Figma's list under it are 16px in at each side too, where Figma has them 8px in, so
+ * that a row's fill is as wide as the field and no wider: only under the field, so a list
+ * that has none is as Figma has it.
+ *
+ * The heading over it is set as the heading of the Assets and the Tools panel is over
+ * theirs, measured: in the same 40px, its title and its buttons in the lower 32px, which
+ * is 4px lower than Figma has them over the list alone.
+ *
+ * It is between the heading and the list, so it stays where it is while the list scrolls,
+ * and then it has a line under it, as the Assets panel's has: there the top edge of what
+ * scrolls is drawn in the border's colour once it is scrolled. Here the line is the field's
+ * shadow, on the first pixel of the list's box, over what scrolls under it.
+ *
+ * What is found is listed in the box Figma's own list is in (pagesList), which has a set
+ * height and holds what scrolls: laid over that, to 2px short of its foot, where the handle
+ * that resizes the box begins. So the box is as tall with pages found as without, and what
+ * is under it does not move. Figma's own list is not shown meanwhile, but for as long as a
+ * page of it is being renamed, as one just added is: then Figma's list is shown and ours
+ * is not, since what cannot be seen cannot take the focus either, and the name typed
+ * would go nowhere.
+ *
+ * A row of ours is a row of Figma's list by its own rules, read in the page, and as far in
+ * as those are here: 4px over and under and 16px at each side, the button 24px with
+ * Figma's corners, the name 8px in and cut short with an ellipsis; the page that is open in
+ * the second grey and in strong type; the fill of a row under the pointer, which the row
+ * that Return would go to has too. What matched is in heavier type and in the text's own
+ * colour, as a match is in the results of Figma's Find, by its rule for one (font-weight:
+ * 600, read in the page): 150 over the text's weight, which is that 600 over Figma's 450,
+ * and as much over the strong type of the page that is open.
+ */
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) h2:has(+ div[data-figmod-page-search]) > div {
+  box-sizing: border-box;
+  padding-top: 8px;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] {
+  position: relative;
+  z-index: 1;
+  padding: 8px 16px;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] + * [data-testid="PagesRowWrapper"] {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search][data-scrolled] {
+  box-shadow: 0 1px 0 var(--color-border);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] > label {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  border-radius: var(--radius-medium, 5px);
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background-color: var(--color-bg-secondary);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] > label:hover {
+  outline-color: var(--color-border);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] > label:focus-within {
+  outline-color: var(--color-border-selected);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: var(--color-icon-secondary);
+  pointer-events: none;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] > label:is(:hover, :focus-within) > svg,
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] button:hover > svg {
+  fill: var(--color-icon);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  letter-spacing: inherit;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] input::placeholder {
+  color: var(--color-text-tertiary);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] input::selection {
+  background: var(--color-texthighlight);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] button {
+  display: flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) div[data-figmod-page-search] input:placeholder-shown + button {
+  display: none;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) [data-testid="pagesList"]:has(> ol[data-figmod-page-search][data-searching]):not(:has([data-testid="PagesRowWrapper"] :is(input, textarea))) > div:not([role="slider"]) {
+  visibility: hidden;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] {
+  display: none;
+  position: absolute;
+  inset: 0 0 2px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  list-style: none;
+  background-color: var(--color-bg);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search][data-searching] {
+  display: block;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) [data-testid="pagesList"]:has([data-testid="PagesRowWrapper"] :is(input, textarea)) > ol[data-figmod-page-search] {
+  display: none;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] > li {
+  padding: var(--spacer-1, 4px) 16px;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] > li[data-none] {
+  height: 24px;
+  padding-right: 24px;
+  padding-left: 24px;
+  color: var(--color-text-secondary);
+  line-height: 24px;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] button {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-medium, 5px);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: default;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] button:focus-visible {
+  outline: 1px solid var(--color-border-selected);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] button[aria-current] {
+  background-color: var(--color-bg-secondary);
+  font-weight: var(--text-body-medium-strong-font-weight, 550);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] button:hover,
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] button[data-marked] {
+  background-color: var(--color-bg-hover);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] mark {
+  background: none;
+  color: inherit;
+  font-weight: calc(var(--text-body-medium-font-weight, 450) + 150);
+}
+html[data-figmod-plugins~="page-search"]:not([data-figmod-off]) ol[data-figmod-page-search] button[aria-current] mark {
+  font-weight: calc(var(--text-body-medium-strong-font-weight, 550) + 150);
+}
