@@ -12,6 +12,12 @@ struct MainWindowView: View {
     /// The version whose new plugins have been seen: the sidebar marks Plugins as new after
     /// an update that brought some, until the page is opened.
     @AppStorage(UserSettings.seenPluginsVersionKey) private var seenPluginsVersion = ""
+    /// The version whose release notes have been shown: after an update the window shows
+    /// those of the release that came, once, where they have a headline.
+    @AppStorage(UserSettings.seenReleaseNotesVersionKey) private var seenReleaseNotesVersion = ""
+    /// The release notes being shown: after an update, or asked for on the Figmod page.
+    @State private var releaseNotes: ReleaseNotes?
+    @State private var isOnScreen = false
     @State private var selection: Page? = .home
     /// Whether the Figmod page still offers to enable Figmod while it is not: until the offer
     /// is turned down, and again the next time the app is opened. Kept here, so that coming
@@ -85,6 +91,9 @@ struct MainWindowView: View {
         Group {
             if completedVersion >= OnboardingVersion.current {
                 pages
+                    // A window can be made long before it is seen: Figmod opened at login.
+                    .background(WindowVisibility(isVisible: $isOnScreen))
+                    .onChange(of: isOnScreen) { showNotesOfUpdate() }
             } else {
                 WelcomeView()
             }
@@ -99,6 +108,9 @@ struct MainWindowView: View {
         .sheet(item: $exchange.incoming) { setup in
             SetupImportSheet(setup: setup)
         }
+        .sheet(item: $releaseNotes) { notes in
+            ReleaseNotesSheet(notes: notes)
+        }
         .alert("Figmod Setup", isPresented: isTellingProblem, presenting: exchange.problem) { _ in
             Button("OK") {}
         } message: { problem in
@@ -108,6 +120,14 @@ struct MainWindowView: View {
 
     private var isTellingProblem: Binding<Bool> {
         Binding { exchange.problem != nil } set: { if !$0 { exchange.problem = nil } }
+    }
+
+    /// Shows what the running release changed, the first time the window is seen with it.
+    private func showNotesOfUpdate() {
+        guard isOnScreen, let notes = ReleaseNotes.current, notes.headline != nil,
+              seenReleaseNotesVersion != notes.version else { return }
+        seenReleaseNotesVersion = notes.version
+        releaseNotes = notes
     }
 
     private var hasUnseenPlugins: Bool {
@@ -174,7 +194,7 @@ struct MainWindowView: View {
             Group {
                 switch selection ?? .home {
                 case .home:
-                    FigmodHomeView(offersEnabling: $offersEnabling) { selection = $0 }
+                    FigmodHomeView(offersEnabling: $offersEnabling, releaseNotes: $releaseNotes) { selection = $0 }
                 case .plugins:
                     PluginsView()
                 case .importExport:

@@ -16,6 +16,7 @@ enum OnboardingVersion {
 struct WelcomeView: View {
     @AppStorage(OnboardingVersion.userDefaultsKey) private var completedVersion = 0
     @AppStorage(UserSettings.seenPluginsVersionKey) private var seenPluginsVersion = ""
+    @AppStorage(UserSettings.seenReleaseNotesVersionKey) private var seenReleaseNotesVersion = ""
     @State private var installedFigmas = FigmaApp.installed
 
     private static let figmaDownloadURL = URL(string: "https://www.figma.com/downloads/")!
@@ -97,8 +98,10 @@ struct WelcomeView: View {
 
             Button {
                 completedVersion = OnboardingVersion.current
-                // Someone new has no update behind them: the sidebar marks nothing as new.
+                // Someone new has no update behind them: the sidebar marks nothing as new,
+                // and no release is told of.
                 seenPluginsVersion = Plugin.release
+                seenReleaseNotesVersion = Plugin.release
             } label: {
                 Text("Get started")
                     .padding(.horizontal, 60)

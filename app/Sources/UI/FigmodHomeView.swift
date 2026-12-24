@@ -4,12 +4,13 @@ import SwiftUI
 struct FigmodHomeView: View {
     /// Whether enabling Figmod is still offered at the foot of the page.
     @Binding var offersEnabling: Bool
+    /// The release notes the window is showing, if any.
+    @Binding var releaseNotes: ReleaseNotes?
     /// Shows a page of the window.
     let open: (MainWindowView.Page) -> Void
 
     @EnvironmentObject private var controller: FigmodController
     @ObservedObject private var updater = Updater.shared
-    @State private var showsReleaseNotes = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var userSettings: UserSettings
     @AppStorage("showInMenuBar") private var showInMenuBar = true
@@ -61,11 +62,8 @@ struct FigmodHomeView: View {
                 if let notes = ReleaseNotes.current {
                     Divider()
                     LabeledRow("What’s new in \(notes.version)") {
-                        Button("Release Notes…") { showsReleaseNotes = true }
+                        Button("Release Notes…") { releaseNotes = notes }
                             .glassButtonStyle()
-                    }
-                    .sheet(isPresented: $showsReleaseNotes) {
-                        ReleaseNotesSheet(notes: notes)
                     }
                 }
                 Divider()

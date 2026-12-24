@@ -9,7 +9,11 @@
 # The version is MARKETING_VERSION in project.yml and the build is CURRENT_PROJECT_VERSION,
 # which Sparkle compares and which must go up with every release. What the release changes is
 # written in release-notes/<version>.md, which the feed carries to the app's update window
-# and the app is built with, to show on its Figmod page.
+# and the app is built with, to show on its Figmod page. Notes that begin with a heading
+# ("# Expand layers, and more") are shown by the app itself after the update, under that
+# headline: leave it out of a release not worth telling of. A line that is a link to a
+# YouTube video and nothing else ("[Watch the video](https://youtu.be/<id>)") gives them a
+# button that opens it.
 #
 # It needs, on the Mac it runs on:
 #   - Local.xcconfig with the team's ID (see Support/Signing.xcconfig), and that team's

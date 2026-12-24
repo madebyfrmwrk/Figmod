@@ -37,6 +37,9 @@ final class UserSettings: ObservableObject {
     /// The version of the app whose new plugins the user has seen, or begun with.
     static let seenPluginsVersionKey = "seenPluginsVersion"
 
+    /// The version of the app whose release notes the user has been shown, or begun with.
+    static let seenReleaseNotesVersionKey = "seenReleaseNotesVersion"
+
     /// The sections last chosen to go in an exported setup, their names with commas between.
     static let exportedSectionsKey = "exportedSections"
 }
