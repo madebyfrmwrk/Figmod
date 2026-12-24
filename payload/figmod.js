@@ -1344,6 +1344,11 @@
   // its menus can, editing a file among it, so a plugin names a view from a list kept here
   // and never an action. It answers whether the action was run.
   //
+  // figmod.canExpandLayers() is whether a layer the Layers panel lists is collapsed.
+  // figmod.expandLayers() has Figma expand every layer of the page, as ⌥ and a click on a
+  // layer's arrow expands that one with all that is in it, and only on the user's own press
+  // of a key or a button.
+  //
   // figmod.framePresets() is the list of sizes Figma offers for a new frame while its Frame
   // tool is the one in hand, every group of them, open or not: [{ group, name, width,
   // height }], or null while the list is not in the page. figmod.chooseFramePreset(n) has
@@ -1603,6 +1608,54 @@
       var actions = figmaActions();
       if (!actions || (actions.can && !actions.can(VIEWS[view]))) return false;
       actions.run(VIEWS[view], { source: 'toolbar' });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---- the Layers panel's layers, expanded ----
+  // The Layers panel has a button that collapses every layer and none that expands them.
+  // What Figma has is ⌥ and a click on one layer's arrow, which expands it with everything
+  // in it: setExpandedRecursive of the engine's SceneGraphHelpers, with the layer and true.
+  // Dev Mode's own Collapse button calls the same with the page and false, and Fullscreen's
+  // commit after it. Expanding every layer is that with the page and true.
+  //
+  // The panel's rows are the page's own list of them (orderedLayersPanelChildren: every layer
+  // that shows, in order, so nothing inside a collapsed one), and of a row the panel reads
+  // whether it has an arrow (shouldShowExpansionToggleInLayersPanel) and whether it is open
+  // (isExpandedInLayersPanel). All three are getters.
+
+  // The most rows gone through to say whether one is collapsed. All of them are gone
+  // through only where none is, at about a millisecond a thousand, measured.
+  var ROWS = 10000;
+
+  // Whether a layer the Layers panel lists is collapsed, or null where there is no editor or
+  // the scene is not to be had. A collapsed layer inside a collapsed one is not listed and
+  // need not be: the one it is in is. Where there are more rows than are gone through and
+  // none of those is collapsed, it cannot be told, and the answer is that one may be.
+  function canExpandLayers() {
+    try {
+      var get = figmaScene(), graph = get && get(), page = graph && graph.getCurrentPage();
+      if (!page) return null;
+      var rows = page.orderedLayersPanelChildren;
+      for (var i = 0; i < rows.length && i < ROWS; i++) {
+        var layer = graph.get(rows[i]);
+        if (layer && layer.shouldShowExpansionToggleInLayersPanel && !layer.isExpandedInLayersPanel) return true;
+      }
+      return rows.length > ROWS;
+    } catch (e) { return null; }
+  }
+
+  // Has Figma expand every layer of the page, as far down as they go, and says whether it
+  // was asked to. Only on the user's own press of a key or a button. It changes what the
+  // Layers panel shows and nothing in a layer.
+  function expandLayers() {
+    try {
+      if (!navigator.userActivation || !navigator.userActivation.isActive) return false;
+      var helpers = bindings && bindings.SceneGraphHelpers, engine = bindings && bindings.Fullscreen;
+      var get = figmaScene(), graph = get && get(), page = graph && graph.getCurrentPage();
+      if (!page || !helpers || !engine || typeof helpers.setExpandedRecursive !== 'function' || typeof engine.commit !== 'function') return false;
+      helpers.setExpandedRecursive(page.guid, true);
+      engine.commit();
       return true;
     } catch (e) { return false; }
   }
@@ -2310,6 +2363,8 @@
       selectFont: function (family, style) { return plugin.running ? selectFont(family, style) : false; },
       memory: function () { return plugin.running ? memory() : null; },
       show: function (view) { return plugin.running ? show(view) : false; },
+      canExpandLayers: function () { return plugin.running ? canExpandLayers() : null; },
+      expandLayers: function () { return plugin.running ? expandLayers() : false; },
       framePresets: function () { return plugin.running ? framePresets() : null; },
       chooseFramePreset: function (n) { return plugin.running ? chooseFramePreset(n) : false; },
       chooseFont: function (family) { return plugin.running ? chooseFont(family) : false; },

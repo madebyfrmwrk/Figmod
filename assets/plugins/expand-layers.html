@@ -1,0 +1,45 @@
+<!doctype html>
+<html data-figmod-plugins="expand-layers">
+<meta charset="utf-8">
+<title>Expand layers</title>
+<link rel="stylesheet" href="preview.css">
+<!-- The plugin's own stylesheet draws its button and sets the two in their box. -->
+<link rel="stylesheet" href="../../plugins/expand-layers/plugin.css">
+<style>
+  /* The head of the Layers panel, as Figma lays it out (read from the live panel): under the
+   * line that ends the section above, a heading of 40px with its title 16px in, in the
+   * strong weight, and at its end the box of Figma's Collapse button, 8px short of the edge.
+   * Figma's button is 24px, as is its icon. */
+  html { --color-icon: #ffffff; --color-icon-disabled: #ffffff66; }
+  body { padding-top: 24px; }
+  .heading { display: flex; align-items: center; height: 40px; border-top: 1px solid var(--color-border); }
+  h2 { flex: 1; margin: 0; padding-left: 16px; font: inherit; font-weight: 550; }
+  .box { padding-right: 8px; }
+  [data-testid="collapse-layers-button"] { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; }
+  [data-testid="collapse-layers-button"] svg { width: 24px; height: 24px; fill: var(--color-icon); }
+  [data-testid="objects-panel"] { padding-top: 0; }
+</style>
+
+<!-- Figma's own icons for the Layers panel, as its page draws them: 16px. -->
+<svg width="0" height="0" style="position: absolute">
+  <symbol id="open" viewBox="0 0 16 16"><path d="M9.768 6.768a.5.5 0 0 1 .707.707l-2.12 2.121a.5.5 0 0 1-.708 0L5.525 7.475a.5.5 0 0 1 .708-.707l1.768 1.767z"/></symbol>
+  <symbol id="closed" viewBox="0 0 16 16"><path d="M6.768 5.525a.5.5 0 0 1 .707 0l2.121 2.121a.5.5 0 0 1 0 .707l-2.121 2.122a.5.5 0 0 1-.707-.708L8.535 8 6.768 6.232a.5.5 0 0 1 0-.707"/></symbol>
+  <symbol id="frame" viewBox="0 0 16 16"><path d="M10.5 3a.5.5 0 0 1 .5.5V5h1.5a.5.5 0 0 1 0 1H11v4h1.5a.5.5 0 0 1 0 1H11v1.5a.5.5 0 0 1-1 0V11H6v1.5a.5.5 0 0 1-1 0V11H3.5a.5.5 0 0 1 0-1H5V6H3.5a.5.5 0 0 1 0-1H5V3.5a.5.5 0 0 1 1 0V5h4V3.5a.5.5 0 0 1 .5-.5M6 6v4h4V6z"/></symbol>
+  <symbol id="text" viewBox="0 0 16 16"><path d="M12.5 3a.5.5 0 0 1 .5.5V5a.5.5 0 0 1-1 0V4H8.5v8h1a.5.5 0 0 1 0 1h-3a.5.5 0 0 1 0-1h1V4H4v1a.5.5 0 0 1-1 0V3.5a.5.5 0 0 1 .5-.5z"/></symbol>
+</svg>
+
+<div class="heading">
+  <h2>Layers</h2>
+  <div class="box">
+    <!-- Figma's own Collapse button, and the plugin's Expand as plugin.js makes it, each with Figma's own icon. -->
+    <button type="button" data-testid="collapse-layers-button"><svg viewBox="0 0 24 24"><path d="M12.5 16a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1zm3.725-1.918a.5.5 0 0 1 .628.064l2 2a.5.5 0 1 1-.707.707L16.5 15.208l-1.646 1.646a.5.5 0 1 1-.707-.707l2-2zM12.5 13a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1zm0-3a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1zm5.647-2.854a.5.5 0 1 1 .707.708l-2 2a.5.5 0 0 1-.63.064l-.078-.064-2-2a.5.5 0 1 1 .707-.708L16.5 8.793zM12.5 7a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1z"/></svg></button>
+    <button type="button" data-figmod-expand-layers="expand"><svg viewBox="0 0 24 24"><path d="M12.5 16a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1zm5.647-1.854a.5.5 0 0 1 .707.707l-2 2-.079.065a.5.5 0 0 1-.628-.064l-2-2-.065-.079a.5.5 0 0 1 .693-.693l.079.064 1.646 1.647zM12.5 13a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1zm0-3a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1zm3.646-2.854a.5.5 0 0 1 .63-.064l.078.064 2 2a.5.5 0 0 1-.707.708L16.5 8.207l-1.646 1.647-.079.064a.5.5 0 0 1-.693-.693l.064-.079zM12.5 7a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1z"/></svg></button>
+  </div>
+</div>
+<div data-testid="objects-panel">
+  <div role="row" aria-level="0" aria-expanded="true"><span class="indent"></span><svg class="caret"><use href="#open" x="4" y="4" width="16" height="16"/></svg><svg class="icon"><use href="#frame" width="16" height="16"/></svg><span class="name">Home</span></div>
+  <div role="row" aria-level="1" aria-expanded="false" style="--internal_only_do_not_use_fpl-indent-width: 24px"><span class="indent"></span><svg class="caret"><use href="#closed" x="4" y="4" width="16" height="16"/></svg><svg class="icon"><use href="#frame" width="16" height="16"/></svg><span class="name">Card</span></div>
+  <div role="row" aria-level="1" style="--internal_only_do_not_use_fpl-indent-width: 24px"><span class="indent"></span><svg class="caret"></svg><svg class="icon"><use href="#text" width="16" height="16"/></svg><span class="name">Section title</span></div>
+  <div role="row" aria-level="0" aria-expanded="false"><span class="indent"></span><svg class="caret"><use href="#closed" x="4" y="4" width="16" height="16"/></svg><svg class="icon"><use href="#frame" width="16" height="16"/></svg><span class="name">Tab bar</span></div>
+</div>
+</html>

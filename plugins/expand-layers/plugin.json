@@ -1,0 +1,11 @@
+{
+  "name": "Expand layers",
+  "description": "A button in the Layers panel that expands every layer, and ⌥⇧L for it, beside Figma’s that collapses them. Each is dimmed while there is nothing for it to do.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "since": "0.1.8"
+}

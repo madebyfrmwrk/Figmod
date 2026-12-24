@@ -1,0 +1,51 @@
+/* Expand layers: the two buttons plugin.js puts at the head of the Layers panel, in the box
+ * Figma keeps there for its Collapse button.
+ *
+ * That box is the end of the Layers section's heading, with 8px after it, and holds
+ * Figma's button while a layer is expanded and nothing while none is. With ours in it, it is
+ * a row: Expand first, then Collapse, which is Figma's own button where there is one and
+ * ours, dimmed, where there is not. 8px apart, as the two buttons of the Pages heading are.
+ *
+ * Ours are drawn as Figma's is: 24px, no fill at rest, Figma's fills for a button under
+ * the pointer and one pressed, and its grey for the icon of one that cannot be pressed.
+ */
+html[data-figmod-plugins~="expand-layers"]:not([data-figmod-off]) div:has(> [data-figmod-expand-layers]) {
+  display: flex;
+  align-items: center;
+  gap: var(--spacer-2, 8px);
+}
+html[data-figmod-plugins~="expand-layers"]:not([data-figmod-off]) [data-figmod-expand-layers="expand"] {
+  order: -1;
+}
+html[data-figmod-plugins~="expand-layers"]:not([data-figmod-off]) div:has(> [data-testid="collapse-layers-button"]) > [data-figmod-expand-layers="collapse"] {
+  display: none;
+}
+html[data-figmod-plugins~="expand-layers"]:not([data-figmod-off]) [data-figmod-expand-layers] {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-medium, 5px);
+  background: none;
+  cursor: default;
+}
+html[data-figmod-plugins~="expand-layers"]:not([data-figmod-off]) [data-figmod-expand-layers]:not([aria-disabled="true"]):hover {
+  background-color: var(--color-bg-transparent-hover);
+}
+html[data-figmod-plugins~="expand-layers"]:not([data-figmod-off]) [data-figmod-expand-layers]:not([aria-disabled="true"]):active {
+  background-color: var(--color-bg-transparent-pressed);
+}
+html[data-figmod-plugins~="expand-layers"]:not([data-figmod-off]) [data-figmod-expand-layers]:focus-visible {
+  outline: 1px solid var(--color-border-selected);
+  outline-offset: var(--icon-button-focus-outline-offset, 1px);
+}
+html[data-figmod-plugins~="expand-layers"]:not([data-figmod-off]) [data-figmod-expand-layers] svg {
+  width: 24px;
+  height: 24px;
+  fill: var(--color-icon);
+}
+html[data-figmod-plugins~="expand-layers"]:not([data-figmod-off]) [data-figmod-expand-layers][aria-disabled="true"] svg {
+  fill: var(--color-icon-disabled);
+}
