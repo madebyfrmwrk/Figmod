@@ -29,7 +29,7 @@
  * is under it does not move. Figma's own list is not shown meanwhile, but for as long as a
  * page of it is being renamed, as one just added is: then Figma's list is shown and ours
  * is not, since what cannot be seen cannot take the focus either, and the name typed
- * would go nowhere.
+ * would go nowhere. plugin.js ends the search then, unless it is to be kept.
  *
  * A row of ours is a row of Figma's list by its own rules, read in the page, and as far in
  * as those are here: 4px over and under and 16px at each side, the button 24px with

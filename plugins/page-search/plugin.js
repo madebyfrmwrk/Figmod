@@ -11,8 +11,9 @@
 // The names come from Figmod (figmod.pages), and going to a page, by a click or by Return
 // on the one marked, has Figma go to it as a click on its own row does (figmod.showPage).
 // The arrows move the mark, Esc empties the field and then leaves it. Once a page is gone
-// to the field is emptied, or left as it is where the option says so. Option-Command-F puts
-// the focus in the field from anywhere in the page.
+// to the field is emptied, and so it is when a page is added, which Figma goes to with its
+// name to be typed: or left as it is, either time, where the option says so.
+// Option-Command-F puts the focus in the field from anywhere in the page.
 //
 // The field and the list are elements of the plugin's own: the field after the panel's
 // heading, where it stays while the list scrolls, with a line under it then as the Assets
@@ -23,6 +24,8 @@
 // has.
 var MARK = 'data-figmod-page-search';
 var PAGES = '[data-testid="pagesList"]';
+// The field of a page being renamed, in its row of Figma's list.
+var RENAMING = '[data-testid="PagesRowWrapper"] :is(input, textarea)';
 // Figma's own magnifier and its mark for emptying a search, as its fields have them: read
 // from the live page.
 var ICON = 'M11.5 6a5.5 5.5 0 0 1 4.226 9.019l2.127 2.127a.5.5 0 1 1-.707.707l-2.127-2.127A5.5 5.5 0 1 1 11.5 6m0 1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9';
@@ -37,6 +40,8 @@ var found = [], marked = 0;
 // What was last looked for and what the list was made of: it is made again only when
 // either differs.
 var asked = '', listed = '';
+// Whether a page of Figma's list was being renamed when it was last looked at.
+var naming = false;
 
 function element(tag, attributes) {
   var el = document.createElement(tag);
@@ -227,20 +232,29 @@ function place() {
   if (!head) {
     if (box) { box.remove(); list.remove(); }
     listen(null);
+    naming = false;
     return false;
   }
   var back = head.nextElementSibling !== box;
   if (back) {
     if (!figmod.pages()) return false;
     if (!box) build();
-    input.value = '';
     head.after(box);
   }
   if (list.parentNode !== holder) {
     holder.appendChild(list);
     listen(holder);
   }
-  if (back) search();
+  // A page that begins to be renamed is one just added, or one the user asked to rename:
+  // Figma is on it, and the search is over as it is once a page is gone to. Once, as the
+  // renaming begins: what is typed here after that is a new search. The stylesheet has
+  // Figma's list shown for as long as the renaming lasts, so its field has the focus by now.
+  var renamed = !!holder.querySelector(RENAMING), begun = renamed && !naming;
+  naming = renamed;
+  if (back || (begun && input.value && !figmod.options.keep)) {
+    input.value = '';
+    search();
+  }
   return true;
 }
 
@@ -273,5 +287,6 @@ figmod.plugin({
     box = input = list = null;
     found = [];
     asked = listed = '';
+    naming = false;
   }
 });

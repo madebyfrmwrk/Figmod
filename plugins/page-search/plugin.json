@@ -12,7 +12,7 @@
       "id": "keep",
       "type": "boolean",
       "title": "Keep the search",
-      "description": "Leave what you typed, and the pages found, as they are after you go to a page. Off, the field empties.",
+      "description": "Leave what you typed, and the pages found, as they are after you go to a page or add one. Off, the field empties.",
       "default": false
     }
   ],
