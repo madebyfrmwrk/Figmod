@@ -28,6 +28,8 @@
 # The feed is written to app/releases/appcast.xml. It is served by the website, so after
 # --publish copy it to public/appcast.xml of the website's repository and deploy that: the feed
 # is what tells every installed Figmod there is something to fetch, so it goes up last.
+# The website also has a page for every plugin, taken from this repository: run its
+# scripts/sync-plugins.mjs before deploying, so that the site shows the plugins the release has.
 set -euo pipefail
 
 APP="$(cd "$(dirname "$0")/.." && pwd)"
@@ -90,7 +92,7 @@ if [[ -n "$PUBLISH" ]]; then
   gh release create "$TAG" --repo "$REPOSITORY" --target "$(git rev-parse HEAD)" \
     --title "Figmod $VERSION" --notes-file "$NOTES" "${FILES[@]}" "$WORK/Figmod.dmg"
   echo
-  echo "Published $TAG. Now copy $FEED to the website's public/appcast.xml and deploy it."
+  echo "Published $TAG. Now copy $FEED to the website's public/appcast.xml, run its scripts/sync-plugins.mjs, and deploy it."
   exit 0
 fi
 
