@@ -24,6 +24,9 @@
 
   /* The keys, where plugin.js puts them: 16px in from the window's bottom left. */
   [data-figmod-show-keys] { position: absolute !important; left: 16px; top: 122px; }
+  /* The website draws this page again as the plugin's share picture, in a window as wide
+   * and 252px tall, which is 168 here: the keys are as far from that foot. */
+  @media (max-height: 260px) { [data-figmod-show-keys] { top: 110px; } }
 </style>
 
 <div class="frame"></div>

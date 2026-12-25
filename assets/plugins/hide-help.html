@@ -19,6 +19,10 @@
    * comes out uneven under the page's zoom. */
   .help { position: absolute; left: 272px; top: 132px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #2c2c2c; box-shadow: 0 3px 8px #00000059, 0 1px 3px #00000080, inset 0 0.5px 0 #ffffff14, inset 0 0 0.5px #ffffff4d; }
   .help svg { width: 24px; height: 24px; fill: var(--color-text); }
+  /* The website draws this page again as the plugin's share picture, in a window as wide
+   * and 252px tall, which is 168 here: the rows and the button are set 12px higher, so
+   * that the last row ends near that foot and the button is as far from it. */
+  @media (max-height: 260px) { body { padding-top: 0; } .help { top: 120px; } }
   /* The picture is the window's corner, and ends there: nothing runs off its foot to fade. */
   html::after { display: none; }
 </style>
