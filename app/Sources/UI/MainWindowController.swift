@@ -195,6 +195,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        // An update Sparkle has for the user is over the window, not under it.
+        Updater.shared.showOfferedUpdate()
+    }
+
+    /// The user has come to Figmod: an update held for that is shown. Where they came by
+    /// the Dock, the window is brought forward after this (`showAndFocus`), over the update,
+    /// which is why that brings the update forward again (seen: it was left under the window).
+    func windowDidBecomeKey(_ notification: Notification) {
+        Updater.shared.showHeldUpdate()
     }
 
     func windowWillClose(_ notification: Notification) {

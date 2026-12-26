@@ -42,4 +42,7 @@ final class UserSettings: ObservableObject {
 
     /// The sections last chosen to go in an exported setup, their names with commas between.
     static let exportedSectionsKey = "exportedSections"
+
+    /// When the running version first found a newer one, by that version (`Updater`).
+    static let updateFoundKey = "updateFound"
 }
