@@ -1,0 +1,26 @@
+<!doctype html>
+<html data-figmod-plugins="history-frame">
+<meta charset="utf-8">
+<title>Version history frame</title>
+<link rel="stylesheet" href="preview.css">
+<!-- The plugin's own stylesheet draws the frame and its lip. -->
+<link rel="stylesheet" href="../../plugins/history-frame/plugin.css">
+<style>
+  /* The canvas in version history, two frames on it, with the plugin's frame round it: its
+   * top and its sides, which run off the picture's foot under the fade. */
+  html { --color-bg: #1e1e1e; }
+  body { --color-bg-brand: #0d99ff; --color-text-onbrand: #ffffff; }
+
+  .layer { position: absolute; top: 64px; width: 96px; height: 64px; border-radius: 2px; background: #2c2c2c; }
+  .layer:nth-of-type(1) { left: 56px; }
+  .layer:nth-of-type(2) { left: 168px; }
+
+  /* The frame, where plugin.js puts it: round the canvas, here 12px in from the picture's
+   * edges and on past its foot. */
+  [data-figmod-history-frame] { left: 12px; top: 12px; width: 296px; height: 240px; }
+</style>
+
+<div class="layer"></div>
+<div class="layer"></div>
+<div data-figmod-history-frame data-shown><span>Version history</span></div>
+</html>

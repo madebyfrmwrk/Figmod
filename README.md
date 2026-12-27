@@ -117,6 +117,7 @@ Smaller additions to Figma, each turned on by itself on the app’s Plugins page
   <tr>
     <td width="33%" valign="top"><img alt="Tabs with their teams’ pictures before their names" src="plugins/team-tabs/preview.png"><br><b>Team pictures in tabs</b><br>Shows the team’s picture on each tab, to tell files of different teams apart.</td>
     <td width="33%" valign="top"><img alt="The Variables window with every other row shaded" src="plugins/variable-stripes/preview.png"><br><b>Striped variables</b><br>Shades every other row of the Variables window, so a value is easier to follow across to its name.</td>
+    <td width="33%" valign="top"><img alt="A frame round the canvas with a “Version history” label on its top edge" src="plugins/history-frame/preview.png"><br><b>Version history frame</b><br>Puts a frame in the accent color round the canvas while a file is in version history, with a label that says so.</td>
   </tr>
 </table>
 

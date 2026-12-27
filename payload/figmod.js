@@ -1338,6 +1338,9 @@
   //
   // figmod.memory() is how full the file's memory is, as Figma's own warning counts it.
   //
+  // figmod.viewingHistory() is whether the file is in version history, where nothing can be
+  // edited.
+  //
   // figmod.show(view) has Figma show a view of the file, by the action its own button for
   // it runs: 'present', the prototype in a tab of its own, or 'preview', the prototype
   // beside the canvas. Those two and no others: what Figma's actions can do is everything
@@ -1606,6 +1609,13 @@
       var info = bindings && bindings.CorePerfInfo, limit = info ? info.getHeapMemoryLimit() : 0;
       return limit > 0 ? { used: info.getTotalUsedHeapMemory() + info.getFileLoadPeakMemoryDeltaBytes(), limit: limit } : null;
     } catch (e) { return null; }
+  }
+
+  // Whether the file is in version history, where nothing can be edited: the mode Figma's own
+  // Version history action is on in (figmod-tools.js), a getter that hands back a number.
+  // False where there is no engine yet.
+  function viewingHistory() {
+    try { return bindings.AppStateTsApi.topLevelMode() === 1; } catch (e) { return false; }
   }
 
   // The views a plugin can ask for, each by Figma's action for it. Every one of them shows
@@ -2516,6 +2526,7 @@
       selectedFonts: function () { return plugin.running ? selectedFonts() : null; },
       selectFont: function (family, style) { return plugin.running ? selectFont(family, style) : false; },
       memory: function () { return plugin.running ? memory() : null; },
+      viewingHistory: function () { return plugin.running ? viewingHistory() : false; },
       show: function (view) { return plugin.running ? show(view) : false; },
       canExpandLayers: function () { return plugin.running ? canExpandLayers() : null; },
       expandLayers: function () { return plugin.running ? expandLayers() : false; },

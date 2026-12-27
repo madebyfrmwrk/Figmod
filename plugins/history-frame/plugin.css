@@ -1,0 +1,55 @@
+/* Version history frame: the plugin's own element, which plugin.js puts in the box Figma
+ * holds the canvas in and places round the canvas: a line in the accent's colour, and a lip
+ * on it with the mode's name. It is drawn from Figma's own tokens, so it is Figma's blue
+ * where Figmod has no accent, and in Figma's type. The pointer goes through all of it.
+ *
+ * It has no depth of its own: in that box it is over the canvas and under the toolbar, the
+ * panels and whatever Figma opens over them (seen in the page).
+ *
+ * It is in the page while the plugin runs, and seen only while it is marked as shown, which
+ * is while the file is in version history: it fades in and out.
+ */
+html[data-figmod-plugins~="history-frame"]:not([data-figmod-off]) [data-figmod-history-frame] {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--color-bg-brand);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease-out;
+}
+html[data-figmod-plugins~="history-frame"]:not([data-figmod-off]) [data-figmod-history-frame][data-shown] {
+  opacity: 1;
+}
+
+/* The lip: in the middle of the frame's top, hanging into the canvas, its two free corners
+ * round; on the frame's foot, standing up into it, where the script says so. As tall as a
+ * control of Figma's. */
+html[data-figmod-plugins~="history-frame"]:not([data-figmod-off]) [data-figmod-history-frame] > span {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  height: 24px;
+  padding: 0 var(--spacer-2, 8px);
+  border-radius: 0 0 min(5px, var(--radius-medium, 5px)) min(5px, var(--radius-medium, 5px));
+  background-color: var(--color-bg-brand);
+  color: var(--color-text-onbrand);
+  font-family: var(--text-body-medium-strong-font-family, Inter, sans-serif);
+  font-size: var(--text-body-medium-strong-font-size, 11px);
+  font-weight: var(--text-body-medium-strong-font-weight, 550);
+  letter-spacing: var(--text-body-medium-strong-letter-spacing, 0.005em);
+  line-height: 24px;
+  white-space: nowrap;
+}
+html[data-figmod-plugins~="history-frame"]:not([data-figmod-off]) [data-figmod-history-frame][data-lip="bottom"] > span {
+  top: auto;
+  bottom: 0;
+  border-radius: min(5px, var(--radius-medium, 5px)) min(5px, var(--radius-medium, 5px)) 0 0;
+}
+
+/* Nothing fades for someone who has asked the system for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-figmod-plugins~="history-frame"]:not([data-figmod-off]) [data-figmod-history-frame] {
+    transition: none;
+  }
+}

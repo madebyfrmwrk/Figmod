@@ -1,0 +1,11 @@
+{
+  "name": "Version history frame",
+  "description": "Puts a frame in the accent color round the canvas while a file is in version history, with a label that says so, so you can tell why nothing can be edited.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "since": "0.1.11"
+}
