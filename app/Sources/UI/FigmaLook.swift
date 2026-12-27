@@ -35,13 +35,7 @@ struct FigmaLook: Equatable {
     @MainActor
     init(theme: FigmaTheme, themeColor: String?, accent: String?, corners: FigmaCornerRadius = .standard) {
         self.corners = corners
-        // The two named themes are the custom one for their colours.
-        let surface: String? = switch theme {
-        case .standard: nil
-        case .darker: "#1b1b1b"
-        case .oled: "#000000"
-        case .custom: themeColor
-        }
+        let surface = theme.surface(custom: themeColor)
         let neutrals = surface.flatMap(PayloadColors.theme)
         let isLight = neutrals?.isLight ?? false
         let neutral = { (name: String, stock: String) in Color(payloadHex: neutrals?.variables["--figmod-" + name] ?? stock) }
@@ -75,6 +69,67 @@ struct FigmaLook: Equatable {
     }
 }
 
+private extension FigmaTheme {
+    /// The colour of Figma's panels under the theme, "#rrggbb", or nil for Figma's own. The
+    /// two named themes are the custom one for their colours.
+    func surface(custom color: String?) -> String? {
+        switch self {
+        case .standard: nil
+        case .darker: "#1b1b1b"
+        case .oled: "#000000"
+        case .custom: color
+        }
+    }
+}
+
+/// The colours Figma draws a menu in, for the Appearance page to draw one: as a theme gives
+/// them, or of a colour of the menus' own. Worked out as `FigmaLook`'s are.
+struct FigmaMenuLook: Equatable {
+    /// What the menu sits on.
+    var ground: Color
+    /// The lines that part its rows.
+    var line: Color
+    var text: Color
+
+    /// A menu under a theme: of the colour the theme has for its menus, where it has one, and
+    /// otherwise on the grey a stop below its panels, as Figma has menus.
+    @MainActor
+    init(theme: FigmaTheme, themeColor: String?) {
+        let neutrals = theme.surface(custom: themeColor).flatMap(PayloadColors.theme)
+        if let own = neutrals?.menu {
+            self.init(color: own)
+        } else {
+            let neutral = { (name: String, stock: String) in Color(payloadHex: neutrals?.variables["--figmod-" + name] ?? stock) }
+            self.init(
+                ground: neutral("grey-900", "#1e1e1e"),
+                // A menu on black has its lines a stop lighter, as section 1 of the stylesheet has them.
+                line: neutrals?.isFloor == true ? neutral("grey-600", "#444444") : neutral("grey-700", "#383838"),
+                text: .white
+            )
+        }
+    }
+
+    /// A menu of a colour that is said outright, "#rrggbb", the user's own or a theme's, as
+    /// section 10 of the stylesheet has one.
+    @MainActor
+    init(color: String) {
+        let own = PayloadColors.menu(color)
+        let stop = { (name: String, stock: String) in Color(payloadHex: own?.variables["--figmod-menu-" + name] ?? stock) }
+        let isLight = own?.isLight == true
+        self.init(
+            ground: Color(payloadHex: color),
+            line: isLight ? stop("l-grey-200", "#e6e6e6") : stop("grey-700", "#383838"),
+            text: isLight ? stop("l-black-800", "#000000e5") : .white
+        )
+    }
+
+    private init(ground: Color, line: Color, text: Color) {
+        self.ground = ground
+        self.line = line
+        self.text = text
+    }
+}
+
 /// The payload's colour maths (`payload/figmod-apply.js`, which the app bundles to inject), run
 /// here as it runs in the page.
 @MainActor
@@ -82,6 +137,11 @@ private enum PayloadColors {
     struct Theme {
         let variables: [String: String]
         let isLight: Bool
+        /// Whether the colour is next to black.
+        let isFloor: Bool
+        /// "#rrggbb": what a theme of the colour has its menus be, where that is not the grey
+        /// a stop below its panels.
+        let menu: String?
     }
 
     struct Accent {
@@ -101,15 +161,33 @@ private enum PayloadColors {
 
     // The same few colours are asked for at every redraw.
     private static var themes: [String: Theme] = [:]
+    private static var menus: [String: Theme] = [:]
     private static var accents: [String: Accent] = [:]
 
     static func theme(_ hex: String) -> Theme? {
         if let known = themes[hex] { return known }
-        guard let result = apply?.invokeMethod("theme", withArguments: [hex]),
-              let variables = result.objectForKeyedSubscript("vars")?.toDictionary() as? [String: String] else { return nil }
-        let theme = Theme(variables: variables, isLight: result.objectForKeyedSubscript("surface")?.toString() == "light")
+        guard let theme = neutrals("theme", of: hex) else { return nil }
         themes[hex] = theme
         return theme
+    }
+
+    /// The same for a colour of the menus' own, whose variables have the menus' names.
+    static func menu(_ hex: String) -> Theme? {
+        if let known = menus[hex] { return known }
+        guard let menu = neutrals("menu", of: hex) else { return nil }
+        menus[hex] = menu
+        return menu
+    }
+
+    private static func neutrals(_ method: String, of hex: String) -> Theme? {
+        guard let result = apply?.invokeMethod(method, withArguments: [hex]),
+              let variables = result.objectForKeyedSubscript("vars")?.toDictionary() as? [String: String] else { return nil }
+        return Theme(
+            variables: variables,
+            isLight: result.objectForKeyedSubscript("surface")?.toString() == "light",
+            isFloor: result.objectForKeyedSubscript("floor")?.toBool() == true,
+            menu: result.objectForKeyedSubscript("menu").flatMap { $0.isString ? $0.toString() : nil }
+        )
     }
 
     static func accent(_ hex: String) -> Accent? {

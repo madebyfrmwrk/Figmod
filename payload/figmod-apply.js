@@ -188,6 +188,9 @@ window.__figmodApply = (function () {
     100: '#f5f5f5', 200: '#e6e6e6', 300: '#d9d9d9', 400: '#b3b3b3', 500: '#757575',
     600: '#444444', 700: '#383838', 800: '#2c2c2c', 900: '#1e1e1e', 1000: '#111111'
   };
+  // The panels of the two named themes, whose greys the stylesheet has written out: each is
+  // the custom theme for this colour.
+  var PANELS = { darker: '#1b1b1b', oled: '#000000' };
   // CIE L* of a WCAG luminance
   function lstar(y) { return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : y * 24389 / 27; }
   function greyLstar(stop) { return lstar(lin(parseHex(GREY[stop])[0] / 255)); }
@@ -214,10 +217,15 @@ window.__figmodApply = (function () {
   var STRIP_OFFSET = -4.2;
 
   // '#rrggbb' -> { vars: the --figmod-* variables the stylesheet reads, surface: 'dark' | 'light',
-  // floor: whether the colour is next to black }, or null when the input is not a hex colour.
-  function figmodTheme(input) {
+  // floor: whether the colour is next to black, menu: the colour the theme's menus are to
+  // have where that is not the grey its own ramp has for them, or null }, or null when the
+  // input is not a hex colour.
+  // A dark colour stands where the stop named does in Figma's greys: the panel's, grey-800,
+  // unless another is named.
+  function figmodTheme(input, stop) {
     var rgb = parseHex(input);
     if (!rgb) return null;
+    stop = stop || 800;
     var c = [lin(rgb[0] / 255), lin(rgb[1] / 255), lin(rgb[2] / 255)];
     var lch = linearToOklch(c[0], c[1], c[2]);
     var y = luminance(c), l = lstar(y);
@@ -258,17 +266,38 @@ window.__figmodApply = (function () {
       });
       vars['--figmod-l-surface'] = color;
       vars['--figmod-l-surface-a60'] = color + '99';
-      return { vars: vars, surface: 'light', floor: false };
+      // Figma's menus are dark under light panels too, on its own grey. It is named because
+      // the light values this theme gives every dark scope reach the scope inside a menu,
+      // and a menu whose colour is named has that scope set for it.
+      return { vars: vars, surface: 'light', floor: false, menu: GREY[900] };
     }
 
-    overlays('--figmod-white-', 255, WHITE_ALPHA, parseHex(GREY[800]));
-    var panel = greyLstar(800);
-    [600, 700, 900, 1000].forEach(function (s) {
-      vars['--figmod-grey-' + s] = at(Math.max(0, l + greyLstar(s) - panel));
+    overlays('--figmod-white-', 255, WHITE_ALPHA, parseHex(GREY[stop]));
+    var own = greyLstar(stop);
+    [600, 700, 800, 900, 1000].forEach(function (s) {
+      vars['--figmod-grey-' + s] = s === stop ? color : at(Math.max(0, l + greyLstar(s) - own));
     });
-    vars['--figmod-grey-800'] = color;
     vars['--figmod-strip'] = at(Math.max(0, l + STRIP_OFFSET));
-    return { vars: vars, surface: 'dark', floor: l + greyLstar(900) - panel <= 0 };
+    // A menu is a stop below the panel, which under a panel darker than Figma's own is
+    // darker than any menu of Figma's, and next to black under Darker: #0b0b0b, over a
+    // canvas that stays #1e1e1e. So under such a panel the menus keep the lightness Figma's
+    // have, and are the panel's own colour once the panel is darker than that.
+    var kept = l > greyLstar(900) ? at(greyLstar(900)) : color;
+    var menu = stop === 800 && l < greyLstar(800) && kept !== vars['--figmod-grey-900'] ? kept : null;
+    return { vars: vars, surface: 'dark', floor: l + greyLstar(900) - own <= 0, menu: menu };
+  }
+
+  // ---- menus -------------------------------------------------------------------------------
+  // A colour for Figma's menus that is not the grey a stop below the panels, the user's own or
+  // the one a theme has for them, is worked out as the custom theme's is, with the colour
+  // where grey-900 stands, which is a menu's ground. Its variables are the theme's under
+  // names of the menu's own, --figmod-menu-*.
+  function figmodMenu(input) {
+    var theme = figmodTheme(input, 900);
+    if (!theme) return null;
+    var vars = {};
+    Object.keys(theme.vars).forEach(function (k) { vars[k.replace('--figmod-', '--figmod-menu-')] = theme.vars[k]; });
+    return { vars: vars, surface: theme.surface };
   }
 
   // ---- toolbar -----------------------------------------------------------------------------
@@ -301,21 +330,26 @@ window.__figmodApply = (function () {
 
   // ---- settings ----------------------------------------------------------------------------
   // The stylesheet does the work; this sets what it is gated on: attributes on <html>, and the
-  // theme's, the accent's, the toolbar's and the text's variables in a <style> element of our
-  // own. A plugin's stylesheet is gated the same way: on its id among the plugins that are on,
-  // and on an attribute for each of its options.
+  // theme's, the accent's, the menus', the toolbar's and the text's variables in a <style>
+  // element of our own. A plugin's stylesheet is gated the same way: on its id among the
+  // plugins that are on, and on an attribute for each of its options.
   function apply(settings) {
     var html = document.documentElement;
     var theme = settings.theme === 'custom' ? figmodTheme(settings.themeColor) : null;
     var accent = settings.accent ? figmodAccent(settings.accent) : null;
+    // The menus' colour is the user's own, or the one the theme has for them. A named theme
+    // is the custom one for its panels' colour.
+    var themed = theme || (PANELS[settings.theme] ? figmodTheme(PANELS[settings.theme]) : null);
+    var menuColor = settings.menuColor || (themed && themed.menu);
+    var menu = menuColor ? figmodMenu(menuColor) : null;
     var toolbar = settings.toolbar || settings.toolbarMessage
       ? figmodToolbar(settings.toolbar, settings.toolbarMessage) : null;
     var text = settings.textSize ? figmodText(settings.textSize) : null;
 
     // The variables first: an attribute whose variables are not there yet shows Figma's own.
-    if (theme || accent || toolbar || text) {
+    if (theme || accent || menu || toolbar || text) {
       var rules = [];
-      [theme, accent, toolbar, text].forEach(function (part) {
+      [theme, accent, menu, toolbar, text].forEach(function (part) {
         if (part) Object.keys(part.vars).forEach(function (k) { rules.push(k + ':' + part.vars[k]); });
       });
       var vars = document.getElementById('figmod-vars');
@@ -332,6 +366,8 @@ window.__figmodApply = (function () {
     set('data-figmod-floor', theme && theme.floor ? '' : null);
     set('data-figmod-on-accent', accent && accent.onAccent === 'black' ? 'black' : null);
     set('data-figmod-accent', accent ? '' : null);
+    // Menus on the grey a stop below the panels, as Figma has them, are no attribute.
+    set('data-figmod-menu', menu ? menu.surface : null);
     // Figma's own corners are no attribute.
     set('data-figmod-corners', settings.cornerRadius === 'sharp' || settings.cornerRadius === 'rounded' ? settings.cornerRadius : null);
     set('data-figmod-toolbar', settings.toolbar ? '' : null);
@@ -372,5 +408,6 @@ window.__figmodApply = (function () {
   // The Mac app draws the toolbar in the colours Figma will show it in, with these.
   apply.accent = figmodAccent;
   apply.theme = figmodTheme;
+  apply.menu = figmodMenu;
   return apply;
 })();

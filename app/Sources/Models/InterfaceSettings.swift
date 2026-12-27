@@ -12,6 +12,19 @@ enum FigmaTheme: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+/// What Figma's menus take their colour from. The raw value is what `settings.json` carries.
+enum FigmaMenuTheme: String, CaseIterable, Identifiable {
+    /// The theme, which is where Figma's own come from.
+    case match
+    /// Black.
+    case oled
+    case white
+    /// The user's own, `InterfaceSettings.menuColor`.
+    case custom
+
+    var id: Self { self }
+}
+
 /// How round the corners of Figma's interface are: its fields, buttons, menus and dialogs.
 enum FigmaCornerRadius: String, CaseIterable, Identifiable {
     case sharp
@@ -230,6 +243,18 @@ final class InterfaceSettings: ObservableObject {
 
     @Published var cornerRadius: FigmaCornerRadius = .standard {
         didSet { if cornerRadius != oldValue { scheduleSave() } }
+    }
+
+    /// `.custom` only while there is a `menuColor`.
+    @Published var menuTheme: FigmaMenuTheme = .match {
+        didSet { if menuTheme != oldValue { scheduleSave() } }
+    }
+
+    /// "#rrggbb" in lowercase: the colour of Figma's menus under the custom choice, or nil
+    /// while none has been chosen. Kept under the other choices, for the custom one to come
+    /// back to.
+    @Published var menuColor: String? {
+        didSet { if menuColor != oldValue { scheduleSave() } }
     }
 
     /// Every change to how Figma looks, as it is made.
@@ -454,6 +479,9 @@ final class InterfaceSettings: ObservableObject {
         theme = named == .custom && themeColor == nil ? .standard : named
         accent = color("accent")
         cornerRadius = (stored["cornerRadius"] as? String).flatMap(FigmaCornerRadius.init) ?? .standard
+        let menus = (stored["menuTheme"] as? String).flatMap(FigmaMenuTheme.init) ?? .match
+        menuColor = color("menuColor")
+        menuTheme = menus == .custom && menuColor == nil ? .match : menus
 
         // Each item once, and the two Figma pins where it pins them.
         var shown: [FigmaToolbarItem] = []
@@ -557,6 +585,8 @@ final class InterfaceSettings: ObservableObject {
             "themeColor": themeColor ?? NSNull(),
             "accent": accent ?? NSNull(),
             "cornerRadius": cornerRadius.rawValue,
+            "menuTheme": menuTheme.rawValue,
+            "menuColor": menuColor ?? NSNull(),
             // Figma's own arrangement is none of ours.
             "toolbar": toolbar == FigmaToolbarItem.stock ? NSNull() : toolbar.map(\.rawValue),
             "toolbarWithoutMenus": FigmaToolbarItem.fixed.filter(toolbarWithoutMenus.contains).map(\.rawValue),
@@ -604,9 +634,10 @@ final class InterfaceSettings: ObservableObject {
 
 extension InterfaceSettings {
     /// Whether the Appearance page shows nothing but its defaults: Figma's own theme, blue and
-    /// corners. The custom theme's colour, kept out of sight for later, does not count.
+    /// corners, and menus that follow the theme. The custom theme's colour and the menus',
+    /// kept out of sight for later, do not count.
     var isAppearanceDefault: Bool {
-        theme == .standard && accent == nil && cornerRadius == .standard
+        theme == .standard && accent == nil && cornerRadius == .standard && menuTheme == .match
     }
 
     /// Everything the Appearance page sets, back to what `init` takes for a file that has none.
@@ -615,5 +646,7 @@ extension InterfaceSettings {
         themeColor = nil
         accent = nil
         cornerRadius = .standard
+        menuTheme = .match
+        menuColor = nil
     }
 }

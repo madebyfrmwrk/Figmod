@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The "Appearance" page: how the mod restyles Figma. A card that says what the page is for,
-/// over a picture of its three settings together, and under it the settings.
+/// over a picture of three of its settings together, and under it the settings.
 struct InterfaceView: View {
     @EnvironmentObject private var settings: InterfaceSettings
     @State private var isAskingToReset = false
@@ -38,6 +38,12 @@ struct InterfaceView: View {
                 )
                 Divider()
                 CornerRadiusPickerRow(selection: $settings.cornerRadius)
+                Divider()
+                MenuThemePickerRow(
+                    selection: $settings.menuTheme,
+                    menuColor: $settings.menuColor,
+                    themed: FigmaMenuLook(theme: settings.theme, themeColor: settings.themeColor)
+                )
             }
 
             // Under the settings, so that none of them moves as it comes.
@@ -48,14 +54,14 @@ struct InterfaceView: View {
             Button("Reset", role: .destructive) { settings.resetAppearance() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Everything on this page goes back to its default: the theme, the accent color and the corner radius, the custom theme’s color included.")
+            Text("Everything on this page goes back to its default: the theme, the accent color, the corner radius and the menus, the custom theme’s color and the menus’ own included.")
         }
     }
 
     private var title: RowTitle {
         RowTitle(
             title: "Appearance",
-            subtitle: "Give Figma’s panels a theme, replace its blue with an accent color, and choose how round its corners are. The preview shows the three together."
+            subtitle: "Give Figma’s panels a theme, replace its blue with an accent color, choose how round its corners are, and color its menus. The preview shows the first three together."
         )
     }
 

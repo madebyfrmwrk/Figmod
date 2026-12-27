@@ -16,7 +16,8 @@
 //   FIGMOD_PORT   listen port (default 8899; 0 for any free one)
 //   FIGMOD_CERT   TLS cert PEM for the MITM (default proxy/cert/figmod-cert.pem)
 //   FIGMOD_KEY    TLS key PEM                (default proxy/cert/figmod-key.pem)
-//   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent","cornerRadius","toolbar",
+//   FIGMOD_SETTINGS   settings JSON written by the Mac app: {"theme","themeColor","accent","cornerRadius",
+//                  "menuTheme","menuColor","toolbar",
 //                  "toolbarWithoutMenus","toolbarWithoutModes","toolbarPosition","toolbarDocked","toolbarSpansEdge",
 //                  "toolbarRespectsRulers","showToolbarMessage","toolbarMessage","toolbarMessagePosition",
 //                  "shortcuts","keyboardLayout","textSize","boldText","cursorSize","cursorFill",
@@ -58,6 +59,9 @@ const LAUNCHER = process.env.FIGMOD_LAUNCHER;
 const APP = process.env.FIGMOD_APP === '1';
 const THEMES = new Set(['default', 'darker', 'oled', 'custom']);
 const CORNER_RADII = new Set(['sharp', 'default', 'rounded']);
+// The colours the menus can be given by name. Any other is "custom", the user's own, and
+// "match" is none: the theme's.
+const MENU_COLORS = new Map([['oled', '#000000'], ['white', '#ffffff']]);
 // The name of something the editor's toolbar can show. The payload knows which there are
 // (Figma's own items, payload/figmod-tools.js and its dividers and spaces) and passes over a
 // name it does not, so only its form is asked of it here.
@@ -100,7 +104,8 @@ const log = (...a) => console.log('[figmod]', ...a);
 process.on('uncaughtException', (e) => log('error:', e && e.message));
 
 // A missing, unreadable or invalid file or field is the default: stock Figma. The custom theme
-// is its colour, and without one is the default too. The toolbar is the items it shows, in
+// is its colour, and without one is the default too. Its menus are the theme's unless they are
+// asked to be black, white or a colour of their own. The toolbar is the items it shows, in
 // order, with the groups among them that are to do without their menus and the modes its
 // switcher is to do without, and its message is one line of text, there only while it is asked
 // for. The shortcuts are the changed ones alone, each an action of Figma's with the shortcut it is
@@ -145,6 +150,7 @@ function readSettings() {
     themeColor,
     accent: color(s.accent),
     cornerRadius: CORNER_RADII.has(s.cornerRadius) ? s.cornerRadius : 'default',
+    menuColor: s.menuTheme === 'custom' ? color(s.menuColor) : MENU_COLORS.get(s.menuTheme) || null,
     toolbar,
     toolbarWithoutMenus: withoutMenus,
     toolbarWithoutModes: withoutModes,
