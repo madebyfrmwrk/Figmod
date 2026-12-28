@@ -71,12 +71,17 @@ function markdown(file, threads) {
   return lines.join('\n');
 }
 
-// A cell, quoted. A line of it that would begin as a formula does in a spreadsheet is
-// begun with an apostrophe, which a spreadsheet takes for text: a comment is anybody's
-// words. Every line and not the first alone, since a CSV pasted into a spreadsheet as
-// text, as a copied one may be, is cells by its lines.
+// A cell, quoted. What would begin a formula in a spreadsheet has an apostrophe before
+// it, which a spreadsheet takes for text: a comment is anybody's words. Not at the head
+// of the cell alone, but wherever some reading of the file could begin a cell: at the
+// head of each line, since a CSV pasted into a spreadsheet as text is cells by its lines
+// and its tabs, and straight after a comma or a semicolon, which a spreadsheet set for
+// another separator parts a line at: past the spaces at a line's head, and past quotes,
+// either of which a reader may take off. A tab is written as a space. The signs are
+// = + - @ and their full-width forms, which a spreadsheet reads the same.
 function cell(text) {
-  return '"' + String(text).replace(/^[=+\-@\t\r]/gm, '\'$&').replace(/"/g, '""') + '"';
+  var said = String(text).replace(/[\t\v\f]/g, ' ').replace(/(^[\p{Zs}"]*|[,;]"*)(?=[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/gmu, '$1\'');
+  return '"' + said.replace(/"/g, '""') + '"';
 }
 
 function csv(threads) {
