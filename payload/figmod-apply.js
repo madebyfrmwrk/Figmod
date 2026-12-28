@@ -266,10 +266,10 @@ window.__figmodApply = (function () {
       });
       vars['--figmod-l-surface'] = color;
       vars['--figmod-l-surface-a60'] = color + '99';
-      // Figma's menus are dark under light panels too, on its own grey. It is named because
-      // the light values this theme gives every dark scope reach the scope inside a menu,
-      // and a menu whose colour is named has that scope set for it.
-      return { vars: vars, surface: 'light', floor: false, menu: GREY[900] };
+      // Figma's menus are dark under light panels too, which a theme of a light colour is
+      // not matched by: its menus are the colour itself, as Figma's light mode has the main
+      // menu the panels' own.
+      return { vars: vars, surface: 'light', floor: false, menu: color };
     }
 
     overlays('--figmod-white-', 255, WHITE_ALPHA, parseHex(GREY[stop]));
@@ -369,10 +369,6 @@ window.__figmodApply = (function () {
     set('data-figmod-accent', accent ? '' : null);
     // Menus on the grey a stop below the panels, as Figma has them, are no attribute.
     set('data-figmod-menu', menu ? menu.surface : null);
-    // The main menu's ground is a menu's grey in Figma's dark mode and the panels' in its
-    // light mode. So under a light theme it takes a colour of the user's, and not the grey
-    // the theme has for its menus.
-    set('data-figmod-main-menu', menu && (settings.menuColor || themed.surface === 'dark') ? '' : null);
     // Figma's own corners are no attribute.
     set('data-figmod-corners', settings.cornerRadius === 'sharp' || settings.cornerRadius === 'rounded' ? settings.cornerRadius : null);
     set('data-figmod-toolbar', settings.toolbar ? '' : null);
