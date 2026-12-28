@@ -73,14 +73,15 @@ function markdown(file, threads) {
 
 // A cell, quoted. What would begin a formula in a spreadsheet has an apostrophe before
 // it, which a spreadsheet takes for text: a comment is anybody's words. Not at the head
-// of the cell alone, but wherever some reading of the file could begin a cell: at the
-// head of each line, since a CSV pasted into a spreadsheet as text is cells by its lines
-// and its tabs, and straight after a comma or a semicolon, which a spreadsheet set for
-// another separator parts a line at: past the spaces at a line's head, and past quotes,
-// either of which a reader may take off. A tab is written as a space. The signs are
-// = + - @ and their full-width forms, which a spreadsheet reads the same.
+// of the cell alone, but wherever some reading of the file could begin a cell: a CSV
+// pasted into a spreadsheet as text is cells by its lines and its tabs, and a
+// spreadsheet set for another separator parts a line at each. So at the head of every
+// line and after every comma, semicolon and bar, past what a reader may take off there:
+// spaces, quotes and marks that are not seen. A tab, and any other control but a line's
+// end, is written as a space. The signs are = + - @ and their full-width forms, which a
+// spreadsheet reads the same.
 function cell(text) {
-  var said = String(text).replace(/[\t\v\f]/g, ' ').replace(/(^[\p{Zs}"]*|[,;]"*)(?=[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/gmu, '$1\'');
+  var said = String(text).replace(/[^\P{Cc}\n\r]/gu, ' ').replace(/((?:^|[,;|])[\p{Zs}\p{Cf}"]*)(?=[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/gmu, '$1\'');
   return '"' + said.replace(/"/g, '""') + '"';
 }
 
