@@ -1,0 +1,21 @@
+{
+  "name": "Export comments",
+  "description": "Copies or saves a file’s comments as Markdown or CSV, from the menus of the Comments panel: every comment, one thread or one reply.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "resolved",
+      "type": "boolean",
+      "title": "Include resolved comments",
+      "description": "When every comment is exported. A thread’s own menu, or a reply’s, exports that one either way.",
+      "default": true
+    }
+  ],
+  "since": "0.1.13",
+  "needs": "app"
+}

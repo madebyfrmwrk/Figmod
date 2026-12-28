@@ -2239,12 +2239,13 @@
     });
   }
 
-  // Hands a run's files to the proxy and has them saved. Resolves once they are, or the
-  // user has turned the saving down, and rejects where they could not be.
+  // Hands a run's files to the proxy and has them saved. Resolves once they are, with how
+  // many were, which is none where the user has turned the saving down, and rejects
+  // where they could not be.
   function saveFormats(files, quality) {
     var batch = (Math.random().toString(36) + Math.random().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 16);
     var sent = function (path, body) {
-      return fetch(base + path, { method: 'POST', body: body }).then(function (answer) { if (!answer.ok) throw new Error('refused'); });
+      return fetch(base + path, { method: 'POST', body: body }).then(function (answer) { if (!answer.ok) throw new Error('refused'); return answer.json(); });
     };
     return Promise.all(files.map(function (file) {
       var made = file.format === 'webp' ? webp(file.bytes, quality) : Promise.resolve(file.bytes);
@@ -2255,7 +2256,7 @@
         // question.
         return sent('/__figmod/export?batch=' + batch + '&name=' + encodeURIComponent(file.as || file.name) + '&format=' + format + '&quality=' + quality, new Blob([body]));
       });
-    })).then(function () { return sent('/__figmod/export/save?batch=' + batch); });
+    })).then(function () { return sent('/__figmod/export/save?batch=' + batch); }).then(function (answer) { return answer && answer.saved > 0 ? answer.saved : 0; });
   }
 
   // Stands in for the two functions the engine hands an export's files to, once, on the
@@ -2490,6 +2491,288 @@
     findFormats();
   }
 
+  // ---- comments, taken out of the file ----
+  // A plugin can have items of its own in the menus of Figma's comments, and is handed the
+  // comments on a click of one: every thread of the file, the thread a menu is of, or the
+  // one reply.
+  //
+  // Where the comments are (seen live, 28 December 2026). Figma holds them in a React
+  // context round the whole editor: { threads: { status, data }, areAllCommentsLoaded }
+  // beside the functions that write comments, which are not touched. Every thread of the
+  // file is in it, open and resolved, on whatever page, a few seconds after the file
+  // loads and with the Comments panel shut: the panel's filters and its search are applied
+  // by what reads the context, and the list it shows is a part of it. A thread is its page
+  // and its comments in order, the first of them the thread's own. The panel has a context
+  // of its own nearer its menus, with the same threads beside its filters and no word on
+  // whether every comment is loaded: the comments' own is the one that has that word.
+  //
+  // The menus (seen live, the same day) are Figma's menu component, with no test id and
+  // words that change with the language, so each is told by React's record of it. The one
+  // at the head of the Comments panel has an item React keys "mark_all_read". A thread's,
+  // in the panel's list or at the head of the thread as it stands open, is under a
+  // component that was handed the thread, and a reply's, on an open thread, under one
+  // handed the reply, with the thread's further up. The thread's first comment has no
+  // menu but the thread's, and a reply of somebody else's has none at all where Figma
+  // offers nothing to do with it. Items are copies of one of Figma's own, with none of
+  // React's handlers, lit under the pointer by Figma's own rule, and the menu is shut by
+  // the function Figma's own items shut it with. Nothing is written: a comment is never
+  // resolved, marked read or deleted from here.
+  var COMMENT_ITEM = 'data-figmod-comment-item', COMMENT_LINE = 'data-figmod-comment-line';
+  // The most a text a plugin has saved can be, in characters.
+  var TEXT_MOST = 8 << 20;
+  // What a running plugin has asked for, while one has: { all, thread, comment, choose },
+  // the items for the panel's menu, for a thread's and for a reply's, an id and a title
+  // each, and the function a click calls.
+  var commentsWanted = null, commentsWatch = null;
+
+  // What a plugin asks of the comments' menus, where it is sound.
+  function commentsChecked(wanted) {
+    var items = function (list) {
+      return (Array.isArray(list) ? list : []).filter(function (item) {
+        return item && /^[a-z][a-z0-9-]{0,31}$/.test(item.id) && typeof item.title === 'string' && item.title && item.title.length <= 60;
+      }).slice(0, 6).map(function (item) { return { id: item.id, title: item.title }; });
+    };
+    if (!wanted || typeof wanted.choose !== 'function') return null;
+    var checked = { all: items(wanted.all), thread: items(wanted.thread), comment: items(wanted.comment), choose: wanted.choose };
+    return checked.all.length || checked.thread.length || checked.comment.length ? checked : null;
+  }
+
+  // The words of a comment: Figma keeps them as parts, a mention or a link being a part.
+  function commentWords(parts) {
+    return (Array.isArray(parts) ? parts : []).map(function (part) {
+      if (!part || typeof part !== 'object') return '';
+      return typeof part.t === 'string' ? part.t : commentWords(part.children);
+    }).join('');
+  }
+
+  // What one comment says, by whom and when.
+  function commentSaid(comment) {
+    return {
+      author: comment.user && typeof comment.user.handle === 'string' ? comment.user.handle : '',
+      at: typeof comment.created_at === 'string' ? comment.created_at : '',
+      text: commentWords(comment.message_meta)
+    };
+  }
+
+  // A thread as a plugin is handed it: text, numbers and a yes or no, nothing of Figma's
+  // own. Null for what is no comment (a mention on the canvas) or has none left.
+  function commentThread(thread) {
+    var said = thread && !thread.isCanvasMention && Array.isArray(thread.comments) ? thread.comments.filter(function (comment) {
+      return comment && typeof comment === 'object' && !comment.deleted_at;
+    }) : [];
+    if (!said.length || said[0].parent_id) return null;
+    var first = commentSaid(said[0]), node = said[0].client_meta && said[0].client_meta.node_id;
+    // The address Figma's own Copy link gives a comment: the file's, the layer the comment
+    // is on and the thread.
+    first.link = location.origin + location.pathname + (typeof node === 'string' && /^[\d:;]+$/.test(node) ? '?node-id=' + node.replace(/:/g, '-') : '') + '#' + encodeURIComponent(String(thread.id));
+    first.number = said[0].order_id == null ? '' : String(said[0].order_id);
+    first.page = typeof thread.pageName === 'string' ? thread.pageName : '';
+    first.resolved = !!said[0].resolved_at;
+    first.replies = said.slice(1).map(commentSaid);
+    return first;
+  }
+
+  // One reply of a thread by itself, in a thread's shape: what it says, under its
+  // thread's number, page and address, which are the only ones it has. Null as a thread.
+  function commentReply(thread, comment) {
+    var whole = commentThread(thread);
+    if (!whole || comment.deleted_at) return null;
+    var alone = commentSaid(comment);
+    alone.link = whole.link;
+    alone.number = whole.number;
+    alone.page = whole.page;
+    alone.resolved = whole.resolved;
+    alone.replies = [];
+    alone.reply = true;
+    return alone;
+  }
+
+  // What an open menu of Figma's is to the comments, from React's records: the panel's
+  // own, a thread's or a single reply's, with the function that shuts it and, once every
+  // comment is loaded, the threads. Null for any other menu.
+  function commentMenu(box) {
+    var items = box.querySelectorAll('[role="menuitem"]'), all = false, found = null;
+    for (var i = 0; i < items.length && !all; i++) {
+      for (var fiber = fiberOf(items[i]), up = 0; fiber && up < 8 && !all; fiber = fiber.return, up++) all = fiber.key === 'mark_all_read';
+    }
+    var menu = { kind: null, thread: null, comment: null, shut: null, threads: null }, past = false;
+    for (fiber = fiberOf(box), up = 0; fiber && up < 5000 && !found; fiber = fiber.return, up++) {
+      var props = fiber.memoizedProps;
+      if (!props || typeof props !== 'object') continue;
+      // What is the menu's own is nearer than any holder of threads. A reply's menu was
+      // handed the reply, with its thread further up; a thread's was handed the thread,
+      // with its first comment where it is the menu at the head of an open thread.
+      if (!past && !menu.shut && props.manager && typeof props.manager === 'object' && typeof props.manager.setOpen === 'function') menu.shut = props.manager;
+      if (!past && !all && !menu.thread) {
+        if (!menu.comment && props.comment && typeof props.comment === 'object' && props.comment.parent_id) menu.comment = props.comment;
+        if (props.thread && typeof props.thread === 'object' && Array.isArray(props.thread.comments)) menu.thread = props.thread;
+      }
+      var held = props.value;
+      if (!held || typeof held !== 'object' || !held.threads || typeof held.threads !== 'object' || !('status' in held.threads)) continue;
+      past = true;
+      if ('areAllCommentsLoaded' in held) found = held;
+    }
+    if (!found || !menu.shut || (!all && !menu.thread)) return null;
+    if (menu.comment && menu.thread.comments.indexOf(menu.comment) < 0) menu.comment = null;
+    menu.kind = all ? 'all' : menu.comment ? 'comment' : 'thread';
+    if (found.areAllCommentsLoaded === true && found.threads.status === 'loaded' && Array.isArray(found.threads.data)) menu.threads = found.threads.data;
+    return menu;
+  }
+
+  // Has an open menu of the comments hold the items wanted: at the foot of the panel's
+  // own, and in a thread's or a reply's before Figma's item that deletes, which is after
+  // its Copy link and its Edit, or at the foot where it has none. They are a group of
+  // their own: a line parts them from the item before them and from the one after. A line
+  // is a copy of one the menu has, and where it has none, as a thread's and a reply's
+  // have not, an element made here that the stylesheet draws as Figma draws its own. The
+  // panel's are for every comment, and are there once every comment is loaded.
+  function fillComments(box) {
+    var list = box.querySelector('ul[role="menu"]');
+    var ours = list ? [].slice.call(list.querySelectorAll(':scope > [' + COMMENT_ITEM + ']')) : [];
+    if (!list) return;
+    if (!commentsWanted) { ours.forEach(function (item) { item.remove(); }); return; }
+    // Asked of every open menu at each change of the page, which is no longer than a menu
+    // is open: the panel's own has no items of ours until every comment is loaded.
+    var menu = ours.length ? null : commentMenu(box);
+    if (!menu) return;
+    var wanted = menu.kind === 'all' ? (menu.threads ? commentsWanted.all : []) : commentsWanted[menu.kind];
+    var model = list.querySelector('li[role="menuitem"]'), foot = list.querySelector(':scope > [data-fpl-select-direction="down"]');
+    if (!wanted.length || !model || !model.querySelector('span')) return;
+    var before = foot, own = list.querySelector(':scope > li[role="separator"]');
+    if (menu.kind !== 'all') {
+      [].forEach.call(list.querySelectorAll(':scope > li[role="menuitem"]'), function (row) {
+        for (var fiber = fiberOf(row), up = 0; fiber && up < 8; fiber = fiber.return, up++) {
+          if (fiber.key === 'deleteThread' || fiber.key === 'delete') before = row;
+        }
+      });
+    }
+    var line = function () {
+      var made = own ? own.cloneNode(true) : document.createElement('li');
+      if (!own) {
+        made.setAttribute('role', 'separator');
+        made.setAttribute(COMMENT_LINE, '');
+      }
+      made.setAttribute(COMMENT_ITEM, '');
+      list.insertBefore(made, before);
+    };
+    // Only an item is parted from: a group of Figma's draws a line under itself, and
+    // where ours are the first of the menu nothing is before them.
+    var last = before ? before.previousElementSibling : list.lastElementChild;
+    if (last && /^menuitem/.test(last.getAttribute('role') || '')) line();
+    wanted.forEach(function (item) {
+      var row = model.cloneNode(true);
+      ['id', 'aria-disabled', 'data-fpl-selected', 'aria-checked'].forEach(function (name) { row.removeAttribute(name); });
+      row.setAttribute(COMMENT_ITEM, item.id);
+      row.querySelector('span').textContent = item.title;
+      row.addEventListener('click', function () { chooseComments(box, item.id); });
+      list.insertBefore(row, before);
+    });
+    if (before !== foot) line();
+  }
+
+  // A click on an item of ours: the plugin is handed what the menu is of, as it is now,
+  // and which of the three it is, and the menu is shut. On the user's own press alone.
+  function chooseComments(box, id) {
+    var menu = commentMenu(box), wanted = commentsWanted;
+    if (!menu || !wanted || !navigator.userActivation || !navigator.userActivation.isActive) return;
+    var threads = menu.kind === 'all' ? (menu.threads || []).map(commentThread) : [menu.kind === 'comment' ? commentReply(menu.thread, menu.comment) : commentThread(menu.thread)];
+    try { wanted.choose(id, { of: menu.kind, file: document.title.replace(/\s+[–-]\s+Figma$/, ''), threads: threads.filter(Boolean) }); } catch (e) {}
+    menu.shut.setOpen(false);
+  }
+
+  function findComments() {
+    [].forEach.call(document.querySelectorAll('[data-fpl-menu-container]'), function (box) {
+      try { fillComments(box); } catch (e) {}
+    });
+  }
+
+  // What is wanted is what the first running plugin that asked wants. While one has, the
+  // page is watched for the menus, which are filled as they come: a frame later they
+  // would be seen without the items first.
+  function syncComments() {
+    commentsWanted = null;
+    Object.keys(plugins).forEach(function (id) {
+      if (!commentsWanted && plugins[id].running && plugins[id].comments) commentsWanted = plugins[id].comments;
+    });
+    if (commentsWanted && !commentsWatch) {
+      commentsWatch = new MutationObserver(findComments);
+      commentsWatch.observe(document.documentElement, { childList: true, subtree: true });
+    } else if (!commentsWanted && commentsWatch) {
+      commentsWatch.disconnect();
+      commentsWatch = null;
+    }
+    findComments();
+  }
+
+  // Figma's own way to a short message over the toolbar, as it shows one after its own
+  // Copy link ("Link copied to clipboard"), once found, and when it was last looked for. A
+  // message is an action handed to the page's store, and the function that makes one is
+  // in the module that keeps the messages shown, told by its shape: seven arguments, the
+  // message's kind first and how long it stays fourth. It adds to the messages Figma is
+  // showing and touches nothing else.
+  var bell = null, bellSought = 0;
+
+  function figmaBell() {
+    if (bell || Date.now() - bellSought < 5000) return bell;
+    bellSought = Date.now();
+    try {
+      var load = figmaModules(), ids = load ? Object.keys(load.m) : [];
+      for (var i = 0; i < ids.length && !bell; i++) {
+        if (String(load.m[ids[i]]).indexOf('getLatestBell') < 0) continue;
+        var made = load(ids[i]);
+        Object.keys(made || {}).forEach(function (name) {
+          if (typeof made[name] === 'function' && made[name].length === 7 && String(made[name]).indexOf('timeoutOverride') >= 0) bell = made[name];
+        });
+      }
+    } catch (e) {}
+    return bell;
+  }
+
+  // The page's store, from React's records: what its interface hands every action to.
+  function figmaStore() {
+    for (var fiber = fiberOf(document.querySelector('#react-page button')); fiber; fiber = fiber.return) {
+      var held = fiber.memoizedProps && fiber.memoizedProps.value, store = held && typeof held === 'object' ? held.store : null;
+      if (store && typeof store.dispatch === 'function' && typeof store.getState === 'function') return store;
+    }
+    return null;
+  }
+
+  // Whether a text is a message for Figma to show: a line, of 80 characters at most.
+  function noticeable(text) {
+    return typeof text === 'string' && !!text.trim() && text.length <= 80 && !/[\u0000-\u001f\u007f]/.test(text);
+  }
+
+  // Has Figma show a short message a plugin has for the user. On the user's own press
+  // alone. Whether it was asked to.
+  function notice(text) {
+    if (!navigator.userActivation || !navigator.userActivation.isActive || !noticeable(text)) return false;
+    return say(text);
+  }
+
+  function say(text) {
+    try {
+      var made = figmaBell(), store = made && figmaStore();
+      if (!store) return false;
+      store.dispatch(made('figmod-notice', false, { message: text }));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Has the Mac app save a text a plugin made, where the user says, by the way an export
+  // in a format of ours is saved: a file of one name, ending .md or .csv. On the user's
+  // own press alone. Whether it was asked to. With a message, Figma shows it once the
+  // file is saved, and not where the user turned the saving down: by then the press is
+  // long over, so it is not asked for again.
+  function saveText(name, text, said) {
+    if (!navigator.userActivation || !navigator.userActivation.isActive) return false;
+    if (typeof name !== 'string' || !/^[^\/\\:\u0000-\u001f\u007f]{1,200}\.(md|csv)$/.test(name) || name.trim() !== name) return false;
+    if (typeof text !== 'string' || !text || text.length > TEXT_MOST) return false;
+    saveFormats([{ name: name, bytes: new TextEncoder().encode(text) }], 100).then(function (saved) {
+      if (saved && noticeable(said)) say(said);
+    }, function () {});
+    return true;
+  }
+
   // This page, to the proxy: an id of its own, made new with every load.
   var PAGE = Math.random().toString(36).slice(2, 12), tabsSaid = '{}';
 
@@ -2549,6 +2832,12 @@
         plugin.formats = sound ? { quality: quality, formats: formats.filter(function (format) { return FORMATS.hasOwnProperty(format); }) } : null;
         syncFormats();
       },
+      commentMenu: function (wanted) {
+        plugin.comments = plugin.running ? commentsChecked(wanted) : null;
+        syncComments();
+      },
+      saveText: function (name, text, said) { return plugin.running ? saveText(name, text, said) : false; },
+      notice: function (text) { return plugin.running ? notice(text) : false; },
       observe: function (fn) {
         if (!plugin.running || typeof fn !== 'function') return;
         var watch = new MutationObserver(function (changes) { try { fn(changes); } catch (e) {} });
@@ -2573,6 +2862,7 @@
       unwatch(plugin);
       if (plugin.exports) { plugin.exports = null; syncExports(); }
       if (plugin.formats) { plugin.formats = null; syncFormats(); }
+      if (plugin.comments) { plugin.comments = null; syncComments(); }
     }
     plugin.started = wanted;
     if (wanted === null) return;
@@ -2591,6 +2881,7 @@
       unwatch(plugin);
       if (plugin.exports) { plugin.exports = null; syncExports(); }
       if (plugin.formats) { plugin.formats = null; syncFormats(); }
+      if (plugin.comments) { plugin.comments = null; syncComments(); }
     }
   }
 

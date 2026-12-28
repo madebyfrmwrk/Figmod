@@ -276,10 +276,11 @@ function tabNotes() {
 //
 // A format is offered where sips says it writes it. HEIF is the HEIC picture by its other
 // name: the system writes no other. A file in one of Figma's own formats is taken too, as
-// it is, so that an export of both kinds is saved in one place, asked for once.
+// it is, so that an export of both kinds is saved in one place, asked for once. So is a
+// text a plugin made of what the page shows, Markdown or CSV, which goes the same way.
 const SIPS = '/usr/bin/sips';
 const EXPORT_AS = { webp: null, avif: 'avif', tiff: 'tiff', bmp: 'bmp', heic: 'heic', heif: 'heic' };
-const EXPORT_KEPT = ['png', 'jpg', 'svg', 'pdf'];
+const EXPORT_KEPT = ['png', 'jpg', 'svg', 'pdf', 'md', 'csv'];
 // The most a batch holds, and how long one waits to be saved.
 const EXPORT_BYTES = 1 << 30;
 const EXPORT_WAIT = 5 * 60 * 1000;

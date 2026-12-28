@@ -1,0 +1,49 @@
+<!doctype html>
+<html data-figmod-plugins="export-comments">
+<meta charset="utf-8">
+<title>Export comments</title>
+<link rel="stylesheet" href="preview.css">
+<style>
+  /* The menu the “…” at the head of the Comments panel opens, as Figma draws it (its
+   * places and sizes taken from the owner's own picture of it, in a panel 314px wide):
+   * 183px wide against the panel's right edge, 8px over its first row and under its last,
+   * a row 24px tall with its words 32px in, a line between groups with 8px either side.
+   * Figma's last row, which is dimmed while nothing is unread, and after it the line and
+   * the plugin's four, the first under the pointer. The menu runs off the head of the
+   * picture, past Figma's other rows, so that the plugin's own are what shows, under a
+   * fade to the panel's colour there, as the picture has at its foot. Behind it the
+   * panel's list, as his picture has it: a thread is a picture of its author, 24px and
+   * 26px in, and under it its number and page in the second grey, who wrote it and when,
+   * and what was said, a line each, 104px from one thread to the next. Made-up comments.
+   * Drawn by hand: the plugin's effect is in a menu of Figma's own. */
+  .thread { position: absolute; left: 26px; white-space: nowrap; }
+  .thread i { display: block; width: 24px; height: 24px; margin-bottom: 8px; border-radius: 50%; font-style: normal; font-weight: 550; line-height: 24px; text-align: center; }
+  .thread span { color: var(--color-text-secondary); }
+  html::before { content: ""; position: fixed; z-index: 1; inset: 0 0 auto; height: 15%; background: linear-gradient(to top, transparent, var(--color-bg)); }
+  .menu { position: absolute; left: 123px; top: -158px; box-sizing: border-box; width: 183px; margin: 0; padding: 8px 0; border-radius: 13px; background: #1e1e1e; box-shadow: 0 5px 17px #00000033, 0 2px 7px #00000026, inset 0 0 0 0.5px #ffffff1a; list-style: none; }
+  .menu li { height: 24px; margin: 0 8px; padding-left: 24px; border-radius: 5px; line-height: 24px; white-space: nowrap; }
+  .menu li.title { color: var(--color-text-secondary); }
+  .menu li.off { color: #ffffff66; }
+  .menu li.line { height: 1px; margin: 8px 0; padding: 0; border-radius: 0; background: #383838; }
+  .menu li.lit { background: #0c8ce9; }
+</style>
+
+<div class="thread" style="top: -22px"><i style="background: #c7d2fe; color: #1e1e1e">M</i><span>#12 · Home</span><br>Maya Chen <span>2 days ago</span><br>Can the title sit closer to the cover?</div>
+<div class="thread" style="top: 82px"><i style="background: #fde68a; color: #1e1e1e">T</i><span>#11 · Checkout</span><br>Tom Reyes <span>3 days ago</span><br>The total is cut off on small screens</div>
+
+<ul class="menu">
+  <li>Hide comments</li>
+  <li class="line"></li>
+  <li class="title">Comment notifications</li>
+  <li>Everything</li>
+  <li>Just mentions and replies</li>
+  <li>Nothing</li>
+  <li class="line"></li>
+  <li class="off">Mark all as read</li>
+  <li class="line"></li>
+  <li class="lit">Copy all as Markdown</li>
+  <li>Copy all as CSV</li>
+  <li>Save all as Markdown…</li>
+  <li>Save all as CSV…</li>
+</ul>
+</html>

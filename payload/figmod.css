@@ -2204,3 +2204,16 @@ html[data-figmod-menu="light"]:not([data-figmod-off]) [data-preferred-theme] [ro
   --color-bg-elevated: var(--figmod-menu-l-surface, #fff) !important;
   --color-bordertranslucent: var(--figmod-menu-l-black-200, #0000001a) !important;
 }
+
+/* ==== 11. Comments' menus ================================================================ */
+/* payload/figmod.js puts a plugin's items in the menus of Figma's comments as a group of their
+ * own, a line before them and one after. In the menu at the head of the Comments panel a line
+ * is a copy of one the menu has. A thread's menu and a reply's have none, so theirs is an
+ * element of the script's own (`data-figmod-comment-line`), drawn as Figma draws a menu's line
+ * (its rule read in the page, 28 December 2026): an item with no height of its own, 7px under
+ * the row before it, 1px of the menus' line colour, and 7px over the row after. */
+html:not([data-figmod-off]) [data-figmod-comment-line] {
+  margin-bottom: .4375rem;
+  padding-bottom: .4375rem;
+  border-bottom: .0625rem solid var(--color-border-menu);
+}
