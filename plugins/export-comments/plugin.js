@@ -36,36 +36,47 @@ function byPage(threads) {
   return pages;
 }
 
+// Somebody's words as Markdown is to show them. A comment is anybody's: left as written,
+// it could be a heading, a link that says one place and goes to another, or a picture
+// fetched from somebody's server once the export is shown as Markdown. So what could
+// make one of those has a backslash before it: a backtick, a square bracket and the
+// start of a tag anywhere, and at the head of a line what begins a heading, a quote, a
+// list, a rule, a fence or a table. Stars and underscores within a line are left, to
+// stress what they were typed to stress.
+function plain(text) {
+  return String(text).replace(/[\\`\[\]<]/g, '\\$&').replace(/^(\s*)([#>\-+*=~_|])/gm, '$1\\$2').replace(/^(\s*\d+)([.)])/gm, '$1\\$2');
+}
+
 // One thread: who said it and when, what was said, the replies quoted under it, and the
-// way back to it in Figma.
+// way back to it in Figma, whose address has no bracket to end the link early.
 function threadMarkdown(thread) {
-  var head = [thread.number ? '#' + thread.number : '', thread.reply ? 'Reply' : '', thread.author, day(thread.at), thread.resolved ? 'Resolved' : 'Open'];
-  var lines = ['### ' + head.filter(Boolean).join(' · '), '', thread.text.trim(), ''];
+  var head = [thread.number ? '#' + thread.number : '', thread.reply ? 'Reply' : '', plain(thread.author), day(thread.at), thread.resolved ? 'Resolved' : 'Open'];
+  var lines = ['### ' + head.filter(Boolean).join(' · '), '', plain(thread.text.trim()), ''];
   thread.replies.forEach(function (reply) {
-    var said = ('**' + reply.author + '**, ' + day(reply.at) + ': ' + reply.text.trim()).split('\n');
+    var said = ('**' + plain(reply.author) + '**, ' + day(reply.at) + ': ' + plain(reply.text.trim())).split('\n');
     lines.push(said.map(function (line) { return '> ' + line; }).join('\n'), '');
   });
-  lines.push('[Open in Figma](' + thread.link + ')', '');
+  lines.push('[Open in Figma](' + thread.link.replace(/\(/g, '%28').replace(/\)/g, '%29') + ')', '');
   return lines.join('\n');
 }
 
 function markdown(file, threads) {
   var resolved = threads.filter(function (thread) { return thread.resolved; }).length;
   var count = threads.length + (threads.length === 1 ? ' comment' : ' comments') + ': ' + (threads.length - resolved) + ' open, ' + resolved + ' resolved.';
-  var lines = ['# Comments on ' + file, '', count, ''];
+  var lines = ['# Comments on ' + plain(file), '', count, ''];
   byPage(threads).forEach(function (page) {
-    lines.push('## ' + (page.name || 'No page'), '');
+    lines.push('## ' + plain(page.name || 'No page'), '');
     page.threads.forEach(function (thread) { lines.push(threadMarkdown(thread)); });
   });
   return lines.join('\n');
 }
 
-// A cell, quoted. One that would begin as a formula does in a spreadsheet is begun with an
-// apostrophe, which a spreadsheet takes for text: a comment is anybody's words.
+// A cell, quoted. A line of it that would begin as a formula does in a spreadsheet is
+// begun with an apostrophe, which a spreadsheet takes for text: a comment is anybody's
+// words. Every line and not the first alone, since a CSV pasted into a spreadsheet as
+// text, as a copied one may be, is cells by its lines.
 function cell(text) {
-  var said = String(text);
-  if (/^[=+\-@\t\r]/.test(said)) said = '\'' + said;
-  return '"' + said.replace(/"/g, '""') + '"';
+  return '"' + String(text).replace(/^[=+\-@\t\r]/gm, '\'$&').replace(/"/g, '""') + '"';
 }
 
 function csv(threads) {
@@ -74,8 +85,8 @@ function csv(threads) {
     page.threads.forEach(function (thread) {
       var first = thread.text.trim().split('\n')[0];
       var summary = (thread.number ? '#' + thread.number + ' ' : 'Comment: ') + (thread.reply ? 'Reply: ' : '') + (first.length > 120 ? first.slice(0, 119) + '…' : first);
-      var said = [thread.author + ', ' + day(thread.at) + ':\n' + thread.text.trim()];
-      thread.replies.forEach(function (reply) { said.push(reply.author + ', ' + day(reply.at) + ':\n' + reply.text.trim()); });
+      var said = [thread.author + ', ' + day(thread.at) + ': ' + thread.text.trim()];
+      thread.replies.forEach(function (reply) { said.push(reply.author + ', ' + day(reply.at) + ': ' + reply.text.trim()); });
       said.push(thread.link);
       rows.push([summary, said.join('\n\n'), thread.resolved ? 'Resolved' : 'Open', thread.author, moment(thread.at), thread.page, thread.link]);
     });
