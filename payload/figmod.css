@@ -10,6 +10,8 @@
  *   data-figmod-menu="dark"               menus have a colour that is said outright, the user's own or the
  *                                         one the theme has for them, a dark one or a "light" one; no
  *                                         attribute = the grey a stop below the panels, as Figma has them
+ *   data-figmod-main-menu                 the main menu takes that colour too: not under a light theme
+ *                                         with no colour of the user's, where it is the panels', as Figma's
  *   data-figmod-toolbar                   the editor's toolbar is arranged; --figmod-tool-* hold the order
  *   data-figmod-toolbar-hidden="pen code" the toolbar items that are not shown ("all" with them when none is)
  *   data-figmod-toolbar-plain="move pen"  the toolbar groups whose first tool has a button of ours in
@@ -2032,7 +2034,8 @@ html[data-figmod-corners]:not([data-figmod-off]) [class*="tab--isInTabGroup--"] 
  * the one a theme has for them:
  *   - under panels darker than Figma's, where a stop below is darker than any menu of
  *     Figma's and next to black (Darker's were #0b0b0b, over a canvas that stays #1e1e1e):
- *     Figma's own lightness for a menu, or the panels' colour where that is darker still;
+ *     Figma's own lightness for a menu, or half a stop below the panels where that is
+ *     darker (Darker's are #141414);
  *   - under a light custom colour, Figma's own grey-900. Section 1b gives every dark scope
  *     Figma's light values, the scope inside a menu among them, which left dark words on a
  *     dark menu; naming the colour has that scope set here.
@@ -2043,11 +2046,16 @@ html[data-figmod-corners]:not([data-figmod-off]) [class*="tab--isInTabGroup--"] 
  *     scope the menu is in;
  *   - a newer one, a menu of the right panel's or a dropdown's list, takes only its ground
  *     and its lines from those. Its rows are in a dark scope of their own inside the menu,
- *     and read the general tokens there (--color-text, --color-border).
- * So the colour is given both ways: the menus' tokens on every scope, and on the scope
- * inside a menu the general tokens a menu's rows draw with. Each has the value Figma gives
- * it, on the menu's greys where Figma has the page's. The row under the pointer, and
- * whatever else in a menu is the accent's, is section 2's.
+ *     and read the general tokens there (--color-text, --color-border);
+ *   - the main menu and its submenus (seen live, 28 December 2026) take nothing from the
+ *     menus' tokens. All of one is in a dark scope of its own inside the menu's box, and its
+ *     ground is that scope's --color-bg-elevated, which in Figma's dark mode is grey-900, a
+ *     menu's colour, and in its light mode white, the panels'.
+ * So the colour is given each way: the menus' tokens on every scope, and on the scope
+ * inside a menu the general tokens a menu's rows draw with, and in the main menu its
+ * ground's. Each has the value Figma gives it, on the menu's greys where Figma has the
+ * page's. The row under the pointer, and whatever else in a menu is the accent's, is
+ * section 2's.
  *
  * After every section that sets one of these tokens, which this one overrides: a selector
  * here is as specific as the most specific of theirs that reaches the same element. The
@@ -2140,9 +2148,13 @@ html[data-figmod-menu="light"]:not([data-figmod-off]) :is([class*="base--option-
 /* The scope inside a newer menu: the element in the menu's box ([data-fpl-menu-container]),
  * or a dropdown's list itself, that carries both of a scope's attributes. Whatever theme the
  * page has, light or dark, its rows are on the menu's colour, so the tokens they draw with
- * are said outright. A dark colour: Figma's dark values. */
+ * are said outright. The main menu's scope is the element in its box, and is one of these
+ * only where the script says so (data-figmod-main-menu): under a light theme whose menus
+ * have no colour of the user's it stays the panels', as Figma's light mode has it. A dark
+ * colour: Figma's dark values. */
 html[data-figmod-menu="dark"]:not([data-figmod-off]) [data-preferred-theme] [data-fpl-menu-container] > [data-preferred-theme][data-editor-theme],
-html[data-figmod-menu="dark"]:not([data-figmod-off]) [data-preferred-theme] [role="listbox"][data-preferred-theme][data-editor-theme] {
+html[data-figmod-menu="dark"]:not([data-figmod-off]) [data-preferred-theme] [role="listbox"][data-preferred-theme][data-editor-theme],
+html[data-figmod-menu="dark"][data-figmod-main-menu]:not([data-figmod-off]) [data-preferred-theme] [role="menu"][data-fpl-popup] > [data-preferred-theme][data-editor-theme] {
   --color-bg: var(--figmod-menu-grey-800, #2c2c2c) !important;
   --color-bg-secondary: var(--figmod-menu-grey-700, #383838) !important;
   --color-bg-tertiary: var(--figmod-menu-grey-600, #444) !important;
@@ -2164,7 +2176,8 @@ html[data-figmod-menu="dark"]:not([data-figmod-off]) [data-preferred-theme] [rol
 }
 /* A light colour: its light values, as section 1b has them. */
 html[data-figmod-menu="light"]:not([data-figmod-off]) [data-preferred-theme] [data-fpl-menu-container] > [data-preferred-theme][data-editor-theme],
-html[data-figmod-menu="light"]:not([data-figmod-off]) [data-preferred-theme] [role="listbox"][data-preferred-theme][data-editor-theme] {
+html[data-figmod-menu="light"]:not([data-figmod-off]) [data-preferred-theme] [role="listbox"][data-preferred-theme][data-editor-theme],
+html[data-figmod-menu="light"][data-figmod-main-menu]:not([data-figmod-off]) [data-preferred-theme] [role="menu"][data-fpl-popup] > [data-preferred-theme][data-editor-theme] {
   --color-bg: var(--figmod-menu-l-surface, #fff) !important;
   --color-bg-secondary: var(--figmod-menu-l-grey-100, #f5f5f5) !important;
   --color-bg-tertiary: var(--figmod-menu-l-grey-200, #e6e6e6) !important;
@@ -2183,4 +2196,14 @@ html[data-figmod-menu="light"]:not([data-figmod-off]) [data-preferred-theme] [ro
   --color-border: var(--figmod-menu-l-grey-200, #e6e6e6) !important;
   --color-border-strong: var(--figmod-menu-l-black-800, #000000e5) !important;
   --color-border-disabled: var(--figmod-menu-l-grey-200, #e6e6e6) !important;
+}
+/* The main menu's ground and the lines between its groups, which the other menus have from
+ * the menus' tokens. */
+html[data-figmod-menu="dark"][data-figmod-main-menu]:not([data-figmod-off]) [data-preferred-theme] [role="menu"][data-fpl-popup] > [data-preferred-theme][data-editor-theme] {
+  --color-bg-elevated: var(--figmod-menu-grey-900, #1e1e1e) !important;
+  --color-bordertranslucent: var(--figmod-menu-white-200, #ffffff1a) !important;
+}
+html[data-figmod-menu="light"][data-figmod-main-menu]:not([data-figmod-off]) [data-preferred-theme] [role="menu"][data-fpl-popup] > [data-preferred-theme][data-editor-theme] {
+  --color-bg-elevated: var(--figmod-menu-l-surface, #fff) !important;
+  --color-bordertranslucent: var(--figmod-menu-l-black-200, #0000001a) !important;
 }

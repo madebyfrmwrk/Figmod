@@ -281,8 +281,9 @@ window.__figmodApply = (function () {
     // A menu is a stop below the panel, which under a panel darker than Figma's own is
     // darker than any menu of Figma's, and next to black under Darker: #0b0b0b, over a
     // canvas that stays #1e1e1e. So under such a panel the menus keep the lightness Figma's
-    // have, and are the panel's own colour once the panel is darker than that.
-    var kept = l > greyLstar(900) ? at(greyLstar(900)) : color;
+    // have, until that is less than half a stop below the panel, and are then half a stop
+    // below it: of the panel's own colour they had no edge against it.
+    var kept = at(Math.max(0, Math.min(greyLstar(900), l - (greyLstar(800) - greyLstar(900)) / 2)));
     var menu = stop === 800 && l < greyLstar(800) && kept !== vars['--figmod-grey-900'] ? kept : null;
     return { vars: vars, surface: 'dark', floor: l + greyLstar(900) - own <= 0, menu: menu };
   }
@@ -368,6 +369,10 @@ window.__figmodApply = (function () {
     set('data-figmod-accent', accent ? '' : null);
     // Menus on the grey a stop below the panels, as Figma has them, are no attribute.
     set('data-figmod-menu', menu ? menu.surface : null);
+    // The main menu's ground is a menu's grey in Figma's dark mode and the panels' in its
+    // light mode. So under a light theme it takes a colour of the user's, and not the grey
+    // the theme has for its menus.
+    set('data-figmod-main-menu', menu && (settings.menuColor || themed.surface === 'dark') ? '' : null);
     // Figma's own corners are no attribute.
     set('data-figmod-corners', settings.cornerRadius === 'sharp' || settings.cornerRadius === 'rounded' ? settings.cornerRadius : null);
     set('data-figmod-toolbar', settings.toolbar ? '' : null);
