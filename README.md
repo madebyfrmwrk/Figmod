@@ -248,6 +248,14 @@ Issues and pull requests are welcome. Before you open a pull request:
 
 A security problem is reported in private: see [SECURITY.md](SECURITY.md).
 
+### Contributors
+
+Everyone who has contributed code to Figmod:
+
+<a href="https://github.com/madebyfrmwrk/Figmod/graphs/contributors">
+  <img alt="Figmod’s contributors" src="https://contrib.rocks/image?repo=madebyfrmwrk/Figmod&anon=0&columns=25&max=100&r=true">
+</a>
+
 ## Sponsor
 
 Figmod is free, and its sponsors keep it going. If it is useful to you, you can sponsor it on [GitHub Sponsors](https://github.com/sponsors/madebyfrmwrk). Public sponsors are shown on the app’s Supporters page.
