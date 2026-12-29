@@ -1,0 +1,24 @@
+{
+  "name": "Clean export names",
+  "description": "Saves exported files under clean names: lowercase, with hyphens or underscores for spaces and symbols. Hero Section@2x.png becomes hero-section@2x.png.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "separator",
+      "type": "select",
+      "title": "Separator",
+      "description": "What stands for spaces and symbols in a name.",
+      "default": "hyphen",
+      "choices": [
+        { "value": "hyphen", "title": "Hyphens" },
+        { "value": "underscore", "title": "Underscores" }
+      ]
+    }
+  ],
+  "since": "0.1.14"
+}

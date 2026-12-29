@@ -1,0 +1,31 @@
+/* Clean export names: the Export section's button says the name the file will have.
+ *
+ * For one layer the button reads "Export" and the layer's name. Figmod marks the span that
+ * holds those words, the one that cuts them short with an ellipsis, with the label as it
+ * reads with the clean name in it. Figma's own words in it are not displayed and the mark
+ * is drawn where they were, in the span's own type, so it is cut short as Figma's are. The
+ * button is as wide as the section whatever it says, and nothing moves.
+ */
+html[data-figmod-plugins~="export-names"]:not([data-figmod-off]) [data-testid="fullscreen-export-panel"] [data-figmod-export-name] > * {
+  display: none;
+}
+html[data-figmod-plugins~="export-names"]:not([data-figmod-off]) [data-testid="fullscreen-export-panel"] [data-figmod-export-name]::before {
+  content: attr(data-figmod-export-name);
+}
+
+/* The Export dialog's rows, File > Export..., have a layer's name each, in an element that
+ * is as wide as the row leaves it and cuts the name short. Figmod marks it with the clean
+ * name, which is drawn over Figma's: Figma's keeps its place and is not shown, so the row
+ * is as it was. */
+html[data-figmod-plugins~="export-names"]:not([data-figmod-off]) [role="dialog"] [id$="-export-name"] [data-figmod-export-name] {
+  position: relative;
+  visibility: hidden;
+}
+html[data-figmod-plugins~="export-names"]:not([data-figmod-off]) [role="dialog"] [id$="-export-name"] [data-figmod-export-name]::before {
+  content: attr(data-figmod-export-name);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  visibility: visible;
+}

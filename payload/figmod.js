@@ -1389,6 +1389,10 @@
   // 'tiff', 'bmp', 'heic' and 'heif', at that quality, 1 to 100, for the ones that have one. A row in one of them is a PNG
   // row in the file, marked by its suffix, and that is written by Figma, on the user's own
   // choice in the row's menu.
+  //
+  // figmod.exportNames(rule) has what Figma exports saved under names the plugin says: rule
+  // is a function, given a file's path as Figma names it, without the extension, which
+  // answers the path to save it under (see Export names, below).
   var plugins = {};
   // Figma's own way to the scene, once found, and when it was last looked for. Not looked for
   // until the engine is up: the module loader gives up for the page if asked before then.
@@ -2260,7 +2264,8 @@
   }
 
   // Stands in for the two functions the engine hands an export's files to, once, on the
-  // object Figma keeps. With no plugin asking, each call is Figma's own.
+  // object Figma keeps. With no plugin asking, for formats or for names, each call is
+  // Figma's own.
   function hookFunnel() {
     var app = window._fullscreen_;
     if (!app || typeof app.desktopAppQueueFileForWriting !== 'function' || typeof app.desktopAppWriteFiles !== 'function' || app.desktopAppWriteFiles.figmod) return;
@@ -2270,7 +2275,7 @@
       write.call(app);
     };
     app.desktopAppQueueFileForWriting = function (name, bytes) {
-      if (!formatsWanted || typeof name !== 'string' || !(bytes instanceof Uint8Array)) return queue.apply(this, arguments);
+      if (!(formatsWanted || namesWanted) || typeof name !== 'string' || !(bytes instanceof Uint8Array)) return queue.apply(this, arguments);
       // A copy: the bytes are the engine's own, and are read here after it has moved on.
       held.push(formatFile(name, new Uint8Array(bytes)));
     };
@@ -2282,8 +2287,11 @@
       // is Figma's to save.
       var ours = quality && files.some(function (file) { return file.format; }) &&
         files.every(function (file) { return file.format || FORMATS_KEPT.test(file.name); });
-      if (!ours) return figmas(files);
-      saveFormats(files, quality).catch(function () { figmas(files); });
+      // Named for where they go: should the proxy not take them, they are named again as
+      // Figma's to save.
+      var named = function (ours) { return namesWanted ? nameFiles(files, ours) : files; };
+      if (!ours) return figmas(named(false));
+      saveFormats(named(true), quality).catch(function () { figmas(named(false)); });
     };
     app.desktopAppWriteFiles.figmod = true;
   }
@@ -2522,6 +2530,171 @@
       formatsWatch = null;
     }
     findFormats();
+  }
+
+  // ---- export names ----
+  // A plugin can say what an exported file is saved as: a function that is given a file's
+  // path as Figma names it, without the extension, and answers the path to save it under.
+  // It is asked for each file of a run where the run is held (the saving, above), before
+  // the files go on to Figma's own functions or to the proxy: so Figma's own panel asks
+  // where to save, with the name in it. A file in a format of ours is asked about by the
+  // name it is saved under, without the mark.
+  //
+  // The extension is not the plugin's to say, and is put back as it was. An answer is taken
+  // where it is a path to save under, by what the proxy asks of one: parts with "/" between
+  // them, which are folders, none of them a way out of the folder chosen. Anything else,
+  // and a rule that throws, leaves the file the name it had. Two files of a run that come
+  // out under one name would be one file on a Mac: the later is numbered, as Figma numbers
+  // a second layer of a name.
+  //
+  // The Export section's button (seen live, 29 December 2026) says what it exports: for one
+  // layer "Export" and the layer's name, one text in a span of its own inside the span
+  // that cuts it short, and for several how many. The same rule is asked about that name,
+  // and the span that cuts is marked with the label as it then reads, for the plugin's
+  // stylesheet to draw in place of Figma's. Nothing of React's is changed. The name is the
+  // one selected layer's, from the scene, and is looked for in the label, whose other
+  // words are in the user's language: where it is there once, or the label ends with it.
+  // Of a name with a slash in it the label has what is after the last (seen by the owner).
+  // Marked as the page changes and not a frame later, or a label would be seen as Figma
+  // has it at every selection.
+  //
+  // The Export dialog, File > Export... (seen live, the same day), lists every export of
+  // the page, a row each, all of them in the page at once (43 in the owner's file, none
+  // made as the list scrolls). A row's name is one text in an element of its own, whose id
+  // ends "-title" in one whose id ends "-export-name": of a name with a slash in it, what
+  // is after the last. The rule is asked about each as it reads, and the element marked
+  // with the answer. A name is asked about once, however many rows and times it is seen.
+  var NAME = 'data-figmod-export-name';
+  var EXPORT_TITLES = '[role="dialog"] [id$="-export-name"] [id$="-title"]';
+  var namesWanted = null, namesWatch = null, namesSaid = Object.create(null);
+  // The last label read, what it was marked with and when it was asked about.
+  var nameRead = null, nameSaid = null, nameAsked = 0, nameAgain = 0;
+
+  // A path to save under: in each part no more than a Mac's 255 bytes for a name.
+  function nameSound(name) {
+    if (typeof name !== 'string' || !name || name.length > 1024 || /[\u0000-\u001f\u007f:\\]/.test(name)) return false;
+    return name.split('/').every(function (part) {
+      return part && part !== '.' && part !== '..' && part.trim() === part && new TextEncoder().encode(part).length <= 255;
+    });
+  }
+
+  // A run's files named, each by the name it goes on under: what a file in a format of
+  // ours is saved as where the run is the proxy's, and otherwise the name Figma is handed.
+  // The files are not changed: these are others, with the names.
+  //
+  // What the plugin is asked about ends where the extension begins, and in a marked file
+  // that is Figma's to save, where the mark does: the mark stays for the file to be told
+  // by. Only an export is named, a picture or a PDF. What else may come this way, a copy
+  // of the file itself, keeps Figma's name, and so does a name with no extension.
+  //
+  // Names are one where a Mac's disk has them one: whatever the case of their letters, and
+  // however their accents are written.
+  function nameFiles(files, ours) {
+    var taken = Object.create(null);
+    var one = function (name) { return name.normalize('NFD').toUpperCase(); };
+    return files.map(function (file) {
+      var as = !!(ours && file.format), name = as ? file.as : file.name;
+      var mark = !as && file.format ? FORMAT_FILE.exec(name) : null, end = mark ? mark.index : name.lastIndexOf('.');
+      if (end > name.lastIndexOf('/') + 1 && (file.format || FORMATS_KEPT.test(name))) {
+        var stem = name.slice(0, end), tail = name.slice(end), said = null;
+        try { said = namesWanted(stem); } catch (e) {}
+        if (nameSound(said) && nameSound(said + tail)) stem = said;
+        name = stem + tail;
+        for (var n = 1; taken[one(name)]; n++) name = stem + '-' + n + tail;
+      }
+      taken[one(name)] = true;
+      return { name: as ? file.name : name, bytes: file.bytes, format: file.format, as: as ? name : file.as };
+    });
+  }
+
+  // The button's label as the plugin would have it, or null where it is Figma's to say:
+  // more or fewer layers than one, a name that is not in it, a name the rule leaves.
+  function nameLabel(label) {
+    var get = figmaScene(), graph = get && get(), layers = graph && graph.getDirectlySelectedNodes();
+    var name = layers && layers.length === 1 ? layers[0].name : null, said = null;
+    if (typeof name !== 'string') return null;
+    try { said = namesWanted(name); } catch (e) {}
+    if (!nameSound(said)) return null;
+    // The label has the name without the spaces at its ends, and of a name with folders
+    // in it the file's own alone, what is after the last slash.
+    var shown = name.trim();
+    if (label.indexOf(shown) < 0) {
+      shown = name.slice(name.lastIndexOf('/') + 1).trim();
+      said = said.slice(said.lastIndexOf('/') + 1);
+    }
+    var at = label.indexOf(shown), last = label.lastIndexOf(shown);
+    if (!shown || at < 0 || (at !== last && last + shown.length !== label.length)) return null;
+    return said !== shown ? label.slice(0, last) + said + label.slice(last + shown.length) : null;
+  }
+
+  // What the rule makes of a name as a row of the dialog has it, or null where the name is
+  // left as it is.
+  function nameTitle(name) {
+    if (name in namesSaid) return namesSaid[name];
+    var said = null;
+    try { said = namesWanted(name); } catch (e) {}
+    return (namesSaid[name] = nameSound(said) && said !== name ? said : null);
+  }
+
+  // Marks the label of a section's button, or takes its mark off. The button is the one
+  // React's record names, and its label the one text in it.
+  function markName(section) {
+    [].forEach.call(section.querySelectorAll('button'), function (button) {
+      var fiber = fiberOf(button), props = fiber && fiber.return && fiber.return.memoizedProps;
+      if (!props || props.recordingKey !== 'exportsPanel.export') return;
+      var words = button.querySelector('span > span:only-child:not(:has(*))'), cut = words && words.parentElement;
+      if (!cut) return;
+      // A label marked is not asked about again. One left to Figma is, since the scene may
+      // not have been there to ask, or the selection not yet the one the label is of: half
+      // a second on, and then as the page changes, twice a second at most, the scene's
+      // answer being as long as the selection is.
+      var label = words.textContent, now = performance.now();
+      if (label !== nameRead && !nameAgain) nameAgain = setTimeout(function () { nameAgain = nameAsked = 0; findNames(); }, 500);
+      if (label !== nameRead || (nameSaid === null && now - nameAsked >= 500)) {
+        nameRead = label;
+        nameAsked = now;
+        nameSaid = nameLabel(label);
+      }
+      if (nameSaid === null) cut.removeAttribute(NAME);
+      else if (cut.getAttribute(NAME) !== nameSaid) cut.setAttribute(NAME, nameSaid);
+    });
+  }
+
+  function findNames() {
+    if (!namesWanted) {
+      nameRead = nameSaid = null;
+      [].forEach.call(document.querySelectorAll('[' + NAME + ']'), function (cut) { cut.removeAttribute(NAME); });
+      return;
+    }
+    try { hookFunnel(); } catch (e) {}
+    [].forEach.call(document.querySelectorAll(EXPORT_SECTION), function (section) {
+      try { markName(section); } catch (e) {}
+    });
+    [].forEach.call(document.querySelectorAll(EXPORT_TITLES), function (title) {
+      var said = nameTitle(title.textContent);
+      if (said === null) { if (title.hasAttribute(NAME)) title.removeAttribute(NAME); }
+      else if (title.getAttribute(NAME) !== said) title.setAttribute(NAME, said);
+    });
+  }
+
+  // The names are those of the first running plugin that has a rule for them. While one
+  // has, the page is watched for Figma's app object, which comes with the editor, and for
+  // the button, whose label React changes in place.
+  function syncNames() {
+    namesWanted = null;
+    Object.keys(plugins).forEach(function (id) {
+      if (!namesWanted && plugins[id].running && plugins[id].names) namesWanted = plugins[id].names;
+    });
+    if (namesWanted && !namesWatch) {
+      namesWatch = new MutationObserver(findNames);
+      namesWatch.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    } else if (!namesWanted && namesWatch) {
+      namesWatch.disconnect();
+      namesWatch = null;
+    }
+    nameRead = null;
+    namesSaid = Object.create(null);
+    findNames();
   }
 
   // ---- comments, taken out of the file ----
@@ -2865,6 +3038,10 @@
         plugin.formats = sound ? { quality: quality, formats: formats.filter(function (format) { return FORMATS.hasOwnProperty(format); }) } : null;
         syncFormats();
       },
+      exportNames: function (rule) {
+        plugin.names = plugin.running && typeof rule === 'function' ? rule : null;
+        syncNames();
+      },
       commentMenu: function (wanted) {
         plugin.comments = plugin.running ? commentsChecked(wanted) : null;
         syncComments();
@@ -2895,6 +3072,7 @@
       unwatch(plugin);
       if (plugin.exports) { plugin.exports = null; syncExports(); }
       if (plugin.formats) { plugin.formats = null; syncFormats(); }
+      if (plugin.names) { plugin.names = null; syncNames(); }
       if (plugin.comments) { plugin.comments = null; syncComments(); }
     }
     plugin.started = wanted;
@@ -2914,6 +3092,7 @@
       unwatch(plugin);
       if (plugin.exports) { plugin.exports = null; syncExports(); }
       if (plugin.formats) { plugin.formats = null; syncFormats(); }
+      if (plugin.names) { plugin.names = null; syncNames(); }
       if (plugin.comments) { plugin.comments = null; syncComments(); }
     }
   }
