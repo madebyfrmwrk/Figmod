@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The banner at the head of the Figmod page's card, joined to it: white, with the
-/// project's wordmark at the left and its line at the right. Still, and white in a dark
-/// window too.
+/// The banner at the head of the Figmod page's card, joined to it, with the project's
+/// wordmark at the left and its line at the right. Still. White in a dark window; in a light
+/// one white was lost on the window, so there it is the card's own fill, a little darker.
 ///
 /// What the owner settled on after three that moved, each stashed at his word (`git stash
 /// list`): the mark written out and selected on Figma's dotted canvas, a longer play with
@@ -13,6 +13,8 @@ struct HomeBanner: View {
     /// size (680 points), with the page's other cards as they are: the owner's aim for it.
     private static let height: CGFloat = 187
     private static let margin: CGFloat = 28
+
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         HStack {
@@ -26,7 +28,7 @@ struct HomeBanner: View {
         .padding(.horizontal, Self.margin)
         .frame(maxWidth: .infinity)
         .frame(height: Self.height)
-        .background(.white)
+        .background(colorScheme == .dark ? .white : .black.opacity(0.03))
         .accessibilityElement()
         .accessibilityAddTraits(.isImage)
         .accessibilityLabel("Figmod: Make Figma yours.")

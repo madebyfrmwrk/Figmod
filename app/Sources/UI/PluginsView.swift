@@ -118,15 +118,15 @@ private struct CategoryFilter: View {
 }
 
 /// A pill of the filter, as tall as the page's buttons and on their fill. The one chosen is
-/// in the colors the mark of a new plugin has: white with black words on a dark ground, and
-/// black with white ones on a light one.
+/// white with black words on a dark ground, as the mark of a new plugin is, and a dark gray
+/// with white ones on a light one: black there the owner found too dark.
 private struct PillButtonStyle: ButtonStyle {
     let isChosen: Bool
 
     @Environment(\.colorScheme) private var colorScheme
 
     func makeBody(configuration: Configuration) -> some View {
-        let lit: Color = colorScheme == .dark ? .white : .black
+        let lit = colorScheme == .dark ? Color.white : Color(white: 0.2)
         configuration.label
             .padding(.horizontal, 12)
             .frame(height: FlatButtonMetrics.height)
