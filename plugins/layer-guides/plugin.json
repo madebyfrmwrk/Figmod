@@ -1,6 +1,7 @@
 {
   "name": "Layer indent guides",
   "description": "Lines in the Layers panel that show how deep each layer is nested.",
+  "category": "layers",
   "authors": [
     {
       "name": "Frmwrk",

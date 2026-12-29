@@ -1,6 +1,7 @@
 {
   "name": "Hidden and locked layers",
   "description": "Marks the layers that are hidden or locked in the Layers panel, so they are easy to spot.",
+  "category": "layers",
   "authors": [{ "name": "Frmwrk", "github": "madebyfrmwrk" }],
   "options": [
     {

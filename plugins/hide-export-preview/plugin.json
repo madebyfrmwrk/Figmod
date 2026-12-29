@@ -1,6 +1,7 @@
 {
   "name": "Hide the export preview",
   "description": "Hides the Preview under the Export section’s button in the right panel. The export settings and the button stay.",
+  "category": "export",
   "authors": [
     {
       "name": "Frmwrk",

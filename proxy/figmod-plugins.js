@@ -27,6 +27,9 @@ const DESCRIPTION_LENGTH = 200;
 const OPTIONS_LENGTH = 16;
 // The Figmod release a plugin first came in, as the app's version is written.
 const RELEASE = /^\d+\.\d+(\.\d+)?$/;
+// Where in Figma a plugin does its work, which the app's Plugins page filters by. A plugin
+// that names none is listed under everything else.
+const CATEGORIES = ['layers', 'design', 'export', 'text', 'tabs'];
 // The most a text option holds. What the user types into one is theirs, so it is held to a
 // length and to having nothing in it that is not for showing.
 const TEXT_LENGTH = 32;
@@ -115,11 +118,14 @@ function manifestProblems(manifest) {
       });
     }
   }
+  if ('category' in manifest && !CATEGORIES.includes(manifest.category)) {
+    problems.push('category must be where in Figma the plugin does its work, one of "' + CATEGORIES.join('", "') + '"');
+  }
   if ('since' in manifest && !(typeof manifest.since === 'string' && RELEASE.test(manifest.since))) {
     problems.push('since must be the Figmod release the plugin first came in, as "0.1.7"');
   }
   if ('needs' in manifest && manifest.needs !== 'app') problems.push('needs can only be "app", for a plugin that works with the Mac app alone');
-  only(manifest, ['name', 'description', 'authors', 'options', 'since', 'needs']).forEach((k) => problems.push('has "' + k + '", which a manifest does not'));
+  only(manifest, ['name', 'description', 'category', 'authors', 'options', 'since', 'needs']).forEach((k) => problems.push('has "' + k + '", which a manifest does not'));
   return problems;
 }
 

@@ -1,6 +1,7 @@
 {
   "name": "Letter count",
   "description": "Counts the words and characters of the text you select, or of all the text in what you select.",
+  "category": "text",
   "authors": [
     {
       "name": "Frmwrk",

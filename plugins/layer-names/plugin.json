@@ -1,5 +1,6 @@
 {
   "name": "Full layer names",
   "description": "Point at a layer whose name runs out of the Layers panel to see all of it.",
+  "category": "layers",
   "authors": [{ "name": "Frmwrk", "github": "madebyfrmwrk" }]
 }

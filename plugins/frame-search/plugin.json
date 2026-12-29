@@ -1,6 +1,7 @@
 {
   "name": "Frame size search",
   "description": "Adds a search to the sizes Figma offers for a new frame. It finds them in every group at once, by name or by size.",
+  "category": "design",
   "authors": [
     {
       "name": "Frmwrk",

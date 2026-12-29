@@ -1,6 +1,7 @@
 {
   "name": "Page search",
   "description": "Adds a search to the Pages list, and ⌥⌘F to go to it. It finds pages by name as you type, and a click or Return goes to one.",
+  "category": "layers",
   "authors": [
     {
       "name": "Frmwrk",

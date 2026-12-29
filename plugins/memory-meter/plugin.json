@@ -1,6 +1,7 @@
 {
   "name": "Memory meter",
   "description": "Shows on a file’s tab how much of its memory is used, long before Figma warns that it is running out.",
+  "category": "tabs",
   "authors": [
     {
       "name": "Frmwrk",

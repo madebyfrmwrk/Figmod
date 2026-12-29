@@ -1,6 +1,7 @@
 {
   "name": "Collapsible sections",
   "description": "Click a section’s title in the right panel to collapse it, and again to expand it.",
+  "category": "design",
   "authors": [
     {
       "name": "Frmwrk",

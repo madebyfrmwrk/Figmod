@@ -45,7 +45,7 @@ Two to copy from:
 4. Check it: `node scripts/check-plugins.js`.
 5. Open a pull request with the plugin template (add `?template=plugin.md` to the address of the page that opens it).
 
-The Mac app shows whatever is in this folder when it is built, so a plugin needs no Swift: its card, its switch and its options are drawn from the manifest. A plugin written by the project itself (`madebyfrmwrk` among its authors) is marked as verified there.
+The Mac app shows whatever is in this folder when it is built, so a plugin needs no Swift: its card, the button that enables it and its options are drawn from the manifest. A plugin written by the project itself (`madebyfrmwrk` among its authors) is marked as verified there.
 
 ## The folder
 
@@ -89,6 +89,7 @@ You need not send the picture. It is made when the plugin is merged, by the peop
 |---|---|---|
 | `name` | required | What the app calls the plugin. At most 60 characters. |
 | `description` | required | One sentence on what it does, for the row under the name. At most 200 characters. |
+| `category` | optional | Where in Figma the plugin does its work: `"layers"` (layers and pages), `"design"` (the Design panel), `"export"`, `"text"` (text and fonts) or `"tabs"`. The app’s Plugins page filters by it. Leave it out for a plugin that belongs to none, which is listed under Everything else. |
 | `authors` | required | Who wrote it: a `name` and a `github` login each. |
 | `options` | optional | The plugin’s own settings, in the order the app shows them. At most 16. |
 | `needs` | optional | `"app"`, for a plugin that works only where the Mac app runs Figmod, since it has the app do something: save a file, say. Run as the proxy by itself, Figmod leaves such a plugin out. |

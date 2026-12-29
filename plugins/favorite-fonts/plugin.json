@@ -1,6 +1,7 @@
 {
   "name": "Favorite fonts",
   "description": "Star fonts in the font picker, and see only your favorites with the star beside its filter menu.",
+  "category": "text",
   "authors": [
     {
       "name": "Frmwrk",

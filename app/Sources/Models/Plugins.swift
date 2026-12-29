@@ -85,6 +85,26 @@ struct Plugin: Identifiable {
         }
     }
 
+    /// Where in Figma a plugin does its work, which the Plugins page filters by: what the
+    /// website lists the plugins under, in its order. The last is every plugin whose manifest
+    /// names none.
+    enum Category: String, CaseIterable, Identifiable, Decodable {
+        case layers, design, export, text, tabs, other
+
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .layers: "Layers and pages"
+            case .design: "Design panel"
+            case .export: "Export"
+            case .text: "Text and fonts"
+            case .tabs: "Tabs"
+            case .other: "Everything else"
+            }
+        }
+    }
+
     /// The version of the app that is running.
     static let release = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
 
@@ -92,6 +112,7 @@ struct Plugin: Identifiable {
     let id: String
     let name: String
     let description: String
+    let category: Category
     let authors: [Author]
     let options: [Option]
     /// The release of the app the plugin first came in. The plugins that were there before
@@ -129,6 +150,7 @@ struct Plugin: Identifiable {
                 id: name,
                 name: manifest.name,
                 description: manifest.description,
+                category: manifest.category ?? .other,
                 authors: manifest.authors,
                 options: manifest.options ?? [],
                 since: manifest.since,
@@ -145,6 +167,7 @@ struct Plugin: Identifiable {
     private struct Manifest: Decodable {
         let name: String
         let description: String
+        let category: Category?
         let authors: [Author]
         let options: [Option]?
         let since: String?

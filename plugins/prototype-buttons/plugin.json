@@ -1,6 +1,7 @@
 {
   "name": "Present and Preview buttons",
   "description": "Puts Present and Preview at the top of the right panel as buttons of their own, in the order you choose, or one of them alone, in place of Figma’s play button.",
+  "category": "design",
   "authors": [
     {
       "name": "Frmwrk",

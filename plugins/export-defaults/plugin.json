@@ -1,6 +1,7 @@
 {
   "name": "Export defaults",
   "description": "Has the Export section’s “+” add the format and size you choose for what is selected, where Figma always adds PNG at 1x.",
+  "category": "export",
   "authors": [
     {
       "name": "Frmwrk",

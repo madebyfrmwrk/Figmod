@@ -1,6 +1,7 @@
 {
   "name": "Extended export options",
   "description": "Adds WebP, AVIF, TIFF, BMP, HEIC and HEIF to the formats of the Export section. A row in one of them is a PNG row in the file, marked by its suffix.",
+  "category": "export",
   "authors": [
     {
       "name": "Frmwrk",

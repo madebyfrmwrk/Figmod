@@ -126,7 +126,7 @@ Smaller additions to Figma, each turned on by itself on the app’s Plugins page
   </tr>
 </table>
 
-A plugin is a folder of [`plugins/`](plugins): a manifest that says what it is, who wrote it and which options it has, and a stylesheet, a script, or both. The Mac app lists them on its Plugins page, a card each, with a switch and the plugin’s options, drawn from the manifest.
+A plugin is a folder of [`plugins/`](plugins): a manifest that says what it is, who wrote it and which options it has, and a stylesheet, a script, or both. The Mac app lists them on its Plugins page, a card each, with a button to enable it and the plugin’s options, drawn from the manifest.
 
 Plugins are written by whoever wants one, sent as pull requests, read before they are merged, and shipped inside the app. None is downloaded: what a plugin can do in Figma’s pages is what the code in this repository does. One that is off runs nothing.
 

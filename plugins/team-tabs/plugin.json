@@ -1,6 +1,7 @@
 {
   "name": "Team pictures in tabs",
   "description": "Shows the team’s picture on each tab, to tell files of different teams apart.",
+  "category": "tabs",
   "authors": [{ "name": "Frmwrk", "github": "madebyfrmwrk" }],
   "options": [
     {

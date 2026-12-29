@@ -1,6 +1,7 @@
 {
   "name": "Whole export menu",
   "description": "Opens a row’s format menu in the Export section with every format in view, above the row or over it, where Figma cuts it short and has it scroll.",
+  "category": "export",
   "authors": [
     {
       "name": "Frmwrk",

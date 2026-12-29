@@ -1,6 +1,7 @@
 {
   "name": "Clean export names",
   "description": "Saves exported files under clean names: lowercase, with hyphens or underscores for spaces and symbols. Hero Section@2x.png becomes hero-section@2x.png.",
+  "category": "export",
   "authors": [
     {
       "name": "Frmwrk",

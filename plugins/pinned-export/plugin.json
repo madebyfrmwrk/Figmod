@@ -1,6 +1,7 @@
 {
   "name": "Pinned export section",
   "description": "Keeps the Export section at the foot of the right panel, in view however far up the panel is scrolled.",
+  "category": "export",
   "authors": [
     {
       "name": "Frmwrk",
