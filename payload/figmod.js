@@ -2309,14 +2309,18 @@
   }
 
   // What Figma's select keeps for its menu, from its trigger: the functions that choose
-  // and that close it. Only of a format select of the Design panel's Export section,
-  // which Figma names: Dev Mode's has another name, and keeps its rows elsewhere.
+  // and that close it. Only of a format select of the Export section. In the Design panel
+  // Figma names it; in Dev Mode, whose Export section is the same panel with the same
+  // list of rows (seen live, 29 December 2026), nothing in it is named, and the select is
+  // told by what it has chosen, a format of Figma's.
   function formatSelect(trigger) {
     var key = Object.keys(trigger).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
     for (var fiber = key && trigger[key], up = 0; fiber && up < 20; fiber = fiber.return, up++) {
       var held = fiber.memoizedProps && fiber.memoizedProps.value;
       if (held && typeof held === 'object' && typeof held.handleSelect === 'function' && typeof held.setOpen === 'function') {
-        return /^exportsPanel\.exportList\.\d+\.imageType$/.test(held.recordingKey) ? held : null;
+        var named = typeof held.recordingKey === 'string' ? /^exportsPanel\.exportList\.\d+\.imageType$/.test(held.recordingKey)
+          : !!trigger.closest(EXPORT_SECTION) && /^(PNG|JPEG|SVG|PDF)$/.test(held.selectedValue);
+        return named ? held : null;
       }
     }
     return null;
@@ -2455,6 +2459,33 @@
     });
   }
 
+  // The Export dialog, File > Export... (seen live, 29 December 2026), has a row for each
+  // export of the page, and in it, in the element whose id ends "-desc", a line that says
+  // the export's size and format: "2x PNG" for a row of ours, being a PNG row to Figma. The
+  // row's export is in React's record of the row. The line is marked with what it is to
+  // say, the format's name in place of "PNG", and the stylesheet draws that over it.
+  // Marked as the page changes and not a frame later: the dialog comes all at once. The
+  // record an element leads to can be the older of the two React keeps: a row whose format
+  // is changed while the dialog is open may say the format it had until it is drawn again.
+  var FORMAT_LINE = 'data-figmod-export-line';
+
+  function markLines() {
+    [].forEach.call(document.querySelectorAll('[role="dialog"] [id$="-desc"] > :first-child'), function (line) {
+      var text = line.textContent, has = null;
+      if (formatsWanted && /PNG$/.test(text)) {
+        for (var fiber = fiberOf(line), up = 0; fiber && up < 8; fiber = fiber.return, up++) {
+          var setting = fiber.memoizedProps && fiber.memoizedProps.exportSetting;
+          if (!setting || typeof setting !== 'object') continue;
+          has = setting.imageType === 'PNG' ? formatOf(setting.suffix) : null;
+          break;
+        }
+      }
+      var said = has ? text.slice(0, -3) + FORMATS[has] : null;
+      if (said === null) { if (line.hasAttribute(FORMAT_LINE)) line.removeAttribute(FORMAT_LINE); }
+      else if (line.getAttribute(FORMAT_LINE) !== said) line.setAttribute(FORMAT_LINE, said);
+    });
+  }
+
   function findFormats() {
     formatsAsked = false;
     [].forEach.call(document.querySelectorAll(EXPORT_SECTION), function (section) {
@@ -2468,6 +2499,7 @@
     [].forEach.call(document.querySelectorAll('[data-fpl-floating-overlay] ul[role="listbox"]'), function (list) {
       try { fillFormats(list); } catch (e) {}
     });
+    try { markLines(); } catch (e) {}
   }
 
   // What is wanted is what the first running plugin that asked wants. While one has, the
@@ -2479,6 +2511,7 @@
     });
     if (formatsWanted && !formatsWatch) {
       formatsWatch = new MutationObserver(function () {
+        try { markLines(); } catch (e) {}
         if (formatsAsked) return;
         formatsAsked = true;
         requestAnimationFrame(findFormats);

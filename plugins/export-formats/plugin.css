@@ -8,6 +8,9 @@
  * The row's menu has the formats after Figma's own, as copies of Figma's options, drawn by
  * Figma's rules. Figma ticks PNG in the menu of such a row, which is ours to tick: the
  * menu is marked with the row's format while it has one, and PNG's tick is not shown.
+ *
+ * The Export dialog (File > Export...) says "2x PNG" of such a row. Figmod marks that line
+ * with what it is to say, "2x WebP", drawn over Figma's the same way.
  */
 html[data-figmod-plugins~="export-formats"]:not([data-figmod-off]) [data-testid="fullscreen-export-panel"] button[data-fpl-select-trigger] span[data-figmod-export-format] {
   position: relative;
@@ -22,4 +25,16 @@ html[data-figmod-plugins~="export-formats"]:not([data-figmod-off]) [data-testid=
 }
 html[data-figmod-plugins~="export-formats"]:not([data-figmod-off]) ul[role="listbox"][data-figmod-export-format] > li[data-fpl-select-value="PNG"] > svg {
   opacity: 0;
+}
+html[data-figmod-plugins~="export-formats"]:not([data-figmod-off]) [role="dialog"] [id$="-desc"] > [data-figmod-export-line] {
+  position: relative;
+  visibility: hidden;
+}
+html[data-figmod-plugins~="export-formats"]:not([data-figmod-off]) [role="dialog"] [id$="-desc"] > [data-figmod-export-line]::before {
+  content: attr(data-figmod-export-line);
+  position: absolute;
+  top: 0;
+  right: 0;
+  white-space: nowrap;
+  visibility: visible;
 }
