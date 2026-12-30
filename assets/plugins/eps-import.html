@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<meta charset="utf-8">
+<title>Import EPS</title>
+<link rel="stylesheet" href="preview.css">
+<style>
+  /* An EPS file, as its icon, on Figma's canvas: the owner's choice of picture, and his file
+   * (eps-import.svg, beside this page). */
+  html { --color-bg: #1e1e1e; }
+  body { --color-bg: #1e1e1e; }
+  /* Nothing here runs off the picture's foot, so there is nothing to fade. */
+  html::after { display: none; }
+  /* The sheet is what is centred, not the icon's box: the label reaches out past the sheet's
+   * left side, and the sheet's own middle is 61.6% of the way across the icon (its sides
+   * are at 111.5 and 474 of the icon's 475.2). The picture is 320px wide as the page is
+   * laid out, so its middle is at 160. */
+  img { position: absolute; left: 0; top: 38px; height: 104px; margin-left: calc(160px - 104px * 475.21 / 486.67 * 0.616);
+    filter: drop-shadow(0 10px 18px #00000080) drop-shadow(0 2px 4px #00000059); }
+  /* Two more sheets behind it, fanned out from its foot: more files than the one. */
+  i { position: absolute; left: calc(160px - 38.7px); top: 38px; width: 77.4px; height: 104px; border-radius: 2px; background: linear-gradient(160deg, #3a3a3a, #2b2b2b);
+    box-shadow: 0 0 0 0.5px #ffffff1f, 0 8px 16px #00000066; transform-origin: 50% 100%; }
+  i:nth-of-type(1) { rotate: -9deg; }
+  i:nth-of-type(2) { rotate: 9deg; }
+  /* The website draws this page again as the plugin's share picture, in a window as wide and
+   * 252px tall, which is 168 here: everything is in the middle of that too. */
+  @media (max-height: 260px) {
+    img { top: 35px; height: 98px; margin-left: calc(160px - 98px * 475.21 / 486.67 * 0.616); }
+    i { top: 35px; left: calc(160px - 36.5px); width: 73px; height: 98px; }
+  }
+</style>
+
+<i></i><i></i>
+<img src="eps-import.svg" alt="">
+</html>

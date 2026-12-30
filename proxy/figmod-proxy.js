@@ -413,6 +413,55 @@ function handleExport(req, res, cors, pathname, searchParams) {
   return false;
 }
 
+// ---- EPS files, read for a page ----
+// Figma reads no EPS, and a plugin has a page hand one here to be given back as SVG, which
+// Figma does read (payload/figmod.js, "import"). An EPS is a program, and reading it is
+// running it: proxy/figmod-eps.js does that, as a process of its own, so that whatever a
+// file's program does in there, to its time or its memory or the process itself, this
+// process and Figma go on as they were. It is ended at a limit of time, and its answer held
+// to a length.
+const EPS_BYTES = 1 << 28;
+const EPS_WAIT = 20000;
+const EPS_MEMORY = 1024;
+function readEPS(bytes) {
+  return new Promise((resolve) => {
+    const unread = { error: 'could not be read' }, parts = [];
+    let size = 0, over = false;
+    const reader = spawn(process.execPath, ['--max-old-space-size=' + EPS_MEMORY, path.join(__dirname, 'figmod-eps.js')], { stdio: ['pipe', 'pipe', 'ignore'] });
+    const done = (answer) => {
+      if (over) return;
+      over = true;
+      clearTimeout(limit);
+      reader.kill('SIGKILL');
+      resolve(answer);
+    };
+    const limit = setTimeout(() => done({ error: 'took too long' }), EPS_WAIT);
+    reader.on('error', () => done(unread));
+    reader.stdout.on('data', (part) => { size += part.length; if (size > EPS_BYTES) done(unread); else parts.push(part); });
+    reader.on('close', () => {
+      let answer = null;
+      try { answer = JSON.parse(Buffer.concat(parts)); } catch (e) {}
+      done(answer && (typeof answer.svg === 'string' || typeof answer.error === 'string') ? answer : unread);
+    });
+    reader.stdin.on('error', () => {});
+    reader.stdin.end(bytes);
+  });
+}
+
+// An EPS to read. True where the request was one.
+function handleEPS(req, res, cors, pathname) {
+  if (req.method !== 'POST' || pathname !== '/__figmod/eps') return false;
+  const answer = (status, body) => { res.writeHead(status, Object.assign({ 'content-type': 'application/json' }, cors)); res.end(JSON.stringify(body)); };
+  const chunks = [];
+  let size = 0;
+  req.on('data', (chunk) => { size += chunk.length; if (size <= EPS_BYTES) chunks.push(chunk); });
+  req.on('end', () => {
+    if (size > EPS_BYTES || !size) return answer(413, { error: 'too large' });
+    return readEPS(Buffer.concat(chunks)).then((read) => answer(read.error ? 422 : 200, read));
+  });
+  return true;
+}
+
 // ---- local endpoints (hit directly by the injected script; localhost bypasses the proxy) ----
 // Only the intercepted pages may read them.
 function handleLocal(req, res) {
@@ -435,6 +484,7 @@ function handleLocal(req, res) {
     return;
   }
   if (APP && fromPage && handleExport(req, res, cors, pathname, searchParams)) return;
+  if (fromPage && handleEPS(req, res, cors, pathname)) return;
   res.writeHead(404, cors); res.end('figmod');
 }
 

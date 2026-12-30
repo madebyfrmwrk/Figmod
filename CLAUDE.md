@@ -14,6 +14,7 @@ Remote: `https://github.com/madebyfrmwrk/Figmod`. It is open source, under the M
 ```
 proxy/figmod-proxy.js    the injecting proxy (plain Node, no dependencies)
 proxy/figmod-plugins.js  how a plugin is read and what is asked of its manifest
+proxy/figmod-eps.js      reads an EPS file: a PostScript interpreter that draws to SVG
 payload/figmod.css       themes, accent mapping, tab-strip rules
 payload/figmod-apply.js  settings -> attributes on <html> + the accent's colour ramp
 payload/figmod.js        canvas bridge, apply at load, 1 s settings poll, toolbar buttons

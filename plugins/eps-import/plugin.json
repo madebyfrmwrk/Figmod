@@ -1,0 +1,11 @@
+{
+  "name": "Import EPS",
+  "description": "Drop or paste an EPS file on the canvas and it comes in as vectors, where Figma says the file failed to import.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "since": "0.1.17"
+}

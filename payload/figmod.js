@@ -1639,6 +1639,74 @@
     } catch (e) { return false; }
   }
 
+  // ---- import ----
+  // Figma reads no EPS: one dropped on the canvas, or pasted, ends in “Files failed to
+  // import”. A plugin can have EPS files read (importEPS): each is handed to the proxy, which
+  // runs the program an EPS is and gives back what it drew as SVG (proxy/figmod-eps.js), and
+  // Figma is given the SVG in the EPS's place, to import as it imports any SVG.
+  //
+  // Dropped or pasted, files reach Figma's engine by one function of the page's, seen live:
+  // `window._fullscreen_.fileArrayToString(files)`, which names each file to the engine. A
+  // drop is `HTMLWindow.dropEvent(…, fileArrayToString(files))` and a paste has the engine
+  // ask for the clipboard's files, which come by the same function. So that one function is
+  // stood in for, and where it goes, how it is undone and what is said of a file Figma
+  // cannot read are all Figma's. It answers at once, and so must this: the proxy is asked
+  // and waited for, for the time the file takes, which is the one place the page waits on
+  // the proxy. A file the proxy cannot read is handed on as it came, and Figma says of it
+  // what it says today.
+  var importing = null;
+
+  function isEPS(file) {
+    return !!file && typeof file.name === 'string' && /\.eps$/i.test(file.name);
+  }
+
+  // What the proxy made of an EPS: { svg, notes }, or { error }.
+  function readEPS(file) {
+    try {
+      var ask = new XMLHttpRequest();
+      ask.open('POST', base + '/__figmod/eps', false);
+      // As bytes of no type, which the browser sends without first asking the proxy's leave.
+      ask.send(new Blob([file]));
+      var read = JSON.parse(ask.responseText);
+      return read && typeof read === 'object' ? read : { error: 'could not be read' };
+    } catch (e) {
+      return { error: 'could not be read' };
+    }
+  }
+
+  // The files with an SVG in the place of each EPS that could be read.
+  // Whatever goes wrong here, Figma is given the files as they came: this runs inside
+  // Figma's own handling of a drop, which is not to be stopped by it.
+  function withEPSRead(files) {
+    try {
+      if (!files || !Array.prototype.some.call(files, isEPS)) return files;
+      return Array.prototype.map.call(files, function (file) {
+        if (!isEPS(file)) return file;
+        var read = readEPS(file), name = file.name.length > 40 ? file.name.slice(0, 39) + '…' : file.name;
+        if (typeof read.svg !== 'string') { say(name + ' could not be read as EPS'); return file; }
+        var left = Array.isArray(read.notes) ? read.notes.filter(function (note) { return /^[a-z]{1,12}$/.test(note); }) : [];
+        if (left.length) say(name + ' came in without its ' + left.join(' and '));
+        return new File([read.svg], file.name.replace(/\.eps$/i, '.svg'), { type: 'image/svg+xml' });
+      });
+    } catch (e) {
+      return files;
+    }
+  }
+
+  function syncImport() {
+    var wanted = Object.keys(plugins).some(function (id) { return plugins[id].running && plugins[id].imports; });
+    var app = window._fullscreen_;
+    if (!app || typeof app.fileArrayToString !== 'function') return;
+    if (wanted && !(importing && app.fileArrayToString === importing.ours)) {
+      var real = app.fileArrayToString;
+      importing = { real: real, ours: function (files) { return real.call(this, withEPSRead(files)); } };
+      app.fileArrayToString = importing.ours;
+    } else if (!wanted && importing) {
+      if (app.fileArrayToString === importing.ours) app.fileArrayToString = importing.real;
+      importing = null;
+    }
+  }
+
   // ---- size limits ----
   // A layer's min and max width and height are one row of the Design panel's Layout section,
   // and which of the four it shows is a piece of the panel's own state, all hidden until the
@@ -3185,6 +3253,10 @@
         plugin.limits = plugin.running && (which === 'set' || which === 'all') ? which : null;
         syncLimits();
       },
+      importEPS: function () {
+        plugin.imports = plugin.running;
+        syncImport();
+      },
       observe: function (fn) {
         if (!plugin.running || typeof fn !== 'function') return;
         var watch = new MutationObserver(function (changes) { try { fn(changes); } catch (e) {} });
@@ -3212,6 +3284,7 @@
       if (plugin.names) { plugin.names = null; syncNames(); }
       if (plugin.comments) { plugin.comments = null; syncComments(); }
       if (plugin.limits) { plugin.limits = null; syncLimits(); }
+      if (plugin.imports) { plugin.imports = false; syncImport(); }
     }
     plugin.started = wanted;
     if (wanted === null) return;
@@ -3233,6 +3306,7 @@
       if (plugin.names) { plugin.names = null; syncNames(); }
       if (plugin.comments) { plugin.comments = null; syncComments(); }
       if (plugin.limits) { plugin.limits = null; syncLimits(); }
+      if (plugin.imports) { plugin.imports = false; syncImport(); }
     }
   }
 
@@ -3345,7 +3419,7 @@
   setInterval(function () {
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
-    try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); syncAssistant(); syncLimits(); } catch (e) {}
+    try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); syncAssistant(); syncLimits(); syncImport(); } catch (e) {}
     try { syncCorners(); } catch (e) {}
     if (settings.selectionColor || settings.hideSelection || settings.guideColor) resync();
     poll();
