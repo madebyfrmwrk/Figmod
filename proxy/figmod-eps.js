@@ -19,6 +19,7 @@
 // CMYK is shown, and what the SVG is made of.
 
 const zlib = require('zlib');
+const { Worker } = require('worker_threads');
 
 // ---- memory ----
 // The bytes one file may have made for it in all: its strings, what its filters decode, the
@@ -2596,7 +2597,14 @@ function convert(bytes) {
 
 // Run by itself, which is how the proxy runs it: one file's bytes in on standard input, and
 // on standard output its SVG with what was left out, or what was wrong with it, as JSON.
+//
+// The proxy ends this process at its limit of time. But the proxy goes when Figma does, and
+// a file still being read then would be read for good, with nothing left to end it: so the
+// process also ends itself, a little after the proxy would have. By a thread of its own,
+// since a timer here never comes due while a program runs.
+const LIFE = 25000;
 if (require.main === module) {
+  new Worker('setTimeout(() => process.kill(process.pid, "SIGKILL"), ' + LIFE + ')', { eval: true }).unref();
   const parts = [];
   process.stdin.on('data', (part) => parts.push(part));
   process.stdin.on('end', () => {
