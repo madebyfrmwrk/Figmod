@@ -11,10 +11,10 @@ struct NewBadge: View {
 
     var body: some View {
         Text("New")
-            .font(.system(size: isLarge ? 12 : 10, weight: .semibold))
+            .font(.system(size: isLarge ? 11 : 10, weight: .semibold))
             .foregroundStyle(colorScheme == .dark ? .black : .white)
-            .padding(.horizontal, isLarge ? 8 : 5)
-            .padding(.vertical, isLarge ? 3 : 1)
+            .padding(.horizontal, isLarge ? 7 : 5)
+            .padding(.vertical, isLarge ? 2 : 1)
             .background(colorScheme == .dark ? .white : .black, in: Capsule())
     }
 }
