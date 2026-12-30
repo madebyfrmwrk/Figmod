@@ -1816,8 +1816,12 @@ function machine(page, notes) {
   // and blue by the colour space they are in and kept as a PNG, placed by the image's own
   // matrix and the one in force.
   function gathered(sources, need) {
+    if (!Number.isInteger(need) || need < 0) throw new PSError('rangecheck');
+    // Counted before any of it is gathered, and no piece kept past what is needed.
+    spend(need * sources.length);
     const planes = sources.map(() => []), had = sources.map(() => 0);
     for (let turn = 0; had.some((n) => n < need); turn++) {
+      tick();
       let any = false;
       sources.forEach((one, i) => {
         if (had[i] >= need) return;
@@ -1826,11 +1830,11 @@ function machine(page, notes) {
         else if (one instanceof Str) part = turn && !one.length ? Buffer.alloc(0) : Buffer.from(one.slice());
         else if (one instanceof Arr) { invoke(one); part = Buffer.from(string().slice()); }
         else throw new PSError('typecheck');
+        if (part.length > need - had[i]) part = part.subarray(0, need - had[i]);
         if (part.length) { planes[i].push(part); had[i] += part.length; any = true; }
       });
       if (!any) break;
     }
-    spend(need * sources.length);
     return planes.map((parts) => { const all = Buffer.concat(parts); return all.length >= need ? all : Buffer.concat([all, Buffer.alloc(need - all.length)]); });
   }
   // The samples of one row, as numbers: `each` to a pixel, of `bits` bits.
@@ -1903,9 +1907,14 @@ function machine(page, notes) {
         // An image with a mask of its own, or with one colour left out: read, and not yet drawn.
         const data = type === 3 ? d.map.get('DataDict') : d, from = data.map.get('DataSource'), many = data.map.get('MultipleDataSources') === true;
         const each = (data.map.get('Decode') || listed([0, 1])).length / 2, bytes = Math.ceil(data.map.get('Width') * (many ? 1 : each) * (data.map.get('BitsPerComponent') || 1) / 8) * data.map.get('Height');
+        if (![data.map.get('Width'), data.map.get('Height')].every((v) => Number.isInteger(v) && v > 0) || data.map.get('Width') * data.map.get('Height') > PIXELS || !Number.isFinite(bytes)) throw new PSError('rangecheck');
         if (type === 4) return drawImage({ wide: data.map.get('Width'), high: data.map.get('Height'), bits: data.map.get('BitsPerComponent'), each, sources: many ? from.list() : [from], decode: spansOf(data.map.get('Decode').list(), each, g.space, data.map.get('BitsPerComponent')), colors: g.space, mask: false, by: matrixOf(data.map.get('ImageMatrix')) });
         gathered(many ? from.list() : [from], bytes);
-        if (type === 3 && d.map.get('InterleaveType') === 3) { const m = d.map.get('MaskDict'); gathered([m.map.get('DataSource')], Math.ceil(m.map.get('Width') / 8) * m.map.get('Height')); }
+        if (type === 3 && d.map.get('InterleaveType') === 3) {
+          const m = d.map.get('MaskDict'), across = m instanceof Dict ? m.map.get('Width') : 0, down = m instanceof Dict ? m.map.get('Height') : 0;
+          if (![across, down].every((v) => Number.isInteger(v) && v > 0) || across * down > PIXELS) throw new PSError('rangecheck');
+          gathered([m.map.get('DataSource')], Math.ceil(across / 8) * down);
+        }
         notes.add('images');
         return undefined;
       }
@@ -1968,7 +1977,7 @@ function machine(page, notes) {
   // A Type 1 charstring, read into a path: the letter's outline in the font's own units.
   function type1(font, code, depth) {
     const priv = font.map.get('Private'), subrs = priv instanceof Dict && priv.map.get('Subrs'), skip = priv instanceof Dict && typeof priv.map.get('lenIV') === 'number' ? priv.map.get('lenIV') : 4;
-    const plain = (cipher) => { const out = Buffer.alloc(cipher.length); let key = 4330; for (let i = 0; i < cipher.length; i++) { const c = cipher.bytes[cipher.start + i]; out[i] = c ^ key >> 8; key = (c + key) * 52845 + 22719 & 65535; } return out.subarray(skip); };
+    const plain = (cipher) => { const out = Buffer.alloc(spend(cipher.length)); let key = 4330; for (let i = 0; i < cipher.length; i++) { const c = cipher.bytes[cipher.start + i]; out[i] = c ^ key >> 8; key = (c + key) * 52845 + 22719 & 65535; } return out.subarray(skip); };
     const path = [], args = [], extra = [], flex = [];
     let x = 0, y = 0, width = [0, 0], side = 0, flexing = false, open = false, done = false;
     const move = (dx, dy) => { x += dx; y += dy; if (flexing) { flex.push([x, y]); return; } path.push(['M', x, y]); open = true; };
@@ -2046,7 +2055,10 @@ function machine(page, notes) {
       const parts = font.map.get('sfnts');
       if (!(parts instanceof Arr)) return null;
       // Each string of the font ends in a byte that is no part of it where its length is odd.
-      const all = Buffer.concat(parts.list().filter((part) => part instanceof Str).map((part) => part.slice().subarray(0, part.length - (part.length & 1))));
+      const pieces = parts.list().filter((part) => part instanceof Str);
+      spend(pieces.reduce((sum, part) => sum + part.length, 0));
+      const all = Buffer.concat(pieces.map((part) => part.slice().subarray(0, part.length - (part.length & 1))));
+      if (all.length < 12 || 12 + all.readUInt16BE(4) * 16 > all.length) throw new PSError('invalidfont');
       made = font.tables = { all };
       for (let i = 0, n = all.readUInt16BE(4); i < n; i++) made[all.latin1Slice(12 + i * 16, 16 + i * 16)] = { at: all.readUInt32BE(20 + i * 16), length: all.readUInt32BE(24 + i * 16) };
     }
