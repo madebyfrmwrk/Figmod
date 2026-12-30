@@ -1,0 +1,25 @@
+{
+  "name": "Always show min and max",
+  "description": "Keeps a layer’s min and max width and height in view in the Design panel’s Layout section, where Figma puts them away until asked.",
+  "category": "design",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "options": [
+    {
+      "id": "show",
+      "type": "select",
+      "title": "Show",
+      "description": "A field for each of the four whether the layer has that limit or not, or only the limits it has.",
+      "default": "all",
+      "choices": [
+        { "value": "all", "title": "All four" },
+        { "value": "set", "title": "Those with a value" }
+      ]
+    }
+  ],
+  "since": "0.1.16"
+}

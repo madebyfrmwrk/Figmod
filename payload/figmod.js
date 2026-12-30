@@ -1639,6 +1639,121 @@
     } catch (e) { return false; }
   }
 
+  // ---- size limits ----
+  // A layer's min and max width and height are one row of the Design panel's Layout section,
+  // and which of the four it shows is a piece of the panel's own state, all hidden until the
+  // W or H field's toggle shows an axis's and put away again as Figma likes. Read in Figma's
+  // code (30 December 2026), with two ways to have them stay:
+  //
+  //   - Figma has built it and left it off. The row asks one of Figma's feature gates,
+  //     and with a yes shows every limit that has a value, whatever its state says. The
+  //     gates are asked of one object, by a function looked up on it at each asking.
+  //   - The state is an atom in the store Figma hands its interface: { width: { min, max },
+  //     height: { min, max } }. All true, the row has all four fields, set or not.
+  //
+  // So for a plugin the gate is answered yes here, every other gate's answer being Figma's
+  // as it came, or the atom is held all true through Figma's own changes to it. Nothing is
+  // drawn here and nothing set in a file: the fields and what is typed in them are Figma's.
+  //
+  // The gate, the store and the atom are found through the module loader, by what their
+  // modules say and what they are, and only with an editor up.
+  var LIMITS_GATE = 'tl_always_show_min_max_controls';
+  // Figma's parts, once looked for: { flags, store, atom }, each null where not found, and
+  // whether that was with Figma's interface drawn, after which they are not looked for again.
+  var limitsFigma = null, limitsLooked = false;
+  // Whether Figma's answer to its gates is stood in for, and the end of the watch on the
+  // atom while it is held.
+  var limitsGate = false, limitsHeld = null;
+
+  // Whether a value is the panel's state for the row: the four limits, each shown or not.
+  function isLimitsState(value) {
+    var axis = function (a) { return !!a && typeof a.min === 'boolean' && typeof a.max === 'boolean'; };
+    return !!value && axis(value.width) && axis(value.height);
+  }
+
+  // Figma's flags object, its store and the row's atom. Each is in the one module that has
+  // a text of its own: the flags' class has both functions named here, the store's its two
+  // lists, and the atom's the name of a menu item of the row's. An export is told by what it
+  // is, and the atom, of the atoms its module has, by its value in the store.
+  //
+  // Looked for as soon as there is an engine, which is before Figma's interface is drawn, so
+  // that the fields are there when the panel first is; and once more when the interface is
+  // drawn, where the first look was too soon for some part. Never after that.
+  function figmaLimits() {
+    var whole = limitsFigma && limitsFigma.flags && limitsFigma.store && limitsFigma.atom;
+    if (whole || (limitsFigma && limitsLooked)) return limitsFigma;
+    var drawn = toolRows().length > 0;
+    if (limitsFigma && !drawn) return limitsFigma;
+    limitsLooked = drawn;
+    limitsFigma = { flags: null, store: null, atom: null };
+    try {
+      var load = figmaModules(), atoms = [];
+      var each = function (id, fn) {
+        var exports = load(id);
+        Object.keys(exports).forEach(function (name) { try { fn(exports[name]); } catch (e) {} });
+      };
+      Object.keys(load.m).forEach(function (id) {
+        var source = String(load.m[id]);
+        if (source.indexOf('updateFeatureGateForTesting(') >= 0 && source.indexOf('setDelegate(') >= 0) {
+          each(id, function (x) { if (x && typeof x.getFeatureGate === 'function' && typeof x.setDelegate === 'function') limitsFigma.flags = x; });
+        } else if (source.indexOf('rerenderAtomsProviders=') >= 0) {
+          each(id, function (x) { if (x && x.jotaiAtomStore && typeof x.get === 'function' && typeof x.set === 'function' && typeof x.sub === 'function') limitsFigma.store = x; });
+        } else if (source.indexOf('"remove-min-and-max"') >= 0) {
+          each(id, function (x) { if (x && typeof x.read === 'function' && typeof x.write === 'function') atoms.push(x); });
+        }
+      });
+      var store = limitsFigma.store;
+      if (store) atoms.forEach(function (atom) { if (!limitsFigma.atom && isLimitsState(store.get(atom))) limitsFigma.atom = atom; });
+    } catch (e) {}
+    return limitsFigma;
+  }
+
+  // The atom all true, where it is not: Figma's toggles and a limit removed each hide a field.
+  // Figma's store calls this as the atom changes, in the middle of its own write, so nothing
+  // is thrown from here.
+  function holdLimits() {
+    try {
+      var store = limitsFigma.store, atom = limitsFigma.atom, shown = store.get(atom);
+      if (isLimitsState(shown) && shown.width.min && shown.width.max && shown.height.min && shown.height.max) return;
+      store.set(atom, { width: { min: true, max: true }, height: { min: true, max: true } });
+    } catch (e) {}
+  }
+
+  // Has Figma as the running plugins ask: all four where any asks for them, else the limits
+  // that have a value where one asks for those. Where none asks, the gate is Figma's own
+  // function again and the atom is let go at all false, which is how Figma starts it.
+  //
+  // Asked again with the settings' poll: a plugin starts long before there is an editor.
+  function syncLimits() {
+    var asked = null;
+    Object.keys(plugins).forEach(function (id) {
+      var which = plugins[id].running ? plugins[id].limits : null;
+      if (which === 'all' || (which === 'set' && !asked)) asked = which;
+    });
+    if (!bindings || (!asked && !limitsGate && !limitsHeld)) return;
+    try {
+      var parts = figmaLimits(), flags = parts.flags;
+      if (asked === 'set' && flags && !limitsGate) {
+        // Figma's own function is kept by the stand-in itself, which answers as Figma
+        // does once it is let go: Figma may still hold it after it is off the object.
+        var real = flags.getFeatureGate;
+        flags.getFeatureGate = function (name) { return (limitsGate && name === LIMITS_GATE) || real.apply(this, arguments); };
+        limitsGate = true;
+      } else if (asked !== 'set' && limitsGate) {
+        delete flags.getFeatureGate;
+        limitsGate = false;
+      }
+      if (asked === 'all' && parts.store && parts.atom && !limitsHeld) {
+        holdLimits();
+        limitsHeld = parts.store.sub(parts.atom, holdLimits);
+      } else if (asked !== 'all' && limitsHeld) {
+        limitsHeld();
+        limitsHeld = null;
+        parts.store.set(parts.atom, { width: { min: false, max: false }, height: { min: false, max: false } });
+      }
+    } catch (e) {}
+  }
+
   // ---- the Layers panel's layers, expanded ----
   // The Layers panel has a button that collapses every layer and none that expands them.
   // What Figma has is ⌥ and a click on one layer's arrow, which expands it with everything
@@ -3048,6 +3163,10 @@
       },
       saveText: function (name, text, said) { return plugin.running ? saveText(name, text, said) : false; },
       notice: function (text) { return plugin.running ? notice(text) : false; },
+      sizeLimits: function (which) {
+        plugin.limits = plugin.running && (which === 'set' || which === 'all') ? which : null;
+        syncLimits();
+      },
       observe: function (fn) {
         if (!plugin.running || typeof fn !== 'function') return;
         var watch = new MutationObserver(function (changes) { try { fn(changes); } catch (e) {} });
@@ -3074,6 +3193,7 @@
       if (plugin.formats) { plugin.formats = null; syncFormats(); }
       if (plugin.names) { plugin.names = null; syncNames(); }
       if (plugin.comments) { plugin.comments = null; syncComments(); }
+      if (plugin.limits) { plugin.limits = null; syncLimits(); }
     }
     plugin.started = wanted;
     if (wanted === null) return;
@@ -3094,6 +3214,7 @@
       if (plugin.formats) { plugin.formats = null; syncFormats(); }
       if (plugin.names) { plugin.names = null; syncNames(); }
       if (plugin.comments) { plugin.comments = null; syncComments(); }
+      if (plugin.limits) { plugin.limits = null; syncLimits(); }
     }
   }
 
@@ -3134,7 +3255,7 @@
   setInterval(function () {
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
-    try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); syncAssistant(); } catch (e) {}
+    try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); syncAssistant(); syncLimits(); } catch (e) {}
     try { syncCorners(); } catch (e) {}
     if (settings.selectionColor || settings.hideSelection || settings.guideColor) resync();
     fetch(base + '/__figmod/settings' + tabsQuery()).then(function (r) { return r.json(); }).then(function (s) {
