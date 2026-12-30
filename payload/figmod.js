@@ -3,7 +3,7 @@
  * Runs inside the real Figma renderer, before Figma's own scripts. It:
  *   1. keeps hold of the canvas renderer's colour bindings as Figma sets them up,
  *   2. applies the theme, accent and toolbar from the settings the proxy inlined, then follows
- *      the settings file by polling the proxy,
+ *      the settings file by asking the proxy, each second and as it says the file has changed,
  *   3. starts and stops the plugins' scripts (plugins/) as the settings turn them on and off, and
  *   4. pings the proxy (so we can confirm execution).
  */
@@ -3270,25 +3270,95 @@
   // round again. Asked each second until it has gone, since Figma holds a page that has
   // changes still to save.
   var reloads = null;
+
+  // A toolbar that is to go leaves first. Figma brings its toolbar in by an animation of its
+  // own (seen live: its `transform` from 120% of its height below to its place, in 200ms),
+  // which plays again whenever the toolbar comes back from not being displayed: so one shown
+  // again comes up into place, and one hidden went at once. Here it goes the same way back,
+  // and the settings that show no toolbar are taken when it has gone: until then everything
+  // is where it was, the toolbar's place and what goes with it included.
+  //
+  // The way out is one animation, turned round where the toolbar is to stay after all and
+  // round again where it is not, so that what was asked for last is what shows, from where
+  // the toolbar is. `wanted` is what is taken at its end, and there only while it is on its
+  // way out. By `translate`, which Figma's animation has nothing of and is added to, so a
+  // toolbar hidden as it comes in goes from where it is. Sooner than Figma brings one in, and
+  // at one speed: eased in over 200ms it hardly moved at first, which the owner found late.
+  // Not in a tab nobody sees, nor under Reduce Motion.
+  var LEAVE = [{ translate: '0 0' }, { translate: '0 120%' }], LEAVE_TIME = 140;
+  var leaving = null, wanted = null;
+
+  function showsToolbar(s) { return !(s.toolbar && !s.toolbar.length); }
+
+  // The toolbar, where it can be seen to leave.
+  function toolbarInSight() {
+    if (document.hidden || document.documentElement.hasAttribute('data-figmod-off') || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    return document.querySelector('[data-testid="design-toolbelt-wrapper"] [role="toolbar"]');
+  }
+
+  function takeSettings(s) {
+    settings = s;
+    apply(settings);
+    syncTools();
+    syncCursors();
+    syncAI();
+    syncPlugins();
+    resync();
+  }
+
+  // Settings that differ from the last heard: taken at once, but for ones that show no
+  // toolbar where the page has one.
+  function heed(s) {
+    var toolbar = showsToolbar(settings) && !showsToolbar(s) && toolbarInSight();
+    if (toolbar) {
+      if (!leaving) (leaving = toolbar.animate(LEAVE, { duration: LEAVE_TIME, fill: 'forwards' })).onfinish = left;
+      else if (!wanted) leaving.reverse();
+      wanted = s;
+      return;
+    }
+    if (wanted) leaving.reverse();
+    wanted = null;
+    if (JSON.stringify(s) !== JSON.stringify(settings)) takeSettings(s);
+  }
+
+  // The toolbar has gone, or is back in its place.
+  function left() {
+    var ended = leaving, s = wanted;
+    leaving = wanted = null;
+    try { if (s) takeSettings(s); } finally { ended.cancel(); }
+  }
+
+  // Asked each second, and as the proxy says the settings have changed: so an answer can come
+  // after that of a later asking, and is passed over then.
+  var asked = 0, answered = 0;
+  function poll() {
+    var mine = ++asked;
+    fetch(base + '/__figmod/settings' + tabsQuery()).then(function (r) { return r.json(); }).then(function (s) {
+      if (mine < answered) return;
+      answered = mine;
+      if (reloads === null || !bindings) reloads = s.reloads;
+      if (s.reloads > reloads) return location.reload();
+      if (JSON.stringify(s) !== JSON.stringify(wanted || settings)) heed(s);
+    }).catch(function () {});
+  }
+
   setInterval(function () {
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
     try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); syncAssistant(); syncLimits(); } catch (e) {}
     try { syncCorners(); } catch (e) {}
     if (settings.selectionColor || settings.hideSelection || settings.guideColor) resync();
-    fetch(base + '/__figmod/settings' + tabsQuery()).then(function (r) { return r.json(); }).then(function (s) {
-      if (reloads === null || !bindings) reloads = s.reloads;
-      if (s.reloads > reloads) return location.reload();
-      if (JSON.stringify(s) === JSON.stringify(settings)) return;
-      settings = s;
-      apply(settings);
-      syncTools();
-      syncCursors();
-      syncAI();
-      syncPlugins();
-      resync();
-    }).catch(function () {});
+    poll();
   }, 1000);
+
+  // The proxy says when the settings file has changed, so that a change shows as it is made
+  // and not at the next second. Heeded in a tab that is seen: a setting dragged changes ten
+  // times a second, and every other tab taking each would be work nobody sees, so those keep
+  // to the asking each second, which the browser slows for them. That asking is also what is
+  // left where the proxy cannot be heard.
+  try {
+    new WebSocket(base.replace('http', 'ws') + '/__figmod/changes').onmessage = function () { if (!document.hidden) poll(); };
+  } catch (e) {}
 
   try { fetch(base + '/__figmod/alive').catch(function () {}); } catch (e) {}
 

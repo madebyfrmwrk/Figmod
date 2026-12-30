@@ -82,6 +82,14 @@ struct ToolbarView: View {
                     )
                 }
             }
+
+            PageSection {
+                ToggleRow(
+                    title: "Hide toolbar",
+                    subtitle: "Take the toolbar out of Figma’s window. Its tools keep their shortcuts, and everything set here is kept for when it is shown again.",
+                    isOn: $settings.hidesToolbar
+                )
+            }
         }
         .navigationTitle("Toolbar")
         .sheet(isPresented: $isBrowsingPresets) {

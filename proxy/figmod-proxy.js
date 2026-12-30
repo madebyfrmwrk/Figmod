@@ -20,7 +20,7 @@
 //                  "menuTheme","menuColor","toolbar",
 //                  "toolbarWithoutMenus","toolbarWithoutModes","toolbarPosition","toolbarDocked","toolbarSpansEdge",
 //                  "toolbarRespectsRulers","showToolbarMessage","toolbarMessage","toolbarMessagePosition",
-//                  "shortcuts","keyboardLayout","textSize","boldText","cursorSize","cursorFill",
+//                  "hideToolbar","shortcuts","keyboardLayout","textSize","boldText","cursorSize","cursorFill",
 //                  "cursorOutline","systemCursors","overrideSelectionColor","selectionColor","hideSelection",
 //                  "overrideGuideColor","guideColor","hideAI","withoutAI","plugins","reloads"} (default: none)
 //   FIGMOD_PAYLOAD   directory of the payload files (default payload/)
@@ -34,13 +34,15 @@
 //                  The Mac app's makes Figma answer to macOS for itself (default: none)
 //
 // The payload and the plugins are read fresh on every request, so editing either and reloading
-// Figma applies changes without restarting the proxy. So are the settings, which the page also polls.
+// Figma applies changes without restarting the proxy. So are the settings, which the page also
+// polls, and is told of as they change.
 
 const http = require('http');
 const https = require('https');
 const net = require('net');
 const tls = require('tls');
 const { spawn, execFile } = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -108,8 +110,9 @@ process.on('uncaughtException', (e) => log('error:', e && e.message));
 // asked to be black, white or a colour of their own. The toolbar is the items it shows, in
 // order, with the groups among them that are to do without their menus and the modes its
 // switcher is to do without, and its message is one line of text, there only while it is asked
-// for. The shortcuts are the changed ones alone, each an action of Figma's with the shortcut it is
-// to have or null for none, and the keyboard layout is Figma's own when it is not named. So is
+// for. Hidden, it is a toolbar with no item. The shortcuts are the changed ones alone, each an
+// action of Figma's with the shortcut it is to have or null for none, and the keyboard layout
+// is Figma's own when it is not named. So is
 // the size of its text, and its weight unless it is asked to be bold. The cursors over the canvas
 // are Figma's unless they are given a size, a fill or an outline, or the system's own are asked
 // for in place of those it has. A selection on the canvas is the accent's colour unless it is asked
@@ -151,7 +154,9 @@ function readSettings() {
     accent: color(s.accent),
     cornerRadius: CORNER_RADII.has(s.cornerRadius) ? s.cornerRadius : 'default',
     menuColor: s.menuTheme === 'custom' ? color(s.menuColor) : MENU_COLORS.get(s.menuTheme) || null,
-    toolbar,
+    // Hidden, the toolbar shows none of its items, which is no toolbar to the page. What it
+    // would show is kept in the file.
+    toolbar: s.hideToolbar === true ? [] : toolbar,
     toolbarWithoutMenus: withoutMenus,
     toolbarWithoutModes: withoutModes,
     toolbarPosition: TOOLBAR_POSITIONS.has(s.toolbarPosition) ? s.toolbarPosition : 'bottom',
@@ -436,6 +441,48 @@ function handleLocal(req, res) {
 const proxy = http.createServer(handleLocal);
 proxy.on('clientError', () => {});
 
+// ---- a change to the settings, told as it is made ----
+// A page asks for the settings each second, so a change made in the app showed up to a second
+// late. The settings file is watched, and whoever listens is told as it changes. The asking
+// each second stays: it is what is left where a watch cannot be had.
+//
+// The app writes the file by putting a new one in its place, and a watch stays with the old
+// one. So a watch is for one change, and the next is begun before that one is told. A file
+// that is not there yet is looked for again.
+function watchSettings(changed) {
+  const later = () => setTimeout(watch, 1000);
+  function watch() {
+    try {
+      const watcher = fs.watch(SETTINGS, () => { watcher.close(); watch(); changed(); });
+      watcher.on('error', later);
+    } catch (e) {
+      later();
+    }
+  }
+  watch();
+}
+
+// A page listens by a WebSocket it opens (/__figmod/changes): the one connection it can keep
+// open without using up one of the six it may have to a host, which its asking each second
+// and its exports need. Only an intercepted page may have one, as with the endpoints above.
+// All that is ever said is a frame of text with nothing in it, and nothing a page says is read.
+const WEBSOCKET_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const CHANGED = Buffer.from([0x81, 0x00]);
+const listeners = new Set();
+proxy.on('upgrade', (req, socket) => {
+  const key = req.headers['sec-websocket-key'];
+  const fromPage = TARGETS.has((req.headers.origin || '').replace(/^https:\/\//, ''));
+  if (req.url !== '/__figmod/changes' || !key || !fromPage) return socket.destroy();
+  socket.on('error', () => {});
+  socket.on('end', () => socket.destroy());
+  socket.on('close', () => listeners.delete(socket));
+  socket.resume();
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' +
+    crypto.createHash('sha1').update(key + WEBSOCKET_GUID).digest('base64') + '\r\n\r\n');
+  listeners.add(socket);
+});
+if (SETTINGS) watchSettings(() => listeners.forEach((socket) => socket.write(CHANGED)));
+
 // ---- HTTPS interception via CONNECT ----
 proxy.on('connect', (req, clientSocket, head) => {
   const [host, portStr] = req.url.split(':');
@@ -625,7 +672,11 @@ function launchFigma() {
   });
 
   send('Target.setDiscoverTargets', { discover: true });
-  if (SETTINGS) fs.watchFile(SETTINGS, { interval: 1000 }, () => shells.forEach(show));
+  // As the settings change, and each second besides, as the pages have it.
+  if (SETTINGS) {
+    watchSettings(() => shells.forEach(show));
+    fs.watchFile(SETTINGS, { interval: 1000 }, () => shells.forEach(show));
+  }
   // The pages speak each second, and one that has gone says nothing: so what the tabs are to
   // show is looked at as often, and told when it has changed.
   told = JSON.stringify(tabNotes());

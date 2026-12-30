@@ -406,6 +406,12 @@ final class InterfaceSettings: ObservableObject {
         didSet { if toolbarMessageSide != oldValue { scheduleSave() } }
     }
 
+    /// Whether Figma shows no toolbar at all. What the toolbar would show, and where, is kept
+    /// while it is hidden.
+    @Published var hidesToolbar: Bool = false {
+        didSet { if hidesToolbar != oldValue { scheduleSave() } }
+    }
+
     /// The side of the toolbar the message is on, where the toolbar is now: over or under one
     /// that lies, left or right of one that stands.
     var shownToolbarMessageSide: FigmaToolbarPosition {
@@ -431,6 +437,11 @@ final class InterfaceSettings: ObservableObject {
     nonisolated static let toolbarMessageLimit = 80
 
     private var pendingSave: Task<Void, Never>?
+
+    /// When the file was last written. A change is written as it is made, and those that follow
+    /// within `saveInterval` of it, as the changes of a drag do, together once that is over.
+    private var lastSave = ContinuousClock.now - InterfaceSettings.saveInterval
+    private static let saveInterval = Duration.milliseconds(100)
 
     /// While the settings are being read, from the file or from a setup, nothing is written
     /// and nobody is told: the reading sets every one of them.
@@ -530,6 +541,7 @@ final class InterfaceSettings: ObservableObject {
         showsToolbarMessage = stored["showToolbarMessage"] as? Bool ?? false
         toolbarMessage = stored["toolbarMessage"] as? String ?? Self.defaultToolbarMessage
         toolbarMessageSide = (stored["toolbarMessagePosition"] as? String).flatMap(FigmaToolbarPosition.init)
+        hidesToolbar = stored["hideToolbar"] as? Bool ?? false
     }
 
     /// The colour panel reports every step of a drag. The first change schedules one write a
@@ -564,8 +576,9 @@ final class InterfaceSettings: ObservableObject {
         guard isKept, !isTaking else { return }
         changes.send()
         guard pendingSave == nil else { return }
+        let due = lastSave + Self.saveInterval
         pendingSave = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            do { try await Task.sleep(until: due, clock: .continuous) } catch { return }
             self?.save()
         }
     }
@@ -619,11 +632,13 @@ final class InterfaceSettings: ObservableObject {
             "showToolbarMessage": showsToolbarMessage,
             "toolbarMessage": toolbarMessage,
             "toolbarMessagePosition": toolbarMessageSide?.rawValue ?? NSNull(),
+            "hideToolbar": hidesToolbar,
         ]
     }
 
     private func save() {
         pendingSave = nil
+        lastSave = .now
         do {
             try JSONSerialization.data(withJSONObject: stored).write(to: Self.fileURL, options: .atomic)
         } catch {

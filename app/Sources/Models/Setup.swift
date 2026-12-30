@@ -35,7 +35,7 @@ enum SetupSection: String, CaseIterable, Identifiable {
         case .appearance: ["theme", "themeColor", "accent", "cornerRadius", "menuTheme", "menuColor"]
         case .toolbar: [
             "toolbar", "toolbarWithoutMenus", "toolbarWithoutModes", "toolbarPosition", "toolbarDocked", "toolbarSpansEdge",
-            "toolbarRespectsRulers", "showToolbarMessage", "toolbarMessage", "toolbarMessagePosition",
+            "toolbarRespectsRulers", "showToolbarMessage", "toolbarMessage", "toolbarMessagePosition", "hideToolbar",
         ]
         case .ai: ["hideAI", "withoutAI"]
         case .accessibility: ["textSize", "boldText"]

@@ -241,6 +241,7 @@ extension SetupSection {
                 settings.toolbarPosition == .bottom ? nil : "at the \(settings.toolbarPosition.rawValue)",
                 settings.isToolbarDocked ? "docked" : nil,
                 settings.showsToolbarMessage ? "with a message" : nil,
+                settings.hidesToolbar ? "hidden" : nil,
             ]
         case .ai:
             let hidden = settings.hidesAI ? FigmaAIFeature.allCases.count : settings.hiddenAIFeatures.count

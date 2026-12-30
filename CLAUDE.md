@@ -47,7 +47,8 @@ changing a part, and match them.
 - **Settings.** One JSON file, named by `FIGMOD_SETTINGS`, whose keys are listed at the head
   of `proxy/figmod-proxy.js`. The proxy validates it (anything invalid is stock Figma),
   inlines it into the page as `window.__FIGMOD__.settings` and serves it at
-  `/__figmod/settings`, which the page polls each second. The Mac app writes
+  `/__figmod/settings`, which the page polls each second, and at once when the proxy, which
+  watches the file, tells it of a change. The Mac app writes
   `~/Library/Application Support/Figmod/settings.json`.
 - **Colours.** Figma declares its tokens on `<body>`, not on `<html>`: about 800 `--color-*`
   tokens that resolve through `--ramp-*` stops. The themes move the grey ramp and the accent

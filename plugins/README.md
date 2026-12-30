@@ -42,7 +42,7 @@ Two to copy from:
    FIGMOD_SETTINGS=~/figmod.json scripts/dev.sh start
    ```
 
-3. Edit the plugin and reload Figma’s tab (⌘R): its files are read fresh each time. Edit the settings file and an open page follows within a second, with no reload.
+3. Edit the plugin and reload Figma’s tab (⌘R): its files are read fresh each time. Edit the settings file and an open page follows at once, with no reload.
 4. Check it: `node scripts/check-plugins.js`.
 5. Open a pull request with the plugin template (add `?template=plugin.md` to the address of the page that opens it).
 

@@ -77,11 +77,12 @@ struct ToolbarPreset: Identifiable {
 extension InterfaceSettings {
     /// Whether the Toolbar page shows nothing but its defaults: the toolbar as Figma has it (its
     /// arrangement, every group with its menu and every mode), at the foot and clear of the
-    /// edge, keeping clear of the rulers, with no message. What is kept out of sight for later
-    /// does not count: whether it spans the edge, the message and its side.
+    /// edge, keeping clear of the rulers, with no message, and not hidden. What is kept out of
+    /// sight for later does not count: whether it spans the edge, the message and its side.
     var isToolbarDefault: Bool {
         toolbar == FigmaToolbarItem.stock && toolbarWithoutMenus.isDisjoint(with: toolbar) && toolbarWithoutModes.isEmpty
             && toolbarPosition == .bottom && !isToolbarDocked && toolbarRespectsRulers && !showsToolbarMessage
+            && !hidesToolbar
     }
 
     /// Everything the Toolbar page sets, back to what `init` takes for a file that has none.
@@ -96,6 +97,7 @@ extension InterfaceSettings {
         showsToolbarMessage = false
         toolbarMessage = Self.defaultToolbarMessage
         toolbarMessageSide = nil
+        hidesToolbar = false
     }
 
     func use(_ preset: ToolbarPreset) {
