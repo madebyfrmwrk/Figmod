@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+<meta charset="utf-8">
+<title>Always show min and max</title>
+<link rel="stylesheet" href="preview.css">
+<style>
+  /* The size rows of the Layout section, as Figma lays them out (read from the live panel,
+   * which is 304px wide): Resizing, a name over two fields of 120px, 8px apart and 16px in,
+   * and under it the row the plugin keeps in view, the mins and then the maxes, each 50px:
+   * the names in the small strong type from 4px, the fields 24px tall from 22px. A field is
+   * Figma's: its icon in the first 24px, its number, and at its end the arrow of its menu.
+   * After the Resizing fields, 8px on, is the button that locks their proportions.
+   * The plugin draws nothing; this is the panel as Figma has it with the fields shown. */
+  html { --color-bg-secondary: #383838; --color-icon-secondary: #ffffffb2; --color-icon-tertiary: #ffffff66; }
+  body { padding-top: 6px; }
+  section { width: 304px; }
+  fieldset { display: grid; grid-template-columns: 120px 120px 24px; column-gap: 8px; margin: 0; padding: 0 0 0 16px; border: 0; }
+  fieldset > span { grid-row: 1; }
+  fieldset > span:nth-of-type(1), fieldset > label:nth-of-type(1) { grid-column: 1; }
+  fieldset > span:nth-of-type(2), fieldset > label:nth-of-type(2) { grid-column: 2; }
+  fieldset > label { grid-row: 2; }
+  fieldset > span { margin-top: 4px; color: var(--color-text-secondary); font-weight: 500; font-size: 9px; line-height: 14px; letter-spacing: 0.27px; }
+  fieldset > label { display: flex; align-items: center; height: 24px; margin: 4px 0; border-radius: 5px; background: var(--color-bg-secondary); }
+  fieldset.limits { height: 50px; align-content: start; }
+  label svg { flex: none; width: 24px; height: 24px; fill: var(--color-icon-secondary); }
+  label svg:last-child { fill: var(--color-icon-tertiary); }
+  label b { flex: 1; font-weight: inherit; }
+  label i { margin-right: 9px; color: var(--color-text-secondary); font-style: normal; }
+  .ratio { grid-column: 3; grid-row: 2; align-self: center; width: 24px; height: 24px; fill: var(--color-text); }
+</style>
+
+<!-- Figma's own icons for these fields, from its code: 24px. -->
+<svg width="0" height="0" style="position: absolute">
+  <symbol id="min-width" viewBox="0 0 24 24"><path d="m14.146 11.854 2 2a.5.5 0 0 0 .708-.708L15.707 12H19.5a.5.5 0 0 0 0-1h-3.793l1.147-1.146a.5.5 0 0 0-.708-.708l-2 2a.5.5 0 0 0 0 .708m-3.292 0-2 2a.5.5 0 0 1-.708-.708L9.293 12H5.5a.5.5 0 0 1 0-1h3.793L8.146 9.854a.5.5 0 1 1 .708-.708l2 2a.5.5 0 0 1 0 .708M13 5.5a.5.5 0 0 0-1 0v12a.5.5 0 0 0 1 0z"/></symbol>
+  <symbol id="max-width" viewBox="0 0 24 24"><path d="M19 6.5a.5.5 0 0 0-1 0v10a.5.5 0 0 0 1 0zm-13 0a.5.5 0 0 0-1 0v10a.5.5 0 0 0 1 0zm10.854 4.646a.5.5 0 0 1 0 .708l-2.5 2.5a.5.5 0 0 1-.708-.708L15.293 12H8.707l1.647 1.646a.5.5 0 0 1-.708.708l-2.5-2.5a.5.5 0 0 1 0-.708l2.5-2.5a.5.5 0 0 1 .708.708L8.707 11h6.586l-1.647-1.646a.5.5 0 0 1 .708-.708z"/></symbol>
+  <symbol id="min-height" viewBox="0 0 24 24"><path d="m11.854 10.854 2-2a.5.5 0 0 0-.708-.708L12 9.293V5.5a.5.5 0 0 0-1 0v3.793L9.854 8.146a.5.5 0 1 0-.708.708l2 2a.5.5 0 0 0 .708 0m0 3.292 2 2a.5.5 0 0 1-.708.708L12 15.707V19.5a.5.5 0 0 1-1 0v-3.793l-1.146 1.147a.5.5 0 0 1-.708-.708l2-2a.5.5 0 0 1 .708 0M5.5 12a.5.5 0 0 0 0 1h12a.5.5 0 0 0 0-1z"/></symbol>
+  <symbol id="max-height" viewBox="0 0 24 24"><path d="M6.5 5a.5.5 0 0 0 0 1h10a.5.5 0 0 0 0-1zm0 13a.5.5 0 0 0 0 1h10a.5.5 0 0 0 0-1zm4.646-10.854a.5.5 0 0 1 .708 0l2.5 2.5a.5.5 0 0 1-.708.708L12 8.707v6.586l1.646-1.647a.5.5 0 0 1 .708.708l-2.5 2.5a.5.5 0 0 1-.708 0l-2.5-2.5a.5.5 0 0 1 .708-.708L11 15.293V8.707l-1.646 1.647a.5.5 0 0 1-.708-.708z"/></symbol>
+  <symbol id="hug-width" viewBox="0 0 24 24"><path d="M7.146 8.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .707l-3 3a.5.5 0 1 1-.708-.707L9.793 11.5 7.146 8.854a.5.5 0 0 1 0-.708m9.708 0a.5.5 0 0 1 0 .708L14.207 11.5l2.647 2.646a.5.5 0 0 1-.708.707l-3-3a.5.5 0 0 1 0-.707l3-3a.5.5 0 0 1 .708 0"/></symbol>
+  <symbol id="hug-height" viewBox="0 0 24 24"><path d="M14.854 7.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L11.5 9.793l2.646-2.647a.5.5 0 0 1 .707 0m0 9.708a.5.5 0 0 1-.708 0L11.5 14.207l-2.646 2.647a.5.5 0 0 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708"/></symbol>
+  <symbol id="ratio" viewBox="0 0 24 24"><path d="M16.5 6A1.5 1.5 0 0 1 18 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 16.5v-9A1.5 1.5 0 0 1 7.5 6zm-9 1a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5v-9a.5.5 0 0 0-.5-.5zm7 5a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1H14v-1.5a.5.5 0 0 1 .5-.5m-3-3a.5.5 0 0 1 0 1H10v1.5a.5.5 0 0 1-1 0v-2a.5.5 0 0 1 .5-.5z"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="M14.147 10.647a.5.5 0 0 1 .707.707l-2.5 2.5a.5.5 0 0 1-.707 0l-2.5-2.5a.5.5 0 0 1 .707-.707L12 12.793z"/></symbol>
+</svg>
+
+<section>
+  <fieldset>
+    <span>Resizing</span>
+    <label><svg viewBox="0 0 24 24"><use href="#hug-width"/></svg><i>358</i><b>Hug</b></label>
+    <label><svg viewBox="0 0 24 24"><use href="#hug-height"/></svg><i>96</i><b>Hug</b></label>
+    <svg class="ratio" viewBox="0 0 24 24"><use href="#ratio"/></svg>
+  </fieldset>
+  <fieldset class="limits">
+    <span>Min width</span><span>Min height</span>
+    <label><svg viewBox="0 0 24 24"><use href="#min-width"/></svg><b>320</b><svg viewBox="0 0 24 24"><use href="#chevron"/></svg></label>
+    <label><svg viewBox="0 0 24 24"><use href="#min-height"/></svg><b>48</b><svg viewBox="0 0 24 24"><use href="#chevron"/></svg></label>
+  </fieldset>
+  <fieldset class="limits">
+    <span>Max width</span><span>Max height</span>
+    <label><svg viewBox="0 0 24 24"><use href="#max-width"/></svg><b>1200</b><svg viewBox="0 0 24 24"><use href="#chevron"/></svg></label>
+    <label><svg viewBox="0 0 24 24"><use href="#max-height"/></svg><b>640</b><svg viewBox="0 0 24 24"><use href="#chevron"/></svg></label>
+  </fieldset>
+  <fieldset>
+    <span>Alignment</span><span>Gap</span>
+    <label style="height: 56px"></label>
+    <label><b style="padding-left: 24px">12</b></label>
+  </fieldset>
+</section>
+</html>
