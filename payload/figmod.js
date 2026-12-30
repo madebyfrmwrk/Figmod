@@ -1719,6 +1719,21 @@
     } catch (e) {}
   }
 
+  // The row asks the gate as it is drawn, and nothing has it drawn again when the answer
+  // changes: a layer already selected would keep its row as it was until the panel next
+  // changed. So the row's state is written anew, one of the four turned and then the whole
+  // put back as it was, in the same turn. Figma's hooks go by which object the state is, and
+  // the row and the W and H fields are all that read it (read in Figma's code): they are
+  // drawn once more, with nothing changed.
+  function redrawLimits() {
+    try {
+      var store = limitsFigma.store, atom = limitsFigma.atom, was = store.get(atom);
+      if (!isLimitsState(was)) return;
+      store.set(atom, { width: { min: !was.width.min, max: was.width.max }, height: { min: was.height.min, max: was.height.max } });
+      store.set(atom, { width: { min: was.width.min, max: was.width.max }, height: { min: was.height.min, max: was.height.max } });
+    } catch (e) {}
+  }
+
   // Has Figma as the running plugins ask: all four where any asks for them, else the limits
   // that have a value where one asks for those. Where none asks, the gate is Figma's own
   // function again and the atom is let go at all false, which is how Figma starts it.
@@ -1732,7 +1747,7 @@
     });
     if (!bindings || (!asked && !limitsGate && !limitsHeld)) return;
     try {
-      var parts = figmaLimits(), flags = parts.flags;
+      var parts = figmaLimits(), flags = parts.flags, answered = limitsGate, held = limitsHeld;
       if (asked === 'set' && flags && !limitsGate) {
         // Figma's own function is kept by the stand-in itself, which answers as Figma
         // does once it is let go: Figma may still hold it after it is off the object.
@@ -1751,6 +1766,9 @@
         limitsHeld = null;
         parts.store.set(parts.atom, { width: { min: false, max: false }, height: { min: false, max: false } });
       }
+      // The gate's answer changed and the state was not written for all four: nothing else
+      // has the row drawn again.
+      if (answered !== limitsGate && held === limitsHeld) redrawLimits();
     } catch (e) {}
   }
 
