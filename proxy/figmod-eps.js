@@ -268,7 +268,7 @@ const FILTERS = Object.assign(Object.create(null), {
       else if (last) entry = last.concat(last[0]);
       else break;
       for (let i = 0; i < entry.length; i++) out.push(entry[i]);
-      if (last) table.push(last.concat(entry[0]));
+      if (last && table.length < 4096) table.push(last.concat(entry[0]));
       last = entry;
       if (table.length + 1 >= 1 << width && width < 12) width++;
     }
@@ -1002,7 +1002,7 @@ function machine(page, notes) {
   op('undef', () => { const key = pop(); dictionary().map.delete(keyOf(key)); });
   op('currentdict', () => push(dicts[dicts.length - 1]));
   op('countdictstack', () => push(dicts.length));
-  op('dictstack', () => { const to = array(); for (let i = 0; i < dicts.length; i++) to.items[to.start + i] = dicts[i]; push(new Arr(to.items, false, to.start, dicts.length)); });
+  op('dictstack', () => { const to = array(); if (to.length < dicts.length) throw new PSError('rangecheck'); for (let i = 0; i < dicts.length; i++) to.items[to.start + i] = dicts[i]; push(new Arr(to.items, false, to.start, dicts.length)); });
   op('cleardictstack', () => { dicts.length = 3; });
   op('search', () => {
     const seek = string(), text = string(), at = text.slice().indexOf(seek.slice());
@@ -1146,7 +1146,7 @@ function machine(page, notes) {
     if (predictor < 2) return data;
     const colors = settings.map.get('Colors') || 1, bits = settings.map.get('BitsPerComponent') || 8, columns = settings.map.get('Columns') || 1;
     if (![colors, bits, columns].every((v) => Number.isInteger(v) && v > 0) || bits > 16 || colors > 32 || columns > LENGTH) throw new PSError('rangecheck');
-    const sample = Math.max(1, colors * bits >> 3), row = colors * bits * columns + 7 >> 3;
+    const sample = Math.max(1, colors * bits >> 3), row = Math.ceil(colors * bits * columns / 8);
     if (predictor === 2) {
       for (let at = 0; at + row <= data.length; at += row) for (let i = sample; i < row; i++) data[at + i] = data[at + i] + data[at + i - sample] & 255;
       return data;
@@ -1326,7 +1326,7 @@ function machine(page, notes) {
   keeps('objectformat', 'objectformat', number);
   op('setscreen', () => { const body = pop(), angle = number(), frequency = number(); kept.screen = [frequency, angle, body]; });
   op('currentscreen', () => kept.screen.forEach(push));
-  op('setcolorscreen', () => { const body = pop(), angle = number(), frequency = number(); sp -= 9; kept.screen = [frequency, angle, body]; });
+  op('setcolorscreen', () => { const body = pop(), angle = number(), frequency = number(); if (sp < 9) throw new PSError('stackunderflow'); sp -= 9; kept.screen = [frequency, angle, body]; });
   op('currentcolorscreen', () => { for (let i = 0; i < 4; i++) kept.screen.forEach(push); });
   op('findcolorrendering', () => { pop(); push(lit('DefaultColorRendering')); push(false); });
 
@@ -1634,7 +1634,7 @@ function machine(page, notes) {
       x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
     }
     const first = [Math.floor((x0 - box[2]) / across) + 1, Math.floor((y0 - box[3]) / down) + 1], last = [Math.ceil((x1 - box[0]) / across) - 1, Math.ceil((y1 - box[1]) / down) - 1];
-    if ((last[0] - first[0] + 1) * (last[1] - first[1] + 1) > TILES) return false;
+    if (!((last[0] - first[0] + 1) * (last[1] - first[1] + 1) <= TILES)) return false;
     const state = g, clip = g.clip.concat({ path: g.path.slice(), rule }), plain = pattern.map.get('PaintType') === 2 && g.space.length > 1;
     tiling++;
     try {
@@ -1707,9 +1707,9 @@ function machine(page, notes) {
       case 0: {
         const size = field(fn, 'Size', [2])[0], bits = field(fn, 'BitsPerSample', 8), range = field(fn, 'Range', [0, 1]), decode = field(fn, 'Decode', range), from = fn.map.get('DataSource');
         if (![1, 2, 4, 8, 12, 16, 24, 32].includes(bits) || !Number.isInteger(size) || size < 1 || !Array.isArray(range) || !Array.isArray(decode) || range.length > 64) throw new PSError('rangecheck');
-        const data = from instanceof Str ? from.slice() : from instanceof Source ? from.buffer.subarray(from.at, from.end) : Buffer.alloc(0), outs = range.length / 2, top = (1 << bits) - 1;
+        const data = from instanceof Str ? from.slice() : from instanceof Source ? from.buffer.subarray(from.at, from.end) : EMPTY, outs = range.length / 2, top = 2 ** bits - 1;
         const at = (domain[1] === domain[0] ? 0 : (x - domain[0]) / (domain[1] - domain[0])) * (size - 1), i = Math.min(size - 2, Math.floor(at)), part = at - i;
-        const sample = (n, c) => { const bit = (n * outs + c) * bits; let v = 0; for (let b = 0; b < bits; b += 8) v = v << 8 | (data[(bit + b) >> 3] || 0); return bits < 8 ? (data[bit >> 3] || 0) >> 8 - bits - (bit & 7) & top : v; };
+        const sample = (n, c) => { let v = 0; for (let b = (n * outs + c) * bits, end = b + bits; b < end; b++) v = v * 2 + ((data[b >> 3] || 0) >> 7 - (b & 7) & 1); return v; };
         const out = [];
         for (let c = 0; c < outs; c++) { const v = size < 2 ? sample(0, c) : sample(i, c) + part * (sample(i + 1, c) - sample(i, c)); out.push(decode[2 * c] + v * (decode[2 * c + 1] - decode[2 * c]) / top); }
         return out;
@@ -1774,7 +1774,8 @@ function machine(page, notes) {
       for (let i = 0; i + wide + 1 < points.length; i++) if ((i + 1) % wide) triangles.push([points[i], points[i + 1], points[i + wide]], [points[i + 1], points[i + wide], points[i + wide + 1]]);
     }
     if (!triangles.length) return false;
-    const xs = points.map((p) => p.x), ys = points.map((p) => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of points) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
     if (![x0, y0, x1, y1].every(Number.isFinite)) throw new PSError('rangecheck');
     const fine = Math.min(2, 1024 / Math.max(1, x1 - x0, y1 - y0)), wide = Math.max(1, Math.ceil((x1 - x0) * fine)), high = Math.max(1, Math.ceil((y1 - y0) * fine)), pixels = Buffer.alloc(spend(wide * high * 4));
     let covered = 0;
@@ -1825,12 +1826,13 @@ function machine(page, notes) {
       let any = false;
       sources.forEach((one, i) => {
         if (had[i] >= need) return;
+        // Only as much of a piece as is still needed is copied.
+        const left = need - had[i];
         let part;
-        if (one instanceof Source) { part = one.buffer.subarray(one.at, Math.min(one.end, one.at + need - had[i])); one.at += part.length; }
-        else if (one instanceof Str) part = turn && !one.length ? Buffer.alloc(0) : Buffer.from(one.slice());
-        else if (one instanceof Arr) { invoke(one); part = Buffer.from(string().slice()); }
+        if (one instanceof Source) { part = one.buffer.subarray(one.at, Math.min(one.end, one.at + left)); one.at += part.length; }
+        else if (one instanceof Str) part = Buffer.from(one.slice().subarray(0, left));
+        else if (one instanceof Arr) { invoke(one); part = Buffer.from(string().slice().subarray(0, left)); }
         else throw new PSError('typecheck');
-        if (part.length > need - had[i]) part = part.subarray(0, need - had[i]);
         if (part.length) { planes[i].push(part); had[i] += part.length; any = true; }
       });
       if (!any) break;
@@ -1852,6 +1854,8 @@ function machine(page, notes) {
     if (![wide, high, bits, each].every(Number.isInteger) || ![1, 2, 4, 8, 12, 16].includes(bits) || each < 1 || each > 32) throw new PSError('rangecheck');
     if (!(wide > 0 && high > 0) || wide * high > PIXELS) { if (wide * high > PIXELS) throw new PSError('limitcheck', 'an image too large'); return; }
     const single = sources.length === 1;
+    // A source for the whole image, or one for each of its colours, and nothing between.
+    if (!single && sources.length !== each) throw new PSError('rangecheck');
     if (single && sources[0] instanceof Source && sources[0].jpeg) {
       const jpeg = sources[0].rest();
       if (sources[0].channels === 4 || mask) { notes.add('images'); return; }
@@ -1865,6 +1869,9 @@ function machine(page, notes) {
     if (mask && !ink) { if (inkNow) notes.add('images'); return; }
     const inked = mask ? [parseInt(ink.slice(0, 2), 16), parseInt(ink.slice(2, 4), 16), parseInt(ink.slice(4, 6), 16)] : null;
     const spans = decode.length === each * 2 ? decode : null;
+    // A colour once worked out is kept by its samples: as one number while that many bits
+    // make an exact one, and otherwise as their text.
+    const exact = each * bits <= 52;
     for (let y = 0; y < high; y++) {
       if (single) row(planes[0], y * rowBytes, wide, each, bits, values, 1, 0);
       else for (let c = 0; c < each; c++) row(planes[c], y * rowBytes, wide, 1, bits, values, each, c);
@@ -1879,11 +1886,12 @@ function machine(page, notes) {
         if (bits === 8 && !spans.flip && kindOfSpace === 'DeviceRGB') { pixels[to] = values[at]; pixels[to + 1] = values[at + 1]; pixels[to + 2] = values[at + 2]; continue; }
         if (bits === 8 && !spans.flip && kindOfSpace === 'DeviceGray') { pixels[to] = pixels[to + 1] = pixels[to + 2] = values[at]; continue; }
         let key = values[at];
-        for (let c = 1; c < each; c++) key = key * (top + 1) + values[at + c];
+        if (exact) for (let c = 1; c < each; c++) key = key * (top + 1) + values[at + c];
+        else key = values.slice(at, at + each).join();
         let rgb = seen.get(key);
         if (rgb === undefined) {
           const color = [];
-          for (let c = 0; c < each; c++) color.push(kindOfSpace === 'Indexed' ? spans[c * 2] + values[at + c] * (spans[c * 2 + 1] - spans[c * 2]) / top : spans[c * 2] + values[at + c] * (spans[c * 2 + 1] - spans[c * 2]) / top);
+          for (let c = 0; c < each; c++) color.push(spans[c * 2] + values[at + c] * (spans[c * 2 + 1] - spans[c * 2]) / top);
           rgb = (rgbOf(colors, color) || [1, 1, 1]).map((v) => Math.round(unit(v) * 255));
           if (seen.size < 1 << 20) seen.set(key, rgb);
         }
@@ -1908,6 +1916,7 @@ function machine(page, notes) {
         const data = type === 3 ? d.map.get('DataDict') : d, from = data.map.get('DataSource'), many = data.map.get('MultipleDataSources') === true;
         const each = (data.map.get('Decode') || listed([0, 1])).length / 2, bytes = Math.ceil(data.map.get('Width') * (many ? 1 : each) * (data.map.get('BitsPerComponent') || 1) / 8) * data.map.get('Height');
         if (![data.map.get('Width'), data.map.get('Height')].every((v) => Number.isInteger(v) && v > 0) || data.map.get('Width') * data.map.get('Height') > PIXELS || !Number.isFinite(bytes)) throw new PSError('rangecheck');
+        if (many && (!(from instanceof Arr) || from.length !== each)) throw new PSError('rangecheck');
         if (type === 4) return drawImage({ wide: data.map.get('Width'), high: data.map.get('Height'), bits: data.map.get('BitsPerComponent'), each, sources: many ? from.list() : [from], decode: spansOf(data.map.get('Decode').list(), each, g.space, data.map.get('BitsPerComponent')), colors: g.space, mask: false, by: matrixOf(data.map.get('ImageMatrix')) });
         gathered(many ? from.list() : [from], bytes);
         if (type === 3 && d.map.get('InterleaveType') === 3) {
@@ -1968,6 +1977,9 @@ function machine(page, notes) {
   // charstrings; or as a TrueType font's tables (Type 42). Text in a font of another form is
   // left out, and said.
   const glyphs = new WeakMap();
+  // What stands in for the page while a letter that is a procedure of the file's own is run
+  // only to be measured, or for an outline it has none of: it would otherwise be painted.
+  const painted = page, unpainted = { frame: () => painted.frame(), fill() {}, stroke() {}, image() {} };
   let charWidth = null;
   op('setcharwidth', () => { charWidth = numbers(2); });
   op('setcachedevice', () => { charWidth = numbers(6).slice(0, 2); });
@@ -2046,20 +2058,23 @@ function machine(page, notes) {
   }
 
   // A TrueType letter: its contours, of points on the curve and points that only pull it.
+  // A font's tables are kept by the array that holds them, which the font at every size it
+  // is set in shares: they are put together and counted once, however many sizes there are.
+  const tables = new WeakMap();
   let glyphParts = 0;
   function type42(font, index, depth) {
     if (!depth) glyphParts = 0;
     if (++glyphParts > 512) throw new PSError('limitcheck', 'a letter without end');
-    let made = font.tables;
+    const parts = font.map.get('sfnts');
+    if (!(parts instanceof Arr)) return null;
+    let made = tables.get(parts);
     if (!made) {
-      const parts = font.map.get('sfnts');
-      if (!(parts instanceof Arr)) return null;
       // Each string of the font ends in a byte that is no part of it where its length is odd.
       const pieces = parts.list().filter((part) => part instanceof Str);
       spend(pieces.reduce((sum, part) => sum + part.length, 0));
       const all = Buffer.concat(pieces.map((part) => part.slice().subarray(0, part.length - (part.length & 1))));
       if (all.length < 12 || 12 + all.readUInt16BE(4) * 16 > all.length) throw new PSError('invalidfont');
-      made = font.tables = { all };
+      tables.set(parts, made = { all });
       for (let i = 0, n = all.readUInt16BE(4); i < n; i++) made[all.latin1Slice(12 + i * 16, 16 + i * 16)] = { at: all.readUInt32BE(20 + i * 16), length: all.readUInt32BE(24 + i * 16) };
     }
     const { all, head, loca, glyf, hmtx, hhea } = made;
@@ -2070,7 +2085,7 @@ function machine(page, notes) {
     const em = all.readUInt16BE(head.at + 18), long = all.readInt16BE(head.at + 50) === 1;
     const where = (n) => (long ? all.readUInt32BE(loca.at + n * 4) : all.readUInt16BE(loca.at + n * 2) * 2);
     const metrics = hhea && hmtx ? all.readUInt16BE(hhea.at + 34) : 0, width = metrics ? all.readUInt16BE(hmtx.at + Math.min(index, metrics - 1) * 4) / em : 0;
-    const path = [], lone = apart instanceof Dict || apart instanceof Arr, data = lone ? (kept instanceof Str ? Buffer.from(kept.slice()) : EMPTY) : all;
+    const path = [], lone = apart instanceof Dict || apart instanceof Arr, data = lone ? (kept instanceof Str ? kept.slice() : EMPTY) : all;
     let at = lone ? 0 : glyf.at + where(index);
     if (lone ? data.length > 10 : where(index + 1) > where(index)) {
       const count = data.readInt16BE(at);
@@ -2127,8 +2142,14 @@ function machine(page, notes) {
     const strings = font.map.get('CharStrings'), type = font.map.get('FontType');
     let code = strings instanceof Dict ? strings.map.get(name) : undefined, made = null;
     if (code === undefined && strings instanceof Dict) code = strings.map.get('.notdef');
-    if (type === 1 && code instanceof Str) made = type1(font, code, depth || 0);
-    else if (type === 42 && typeof code === 'number') made = type42(font, code, depth || 0);
+    // A font whose own data is not sound has its letters left out, as one of a form not
+    // read has: what is wrong with it is found as a letter is read, past the data's end.
+    try {
+      if (type === 1 && code instanceof Str) made = type1(font, code, depth || 0);
+      else if (type === 42 && typeof code === 'number') made = type42(font, code, depth || 0);
+    } catch (e) {
+      if (e instanceof PSError) throw e;
+    }
     known.set(name, made);
     return made;
   }
@@ -2151,11 +2172,14 @@ function machine(page, notes) {
         charWidth = null;
         if (gstack.length < NESTED) {
           gstack.push({ state, saved: false });
+          const shown = page;
+          if (kept) page = unpainted;
           try {
             g.ctm = to; newPath();
             push(font);
             if (build) { push(lit(name)); invoke(build); } else if (old) { push(code); invoke(old); } else pop();
           } finally {
+            page = shown;
             gstack.pop();
             g = state;
           }
@@ -2170,7 +2194,7 @@ function machine(page, notes) {
       moveTo(placed(at[0] + step[0], at[1] + step[1]));
     }
     if (!all.length) return;
-    if (kept) { const point = g.point, start = g.start; g.path.push(...all); g.point = point; g.start = start; g.path.push(['M', point[0], point[1]]); } else if (color) page.fill(all, color, 'nonzero', g.clip);
+    if (kept) { const point = g.point, start = g.start; for (const part of all) g.path.push(part); g.point = point; g.start = start; g.path.push(['M', point[0], point[1]]); } else if (color) page.fill(all, color, 'nonzero', g.clip);
   }
   const plainly = (i, code, own) => own;
   op('show', () => showing(string(), plainly));
@@ -2204,8 +2228,12 @@ function machine(page, notes) {
   op('eexec', () => {
     const from = dataFrom(pop());
     while (WHITE[from.peek()]) from.read();
-    const start = from.buffer.subarray(from.at, Math.min(from.end, from.at + 4)), inHex = start.length === 4 && start.every((c) => HEX[c] >= 0 || WHITE[c]);
-    const text = inHex ? FILTERS.ASCIIHexDecode(new Source(from.buffer, from.at, from.end)) : Buffer.from(from.buffer.subarray(from.at, from.end));
+    // The cipher's part ends in 512 zeros and a `cleartomark`, which the file goes on from.
+    // So that is as far as is taken out of the cipher, and not the rest of a file that may
+    // be long and have many fonts.
+    const mark = from.buffer.indexOf('cleartomark', from.at, 'latin1'), end = mark < 0 || mark + 11 > from.end ? from.end : mark;
+    const start = from.buffer.subarray(from.at, Math.min(end, from.at + 4)), inHex = start.length === 4 && start.every((c) => HEX[c] >= 0 || WHITE[c]);
+    const text = inHex ? FILTERS.ASCIIHexDecode(new Source(from.buffer, from.at, end)) : Buffer.from(from.buffer.subarray(from.at, from.at + spend(end - from.at)));
     let key = 55665;
     for (let i = 0; i < text.length; i++) { const c = text[i]; text[i] = c ^ key >> 8; key = (c + key) * 52845 + 22719 & 65535; }
     const plain = new Source(text, 4);
@@ -2215,9 +2243,7 @@ function machine(page, notes) {
     } finally {
       if (dicts[dicts.length - 1] === systemdict) dicts.pop();
     }
-    // The cipher's part ends in 512 zeros and a `cleartomark`, which the file goes on from.
-    const rest = from.buffer.latin1Slice(from.at, from.end), mark = rest.search(/cleartomark/);
-    if (mark >= 0) from.at += mark;
+    if (end < from.end) from.at = end;
   });
 
   return {
