@@ -30,14 +30,25 @@ function spend(bytes) {
   if (!(bytes >= 0) || (spent += bytes) > BYTES) throw new PSError('VMerror');
   return bytes;
 }
-// Bytes gathered one at a time, as a filter decodes them.
+// Bytes gathered one at a time, as a filter decodes them: room is made as they come, twice
+// as much each time, and counted as it is made.
 class Gathering {
-  constructor() { this.bytes = Buffer.alloc(spend(4096)); this.length = 0; }
+  constructor() { this.bytes = EMPTY; this.length = 0; }
   push(byte) {
-    if (this.length === this.bytes.length) { const more = Buffer.alloc(spend(this.bytes.length * 2)); this.bytes.copy(more); this.bytes = more; }
+    if (this.length === this.bytes.length) { const more = Buffer.alloc(this.length + spend(Math.max(64, this.length))); this.bytes.copy(more); this.bytes = more; }
     this.bytes[this.length++] = byte;
   }
   done() { return this.bytes.subarray(0, this.length); }
+}
+// And a watch kept on what the process holds in all, looked at as a program runs: whatever
+// a program has made for it that the count above does not know of ends there, well before
+// the Mac feels it, and what would run Node.js itself out of room ends as a file that asks
+// for too much and not as a process that fell over.
+const HELD = 3 * 2 ** 30;
+const HEAP = require('v8').getHeapStatistics().heap_size_limit * 0.6;
+function watch() {
+  const held = process.memoryUsage();
+  if (held.rss > HELD || held.heapUsed > HEAP) throw new PSError('VMerror');
 }
 
 // ---- objects ----
@@ -109,7 +120,14 @@ class Kept {
 
 // How a dictionary keys what it is given: a name and a string by their characters, which
 // PostScript holds to be one key, and anything else by itself.
-const keyOf = (key) => (key instanceof Name ? key.text : key instanceof Str ? key.toString() : key);
+// A name has only so many characters, and a string that long cannot be a key: a string of
+// megabytes made a name for good, a million times over, is memory nothing here counts.
+const keyOf = (key) => {
+  if (key instanceof Name) return key.text;
+  if (!(key instanceof Str)) return key;
+  if (key.length > NAME) throw new PSError('limitcheck', 'a name too long');
+  return key.toString();
+};
 
 // ---- files ----
 // What a program reads from: the file itself, a string, or what a filter made of either.
@@ -221,7 +239,10 @@ const FILTERS = Object.assign(Object.create(null), {
     try {
       inflated = zlib.inflateSync(source.buffer.subarray(source.at, source.end), { info: true, maxOutputLength: Math.max(1, BYTES - spent) });
     } catch (e) {
-      throw new PSError(e && e.code === 'ERR_BUFFER_TOO_LARGE' ? 'VMerror' : 'ioerror', 'data that does not inflate');
+      // What would not fit is as good as taken: nothing more is to be had after it, and so
+      // it is not tried again and again.
+      if (e && e.code === 'ERR_BUFFER_TOO_LARGE') spend(BYTES);
+      throw new PSError('ioerror', 'data that does not inflate');
     }
     spend(inflated.buffer.length);
     source.at += inflated.engine.bytesWritten;
@@ -234,11 +255,12 @@ const FILTERS = Object.assign(Object.create(null), {
     let at = from, channels = 3;
     if (b[at] !== 0xff || b[at + 1] !== 0xd8) throw new PSError('ioerror', 'not a JPEG');
     at += 2;
-    while (at + 4 <= source.end) {
+    while (at + 2 <= source.end) {
       if (b[at] !== 0xff) { at++; continue; }
       const marker = b[at + 1];
       if (marker === 0xd9) { at += 2; break; }
       if (marker === 0xff || marker === 0 || (marker >= 0xd0 && marker <= 0xd7) || marker === 1) { at += marker === 0xff ? 1 : 2; continue; }
+      if (at + 4 > source.end) { at = source.end; break; }
       const length = b.readUInt16BE(at + 2);
       if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) channels = b[at + 9];
       at += 2 + length;
@@ -331,13 +353,14 @@ function word(source, first) {
       if (c === 13 && source.peek() === 10) source.read();
       break;
     }
+    if (text.length >= NAME) throw new PSError('limitcheck', 'a name too long');
     text += String.fromCharCode(c);
   }
   return text;
 }
 
 function quoted(source) {
-  const out = [];
+  const out = new Gathering();
   let depth = 1;
   for (;;) {
     let c = source.read();
@@ -367,7 +390,7 @@ function quoted(source) {
     }
     out.push(c);
   }
-  const bytes = Buffer.from(out);
+  const bytes = out.done();
   return new Str(bytes, 0, bytes.length);
 }
 
@@ -563,7 +586,7 @@ function cmyk(c, m, y, k) {
   return [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255];
 }
 
-const unit = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const unit = (v) => (v > 0 ? (v > 1 ? 1 : v) : 0);
 const hex = (rgb) => '#' + rgb.map((v) => Math.round(unit(v) * 255).toString(16).padStart(2, '0')).join('');
 
 // ---- encodings ----
@@ -611,6 +634,11 @@ const PATH = 1000000;
 const SHAPES = 300000;
 const PIXELS = 1 << 26;
 const TILES = 400;
+// How long a name may be, and how many clips may lie one inside another.
+const NAME = 1024;
+const CLIPS = 1000;
+// The characters of SVG a file may come to.
+const WRITTEN = 1e8;
 // The steps one letter's outline may take to read.
 const GLYPH = 200000;
 
@@ -653,18 +681,27 @@ function machine(page, notes) {
   // operator run, anything else pushed. A procedure that is met is pushed too, and run only
   // as a name's value or by `exec` and the operators that take one (invoke).
 
-  let ticks = 0;
+  let ticks = 0, looked = 0;
   const files = [];
+  // What running costs a program: one for each thing it runs, and more for what makes much
+  // at a stroke, so that neither a loop of little things nor a few great ones goes on and
+  // on. And what the process holds is looked at every so often along the way.
+  const charge = (cost) => { if ((ticks += cost) > TICKS) throw new PSError('timeout'); if (ticks >= looked) { looked = ticks + 65536; watch(); } };
+  const tick = () => charge(1);
 
   function call(operator) {
-    if (++ticks > TICKS) throw new PSError('timeout');
+    tick();
     if (sp > DEPTH) throw new PSError('stackoverflow');
     const base = sp;
     try {
       operator.run();
     } catch (e) {
-      if (e instanceof PSError && e.command === undefined) { e.command = operator.text; sp = base; }
-      throw e;
+      // What an operator was given that it could not take, and did not foresee, is the
+      // program's error as much as what it did foresee: a program that tries a thing and
+      // goes another way where it fails is to find that it failed.
+      const error = e instanceof TypeError || (e instanceof RangeError && !/call stack/i.test(e.message)) ? new PSError(e instanceof TypeError ? 'typecheck' : 'rangecheck') : e;
+      if (error instanceof PSError && error.command === undefined) { error.command = operator.text; sp = base; }
+      throw error;
     }
   }
 
@@ -682,7 +719,6 @@ function machine(page, notes) {
   }
 
   // Counted, as an operator is: a loop whose body is nothing still runs it each time round.
-  const tick = () => { if (++ticks > TICKS) throw new PSError('timeout'); };
   function invoke(o) {
     tick();
     if (!(o instanceof Arr) || !o.exec) return exec(o);
@@ -800,11 +836,11 @@ function machine(page, notes) {
   op('atan', two((a, b) => { if (!a && !b) throw new PSError('undefinedresult'); const d = Math.atan2(a, b) * 180 / Math.PI; return d < 0 ? d + 360 : d; }));
   op('cos', one(exactly(Math.cos)));
   op('sin', one(exactly(Math.sin)));
-  op('exp', two((a, b) => Math.pow(a, b)));
+  op('exp', two((a, b) => { const v = Math.pow(a, b); if (Number.isNaN(v)) throw new PSError('undefinedresult'); return v; }));
   op('ln', one((v) => { if (v <= 0) throw new PSError('rangecheck'); return Math.log(v); }));
   op('log', one((v) => { if (v <= 0) throw new PSError('rangecheck'); return Math.log10(v); }));
   let seed = 1;
-  op('rand', () => { seed = (seed * 1103515245 + 12345) % 2147483648; push(seed); });
+  op('rand', () => { seed = Math.imul(seed, 1103515245) + 12345 & 0x7fffffff; push(seed); });
   op('srand', () => { seed = number(); });
   op('rrand', () => push(seed));
   op('bitshift', two((a, b) => (Math.abs(b) > 31 ? 0 : b >= 0 ? a << b : a >> -b)));
@@ -824,7 +860,9 @@ function machine(page, notes) {
 
   function same(a, b) {
     if (a === b) return true;
-    if ((a instanceof Name || a instanceof Str) && (b instanceof Name || b instanceof Str)) return keyOf(a) === keyOf(b);
+    if (a instanceof Str && b instanceof Str) return a.length === b.length && a.slice().equals(b.slice());
+    // A name and a string are alike by their characters, of which a name has only so many.
+    if ((a instanceof Name || a instanceof Str) && (b instanceof Name || b instanceof Str)) return !(a.length > NAME || b.length > NAME) && keyOf(a) === keyOf(b);
     if (a instanceof Arr && b instanceof Arr) return a.items === b.items && a.start === b.start && a.length === b.length;
     return false;
   }
@@ -853,7 +891,7 @@ function machine(page, notes) {
     });
   });
   op('repeat', () => { const body = pop(); let n = number(); if (n < 0 || !Number.isInteger(n)) throw new PSError('rangecheck'); looping(() => { for (; n > 0; n--) invoke(body); }); });
-  op('loop', () => { const body = pop(); looping(() => { for (;;) { if (++ticks > TICKS) throw new PSError('timeout'); invoke(body); } }); });
+  op('loop', () => { const body = pop(); looping(() => { for (;;) invoke(body); }); });
   op('exit', () => { throw EXIT; });
   op('stop', () => { throw STOP; });
   // What went wrong is kept where a program looks for it, and the program told only that
@@ -911,7 +949,8 @@ function machine(page, notes) {
   function written(v) {
     if (typeof v === 'number') return whole(v) ? String(v) : String(Number(v.toPrecision(6)));
     if (typeof v === 'boolean') return String(v);
-    if (v instanceof Name || v instanceof Str) return keyOf(v);
+    if (v instanceof Name) return v.text;
+    if (v instanceof Str) return v.toString();
     if (v instanceof Op) return v.text;
     return '--nostringval--';
   }
@@ -922,14 +961,14 @@ function machine(page, notes) {
   };
   op('cvs', () => { const target = string(); push(into(target, written(pop()))); });
   op('cvrs', () => { const target = string(), radix = number(), v = number(); if (!Number.isInteger(radix) || radix < 2 || radix > 36) throw new PSError('rangecheck'); push(into(target, radix === 10 ? written(v) : (Math.trunc(v) >>> 0).toString(radix).toUpperCase())); });
-  op('cvn', () => { const v = string(); push(v.exec ? exe(v.toString()) : lit(v.toString())); });
+  op('cvn', () => { const v = string(), text = keyOf(v); push(v.exec ? exe(text) : lit(text)); });
   const parsed = (text) => { const n = numeric(text.trim()); if (n === null) throw new PSError('typecheck'); return n; };
   op('cvi', () => { const v = pop(); push(Math.trunc(typeof v === 'number' ? v : v instanceof Str ? parsed(v.toString()) : (() => { throw new PSError('typecheck'); })())); });
   op('cvr', () => { const v = pop(); push(typeof v === 'number' ? v : v instanceof Str ? parsed(v.toString()) : (() => { throw new PSError('typecheck'); })()); });
 
   // ---- arrays, strings and dictionaries ----
   const count = () => { const n = number(); if (n < 0 || !Number.isInteger(n)) throw new PSError('rangecheck'); if (n > LENGTH) throw new PSError('limitcheck'); return n; };
-  op('array', () => push(new Arr(new Array(count()).fill(null))));
+  op('array', () => { const n = count(); charge(n >> 4); push(new Arr(new Array(n).fill(null))); });
   op('string', () => { const n = count(); push(new Str(Buffer.alloc(spend(n)), 0, n)); });
   op('dict', () => { count(); push(new Dict()); });
   op('packedarray', () => { const n = count(); if (n > sp) throw new PSError('stackunderflow'); const items = stack.slice(sp - n, sp); sp -= n; push(new Arr(items)); });
@@ -1220,7 +1259,9 @@ function machine(page, notes) {
       for (const key of Array.from(category(name).map.keys())) {
         if (typeof key !== 'string') { push(key); invoke(body); continue; }
         if (!matches(pattern, key)) continue;
-        push(scratch instanceof Str && key.length <= scratch.length ? into(scratch, key) : Str.of(key));
+        const fits = scratch instanceof Str && key.length <= scratch.length;
+        if (!fits) spend(key.length);
+        push(fits ? into(scratch, key) : Str.of(key));
         invoke(body);
       }
     });
@@ -1269,6 +1310,7 @@ function machine(page, notes) {
   set('revision', 0);
   set('product', Str.of('PostScript'));
   set('serialnumber', 0);
+  set('=string', new Str(Buffer.alloc(128), 0, 128));
   set('systemdict', systemdict);
   set('globaldict', globaldict);
   set('shareddict', globaldict);
@@ -1282,7 +1324,7 @@ function machine(page, notes) {
   op('internaldict', () => { pop(); push(internal); });
   op('handleerror', () => {});
   for (const name of ['usertime', 'realtime']) op(name, () => push(0));
-  const device = table({ PageSize: listed([612, 792]), HWResolution: listed([72, 72]), ImagingBBox: null, ProcessColorModel: lit('DeviceCMYK'), Separations: false,
+  const device = table({ PageSize: listed(SHEET.slice(2)), HWResolution: listed([72, 72]), ImagingBBox: null, ProcessColorModel: lit('DeviceCMYK'), Separations: false,
     SeparationColorNames: listed([]), Duplex: false, NumCopies: null, OutputDeviceType: 1, Install: new Arr([], true), BeginPage: new Arr([], true), EndPage: new Arr([], true),
     Policies: table({ PolicyNotFound: 1, PageSize: 0 }), Margins: listed([0, 0]), Orientation: null, TrappingDetails: table({}) });
   op('currentpagedevice', () => push(device));
@@ -1329,6 +1371,11 @@ function machine(page, notes) {
   op('setcolorscreen', () => { const body = pop(), angle = number(), frequency = number(); if (sp < 9) throw new PSError('stackunderflow'); sp -= 9; kept.screen = [frequency, angle, body]; });
   op('currentcolorscreen', () => { for (let i = 0; i < 4; i++) kept.screen.forEach(push); });
   op('findcolorrendering', () => { pop(); push(lit('DefaultColorRendering')); push(false); });
+  op('sethalftonephase', () => { numbers(2); });
+  op('currenthalftonephase', () => { push(0); push(0); });
+  op('settrapparams', () => { dictionary(); });
+  op('currenttrapparams', () => push(new Dict()));
+  op('settrapzone', () => {});
 
   // ---- the graphics state ----
   // A path is kept in the page's own coordinates, each point taken there by the matrix in
@@ -1337,7 +1384,7 @@ function machine(page, notes) {
   const GRAY = space('DeviceGray'), RGB = space('DeviceRGB'), CMYK = space('DeviceCMYK');
   const fresh = () => ({ ctm: IDENTITY.slice(), path: [], start: null, point: null, clip: [], space: GRAY, color: [0], pattern: null,
     width: 1, cap: 0, join: 0, miter: 10, dash: [], phase: 0, font: null });
-  function copyState(state) { return Object.assign({}, state, { ctm: state.ctm.slice(), path: state.path.slice() }); }
+  function copyState(state) { charge(state.path.length >> 4); return Object.assign({}, state, { ctm: state.ctm.slice(), path: state.path.slice() }); }
   let g = fresh();
   const gstack = [];
   const keep = (saved) => { if (gstack.length >= NESTED) throw new PSError('limitcheck'); gstack.push({ state: copyState(g), saved }); };
@@ -1420,7 +1467,7 @@ function machine(page, notes) {
   op('closepath', () => { if (!g.point) return; if (g.path[g.path.length - 1][0] !== 'Z') g.path.push(['Z']); g.point = g.start; });
   // An arc as the curves that best follow it, a quarter turn at most to a curve.
   function arc(x, y, r, from, to, clockwise) {
-    if (!Number.isFinite(from) || !Number.isFinite(to) || Math.abs(to - from) > 1e7) throw new PSError('rangecheck');
+    if (!(Math.abs(from) <= 1e9 && Math.abs(to) <= 1e9) || Math.abs(to - from) > 1e7) throw new PSError('rangecheck');
     if (clockwise) while (to > from) to -= 360; else while (to < from) to += 360;
     const at = (a) => [x + r * Math.cos(a), y + r * Math.sin(a)], first = at(degrees(from));
     if (g.point) lineTo(placed(first[0], first[1])); else moveTo(placed(first[0], first[1]));
@@ -1453,6 +1500,7 @@ function machine(page, notes) {
     let at = null;
     for (const part of path) {
       if (part[0] !== 'C') { out.push(part); if (part[0] !== 'Z') at = [part[1], part[2]]; continue; }
+      if (out.length > PATH * 4) throw new PSError('limitcheck');
       for (let i = 1; i <= 16; i++) {
         const t = i / 16, u = 1 - t;
         out.push(['L', u * u * u * at[0] + 3 * u * u * t * part[1] + 3 * u * t * t * part[3] + t * t * t * part[5], u * u * u * at[1] + 3 * u * u * t * part[2] + 3 * u * t * t * part[4] + t * t * t * part[6]]);
@@ -1516,7 +1564,7 @@ function machine(page, notes) {
 
   // ---- clipping ----
   const clips = [];
-  const clipTo = (rule) => { g.clip = g.clip.concat({ path: g.path.slice(), rule }); };
+  const clipTo = (rule) => { if (g.clip.length >= CLIPS) throw new PSError('limitcheck', 'clips nested too deep'); charge(g.path.length >> 4); g.clip = g.clip.concat({ path: g.path.slice(), rule }); };
   op('clip', () => clipTo('nonzero'));
   op('eoclip', () => clipTo('evenodd'));
   op('initclip', () => { g.clip = []; });
@@ -1634,7 +1682,9 @@ function machine(page, notes) {
       x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
     }
     const first = [Math.floor((x0 - box[2]) / across) + 1, Math.floor((y0 - box[3]) / down) + 1], last = [Math.ceil((x1 - box[0]) / across) - 1, Math.ceil((y1 - box[1]) / down) - 1];
-    if (!((last[0] - first[0] + 1) * (last[1] - first[1] + 1) <= TILES)) return false;
+    // So many tiles each way, as numbers that can be counted through.
+    const columns = last[0] - first[0] + 1, rows = last[1] - first[1] + 1;
+    if (![first[0], first[1], last[0], last[1]].every(Number.isSafeInteger) || columns > TILES || rows > TILES || columns * rows > TILES) return false;
     const state = g, clip = g.clip.concat({ path: g.path.slice(), rule }), plain = pattern.map.get('PaintType') === 2 && g.space.length > 1;
     tiling++;
     try {
@@ -1655,6 +1705,7 @@ function machine(page, notes) {
     return true;
   }
   function fillPath(rule) {
+    charge(g.path.length >> 4);
     if (kindOf(g.space) === 'Pattern' && g.pattern instanceof Dict && g.pattern.map.get('PatternType') === 1) { if (!tiled(rule)) notes.add('patterns'); newPath(); return; }
     const color = paint();
     if (color && g.path.length) page.fill(g.path, color, rule, g.clip);
@@ -1664,6 +1715,7 @@ function machine(page, notes) {
   // that the matrix stretches more one way than the other is drawn as if it did not.
   const enlarged = () => Math.sqrt(Math.abs(g.ctm[0] * g.ctm[3] - g.ctm[1] * g.ctm[2]));
   function strokePath() {
+    charge(g.path.length >> 4);
     const color = paint(), by = enlarged();
     if (color && g.path.length) page.stroke(g.path, color, { width: g.width * by, cap: g.cap, join: g.join, miter: g.miter, dash: g.dash.map((v) => v * by), phase: g.phase * by }, g.clip);
     newPath();
@@ -1692,7 +1744,8 @@ function machine(page, notes) {
   // where it is not a straight blend. Other kinds of shading are left out and said.
   const field = (dict, name, otherwise) => { const v = dict.map.get(name); return v === undefined ? otherwise : v instanceof Arr ? v.list() : v; };
   function valueAt(fn, t, piece) {
-    if (fn instanceof Arr) return fn.list().reduce((all, one) => all.concat(valueAt(one, t)), []);
+    tick();
+    if (fn instanceof Arr) { const all = []; for (const one of fn.list()) for (const v of valueAt(one, t)) all.push(v); return all; }
     if (!(fn instanceof Dict)) throw new PSError('typecheck');
     const domain = field(fn, 'Domain', [0, 1]), x = Math.max(domain[0], Math.min(domain[1], t));
     switch (fn.map.get('FunctionType')) {
@@ -1724,6 +1777,8 @@ function machine(page, notes) {
     const stitched = fn instanceof Dict && fn.map.get('FunctionType') === 3, joins = stitched ? field(fn, 'Bounds', []) : [];
     const straight = (one) => one instanceof Dict && one.map.get('FunctionType') === 2 && field(one, 'N', 1) === 1;
     const plain = stitched ? field(fn, 'Functions', []).every(straight) : straight(fn);
+    // A blend in more pieces than any is drawn in is left out, and said, as a kind not drawn is.
+    if (joins.length > 1024) return null;
     const edges = [domain[0]].concat(joins.filter((t) => t > domain[0] && t < domain[1]), domain[1]), stops = [];
     const stop = (t, piece) => { const rgb = rgbOf(colors, valueAt(fn, t, piece)); stops.push({ at: domain[1] === domain[0] ? 0 : (t - domain[0]) / (domain[1] - domain[0]), color: hex(rgb || [1, 1, 1]) }); };
     for (let k = 0; k + 1 < edges.length; k++) {
@@ -1818,26 +1873,27 @@ function machine(page, notes) {
   // matrix and the one in force.
   function gathered(sources, need) {
     if (!Number.isInteger(need) || need < 0) throw new PSError('rangecheck');
-    // Counted before any of it is gathered, and no piece kept past what is needed.
-    spend(need * sources.length);
-    const planes = sources.map(() => []), had = sources.map(() => 0);
-    for (let turn = 0; had.some((n) => n < need); turn++) {
+    // Counted before any of it is gathered, and each source's samples put straight into
+    // the room made for them, however small the pieces they come in. A string is all of
+    // its source's data, over and over for as long as more is needed.
+    const planes = sources.map(() => Buffer.alloc(spend(need))), had = sources.map(() => 0);
+    while (had.some((n) => n < need)) {
       tick();
       let any = false;
       sources.forEach((one, i) => {
         if (had[i] >= need) return;
-        // Only as much of a piece as is still needed is copied.
         const left = need - had[i];
         let part;
         if (one instanceof Source) { part = one.buffer.subarray(one.at, Math.min(one.end, one.at + left)); one.at += part.length; }
-        else if (one instanceof Str) part = Buffer.from(one.slice().subarray(0, left));
-        else if (one instanceof Arr) { invoke(one); part = Buffer.from(string().slice().subarray(0, left)); }
+        else if (one instanceof Str) { if (one.length) { planes[i].fill(one.slice(), had[i]); had[i] = need; any = true; } return; }
+        else if (one instanceof Arr) { invoke(one); part = string().slice().subarray(0, left); }
         else throw new PSError('typecheck');
-        if (part.length) { planes[i].push(part); had[i] += part.length; any = true; }
+        part.copy(planes[i], had[i]);
+        if (part.length) { had[i] += part.length; any = true; }
       });
       if (!any) break;
     }
-    return planes.map((parts) => { const all = Buffer.concat(parts); return all.length >= need ? all : Buffer.concat([all, Buffer.alloc(need - all.length)]); });
+    return planes;
   }
   // The samples of one row, as numbers: `each` to a pixel, of `bits` bits.
   function row(plane, at, wide, each, bits, out, step, offset) {
@@ -1850,7 +1906,7 @@ function machine(page, notes) {
     for (let i = 0; i < wide * each; i++) { const bit = i * bits; out[i * step + offset] = plane[at + (bit >> 3)] >> 8 - bits - (bit & 7) & (1 << bits) - 1; }
   }
   function drawImage(info) {
-    const { wide, high, bits, each, sources, decode, colors, mask, by } = info;
+    const { wide, high, bits, each, sources, decode, colors, mask, by, shown, without } = info;
     if (![wide, high, bits, each].every(Number.isInteger) || ![1, 2, 4, 8, 12, 16].includes(bits) || each < 1 || each > 32) throw new PSError('rangecheck');
     if (!(wide > 0 && high > 0) || wide * high > PIXELS) { if (wide * high > PIXELS) throw new PSError('limitcheck', 'an image too large'); return; }
     const single = sources.length === 1;
@@ -1858,12 +1914,40 @@ function machine(page, notes) {
     if (!single && sources.length !== each) throw new PSError('rangecheck');
     if (single && sources[0] instanceof Source && sources[0].jpeg) {
       const jpeg = sources[0].rest();
-      if (sources[0].channels === 4 || mask) { notes.add('images'); return; }
+      if (sources[0].channels === 4 || mask || shown) { notes.add('images'); return; }
       page.image({ type: 'jpeg', data: jpeg, wide, high, matrix: times(inverse(by), g.ctm) }, g.clip);
       return;
     }
-    const rowBytes = Math.ceil(wide * (single ? each : 1) * bits / 8), planes = gathered(sources, rowBytes * high);
-    const top = (1 << bits) - 1, values = new Array(wide * each), pixels = Buffer.alloc(spend(wide * high * (mask ? 4 : 3)));
+    // A mask that an image has of its own (ImageType 3) says where the image shows, a bit to
+    // each sample of the mask, which may be more samples or fewer than the image has. It
+    // comes one of three ways: in the image's data as a sample before each pixel's colours,
+    // as many bits as theirs (1); in the image's data as rows of its own, a block of the
+    // mask's rows before the image's rows for the same stretch (2); or in data of its own (3).
+    if (shown) {
+      if (![1, 2, 3].includes(shown.interleave) || (shown.interleave !== 3 && !single)) throw new PSError('typecheck');
+      if (![shown.wide, shown.high].every((v) => Number.isInteger(v) && v > 0) || shown.wide * shown.high > PIXELS) throw new PSError('rangecheck');
+      if (shown.interleave === 1 && (shown.wide !== wide || shown.high !== high)) throw new PSError('typecheck');
+    }
+    const lead = shown && shown.interleave === 1 ? 1 : 0, rowBytes = Math.ceil(wide * (single ? each + lead : 1) * bits / 8), maskBytes = shown ? Math.ceil(shown.wide / 8) : 0;
+    let planes, maskPlane = null, rowAt = (y) => y * rowBytes, maskAt = (y) => y * maskBytes;
+    if (shown && shown.interleave === 2) {
+      // One of the two heights is so many times the other, and a block is the rows of each
+      // for one row of the shorter: the mask's first.
+      const blocks = Math.min(high, shown.high), ours = high / blocks, its = shown.high / blocks, block = its * maskBytes + ours * rowBytes;
+      if (!Number.isInteger(ours) || !Number.isInteger(its)) throw new PSError('typecheck');
+      planes = gathered(sources, block * blocks);
+      maskPlane = planes[0];
+      rowAt = (y) => Math.floor(y / ours) * block + its * maskBytes + (y % ours) * rowBytes;
+      maskAt = (y) => Math.floor(y / its) * block + (y % its) * maskBytes;
+    } else {
+      planes = gathered(sources, rowBytes * high);
+      if (shown && shown.interleave === 3) maskPlane = gathered([shown.from], maskBytes * shown.high)[0];
+    }
+    // Where the image shows, a byte to a sample: by its mask, or, for an image that leaves
+    // a colour out of itself (ImageType 4), by whether a pixel's samples are that colour.
+    const veil = shown || (without ? { wide, high } : null), cover = veil ? Buffer.alloc(spend(veil.wide * veil.high)) : null, shows = shown && shown.flip ? 1 : 0;
+    if (maskPlane) for (let y = 0; y < veil.high; y++) for (let x = 0, at = maskAt(y); x < veil.wide; x++) cover[y * veil.wide + x] = (maskPlane[at + (x >> 3)] >> 7 - (x & 7) & 1) === shows ? 1 : 0;
+    const top = (1 << bits) - 1, values = new Array(wide * (each + lead)), pixels = Buffer.alloc(spend(wide * high * (mask ? 4 : 3)));
     const kindOfSpace = mask ? null : kindOf(colors), seen = new Map();
     const inkNow = mask ? paint() : null, ink = typeof inkNow === 'string' ? inkNow.slice(1) : null;
     if (mask && !ink) { if (inkNow) notes.add('images'); return; }
@@ -1873,15 +1957,20 @@ function machine(page, notes) {
     // make an exact one, and otherwise as their text.
     const exact = each * bits <= 52;
     for (let y = 0; y < high; y++) {
-      if (single) row(planes[0], y * rowBytes, wide, each, bits, values, 1, 0);
-      else for (let c = 0; c < each; c++) row(planes[c], y * rowBytes, wide, 1, bits, values, each, c);
+      if (single) row(planes[0], rowAt(y), wide, each + lead, bits, values, 1, 0);
+      else for (let c = 0; c < each; c++) row(planes[c], rowAt(y), wide, 1, bits, values, each, c);
       for (let x = 0; x < wide; x++) {
-        const at = x * each;
+        const at = x * (each + lead) + lead;
         if (mask) {
           const to = (y * wide + x) * 4, on = values[at] === (info.polarity ? 1 : 0);
           pixels[to] = inked[0]; pixels[to + 1] = inked[1]; pixels[to + 2] = inked[2]; pixels[to + 3] = on ? 255 : 0;
           continue;
         }
+        // A mask's sample among the image's own is nothing or all ones, and anything else is
+        // taken for all ones. A colour is left out where every sample of a pixel is within
+        // what is given for it, as the samples came, before they are made a colour.
+        if (lead) cover[y * wide + x] = (values[at - 1] ? 1 : 0) === shows ? 1 : 0;
+        else if (without) { let within = true; for (let c = 0; c < each && within; c++) within = values[at + c] >= without[2 * c] && values[at + c] <= without[2 * c + 1]; cover[y * wide + x] = within ? 0 : 1; }
         const to = (y * wide + x) * 3;
         if (bits === 8 && !spans.flip && kindOfSpace === 'DeviceRGB') { pixels[to] = values[at]; pixels[to + 1] = values[at + 1]; pixels[to + 2] = values[at + 2]; continue; }
         if (bits === 8 && !spans.flip && kindOfSpace === 'DeviceGray') { pixels[to] = pixels[to + 1] = pixels[to + 2] = values[at]; continue; }
@@ -1898,7 +1987,23 @@ function machine(page, notes) {
         pixels[to] = rgb[0]; pixels[to + 1] = rgb[1]; pixels[to + 2] = rgb[2];
       }
     }
-    page.image({ type: 'png', pixels, alpha: !!mask, wide, high, matrix: times(inverse(by), g.ctm) }, g.clip);
+    if (!veil) { page.image({ type: 'png', pixels, alpha: !!mask, wide, high, matrix: times(inverse(by), g.ctm) }, g.clip); return; }
+    // The image and what says where it shows, as one picture, as fine each way as the finer
+    // of the two: each of its pixels has its colour from the image and whether it shows
+    // from the mask, by where its middle falls in each. A mask covers the place its image
+    // does, as it is required to, so its own matrix, which can only say so, is not gone by.
+    const across = Math.max(wide, veil.wide), down = Math.max(high, veil.high);
+    if (across * down > PIXELS) throw new PSError('limitcheck', 'an image too large');
+    const whole = Buffer.alloc(spend(across * down * 4));
+    for (let y = 0; y < down; y++) {
+      const imageRow = Math.floor((y + 0.5) * high / down) * wide, maskRow = Math.floor((y + 0.5) * veil.high / down) * veil.wide;
+      for (let x = 0; x < across; x++) {
+        const from = (imageRow + Math.floor((x + 0.5) * wide / across)) * 3, to = (y * across + x) * 4;
+        whole[to] = pixels[from]; whole[to + 1] = pixels[from + 1]; whole[to + 2] = pixels[from + 2];
+        whole[to + 3] = cover[maskRow + Math.floor((x + 0.5) * veil.wide / across)] ? 255 : 0;
+      }
+    }
+    page.image({ type: 'png', pixels: whole, alpha: true, wide: across, high: down, matrix: times(inverse(times(by, [across / wide, 0, 0, down / high, 0, 0])), g.ctm) }, g.clip);
   }
   // The spans a sample's range is laid over, with whether they are the plain ones, which
   // most are and which need no arithmetic.
@@ -1912,20 +2017,27 @@ function machine(page, notes) {
     if (stack[sp - 1] instanceof Dict) {
       const d = pop(), type = d.map.get('ImageType') || 1;
       if (type !== 1) {
-        // An image with a mask of its own, or with one colour left out: read, and not yet drawn.
-        const data = type === 3 ? d.map.get('DataDict') : d, from = data.map.get('DataSource'), many = data.map.get('MultipleDataSources') === true;
-        const each = (data.map.get('Decode') || listed([0, 1])).length / 2, bytes = Math.ceil(data.map.get('Width') * (many ? 1 : each) * (data.map.get('BitsPerComponent') || 1) / 8) * data.map.get('Height');
-        if (![data.map.get('Width'), data.map.get('Height')].every((v) => Number.isInteger(v) && v > 0) || data.map.get('Width') * data.map.get('Height') > PIXELS || !Number.isFinite(bytes)) throw new PSError('rangecheck');
+        // An image with a mask of its own (type 3), whose own samples are told of in a
+        // dictionary beside the mask's, or one that leaves a colour out of itself (type 4).
+        const data = type === 3 ? d.map.get('DataDict') : d;
+        if ((type !== 3 && type !== 4) || !(data instanceof Dict)) throw new PSError('typecheck');
+        const from = data.map.get('DataSource'), many = data.map.get('MultipleDataSources') === true, bits = data.map.get('BitsPerComponent'), list = data.map.get('Decode');
+        if (!(list instanceof Arr)) throw new PSError('typecheck');
+        const each = list.length / 2;
         if (many && (!(from instanceof Arr) || from.length !== each)) throw new PSError('rangecheck');
-        if (type === 4) return drawImage({ wide: data.map.get('Width'), high: data.map.get('Height'), bits: data.map.get('BitsPerComponent'), each, sources: many ? from.list() : [from], decode: spansOf(data.map.get('Decode').list(), each, g.space, data.map.get('BitsPerComponent')), colors: g.space, mask: false, by: matrixOf(data.map.get('ImageMatrix')) });
-        gathered(many ? from.list() : [from], bytes);
-        if (type === 3 && d.map.get('InterleaveType') === 3) {
-          const m = d.map.get('MaskDict'), across = m instanceof Dict ? m.map.get('Width') : 0, down = m instanceof Dict ? m.map.get('Height') : 0;
-          if (![across, down].every((v) => Number.isInteger(v) && v > 0) || across * down > PIXELS) throw new PSError('rangecheck');
-          gathered([m.map.get('DataSource')], Math.ceil(across / 8) * down);
+        const drawn = { wide: data.map.get('Width'), high: data.map.get('Height'), bits, each, sources: many ? from.list() : [from], decode: spansOf(list.list(), each, g.space, bits), colors: g.space, mask: false, by: matrixOf(data.map.get('ImageMatrix')) };
+        if (type === 4) {
+          // The colour left out: a value for each of a pixel's samples, or a least and a most.
+          const color = d.map.get('MaskColor'), given = color instanceof Arr ? color.list() : [];
+          if ((given.length !== each && given.length !== each * 2) || given.some((v) => typeof v !== 'number')) throw new PSError('typecheck');
+          drawn.without = given.length === each ? given.flatMap((v) => [v, v]) : given;
+        } else {
+          // A sample of the mask that its Decode makes 0 is where the image shows.
+          const m = d.map.get('MaskDict'), spans = m instanceof Dict ? m.map.get('Decode') : null;
+          if (!(spans instanceof Arr)) throw new PSError('typecheck');
+          drawn.shown = { wide: m.map.get('Width'), high: m.map.get('Height'), interleave: d.map.get('InterleaveType'), from: m.map.get('DataSource'), flip: spans.items[spans.start] === 1 };
         }
-        notes.add('images');
-        return undefined;
+        return drawImage(drawn);
       }
       const from = d.map.get('DataSource'), many = d.map.get('MultipleDataSources') === true, bits = d.map.get('BitsPerComponent') || 1, list = d.map.get('Decode');
       if (list !== undefined && !(list instanceof Arr)) throw new PSError('typecheck');
@@ -1936,7 +2048,8 @@ function machine(page, notes) {
     let each = 1, many = false;
     if (how === 'color') { each = number(); many = boolean(); }
     const sources = [];
-    for (let i = many ? each : 1; i > 0; i--) sources.unshift(pop());
+    for (let i = many ? each : 1; i > 0; i--) sources.push(pop());
+    sources.reverse();
     const by = matrixOf(pop()), polarity = how === 'mask' ? boolean() : false, bits = how === 'mask' ? 1 : number(), high = number(), wide = number();
     const colors = each === 1 ? GRAY : each === 3 ? RGB : CMYK;
     return drawImage({ wide, high, bits, each, sources, decode: spansOf(null, each, colors, bits), colors, mask: how === 'mask', polarity, by });
@@ -2164,6 +2277,7 @@ function machine(page, notes) {
     if (type !== 1 && type !== 3 && type !== 42) { notes.add('text'); return; }
     const color = kept || type === 3 ? null : paint();
     for (let i = 0; i < text.length; i++) {
+      tick();
       const code = text.bytes[text.start + i], at = here(), to = times(fm, times([1, 0, 0, 1, at[0], at[1]], g.ctm));
       const name = encodingOf instanceof Arr && code < encodingOf.length ? keyOf(encodingOf.items[encodingOf.start + code]) : '.notdef';
       let width = [0, 0];
@@ -2207,7 +2321,7 @@ function machine(page, notes) {
   op('yshow', () => { const by = advances(pop()), text = string(); showing(text, (i) => [0, by[i] || 0]); });
   op('xyshow', () => { const by = advances(pop()), text = string(); showing(text, (i) => [by[2 * i] || 0, by[2 * i + 1] || 0]); });
   op('kshow', () => { const text = string(); pop(); showing(text, plainly); });
-  op('cshow', () => { string(); pop(); });
+  op('cshow', () => { string(); pop(); notes.add('text'); });
   op('glyphshow', () => { pop(); notes.add('text'); });
   op('stringwidth', () => {
     const text = string(), state = copyState(g);
@@ -2247,7 +2361,8 @@ function machine(page, notes) {
   });
 
   return {
-    run(bytes, start, end) { run(new Source(bytes, start, end)); },
+    // A program that stops itself, or quits, has ended: what it painted stands.
+    run(bytes, start, end) { try { run(new Source(bytes, start, end)); } catch (e) { if (e !== STOP) throw e; } },
   };
 }
 
@@ -2256,8 +2371,11 @@ function machine(page, notes) {
 // coordinates, and written out at the end, when the size of the page is known: the file's
 // bounding box where it names one, and otherwise the room its shapes take.
 
-const figure = (v) => String(Math.round(v * 1000) / 1000);
+// A number as SVG has it. One that is no number, which a program can come to, is written as
+// nothing, so that what is written is always SVG.
+const figure = (v, fine) => (Number.isFinite(v) ? String(Math.round(v * (fine || 1000)) / (fine || 1000)) : '0');
 const alike = (a, b) => a.length === b.length && a.every((part, i) => part.length === b[i].length && part.every((v, j) => v === b[i][j] || Math.abs(v - b[i][j]) < 1e-6));
+const SHEET = [0, 0, 612, 792];
 const CAPS = ['butt', 'round', 'square'];
 const JOINS = ['miter', 'round', 'bevel'];
 
@@ -2315,7 +2433,7 @@ function placed(picture, frame) {
   const m = times(picture.matrix, [1, 0, 0, -1, -frame[0], frame[3]]), { wide, high } = picture;
   const link = ' xlink:href="data:image/' + picture.type + ';base64,' + picture.data.toString('base64') + '"';
   if (Math.abs(m[1]) < 1e-9 && Math.abs(m[2]) < 1e-9 && m[0] > 0 && m[3] > 0) return '<image x="' + figure(m[4]) + '" y="' + figure(m[5]) + '" width="' + figure(m[0] * wide) + '" height="' + figure(m[3] * high) + '" preserveAspectRatio="none"' + link + '/>';
-  return '<image width="' + wide + '" height="' + high + '" preserveAspectRatio="none" transform="matrix(' + m.map((v) => String(Math.round(v * 1e6) / 1e6)).join(' ') + ')"' + link + '/>';
+  return '<image width="' + wide + '" height="' + high + '" preserveAspectRatio="none" transform="matrix(' + m.map((v) => figure(v, 1e6)).join(' ') + ')"' + link + '/>';
 }
 
 function writer(box) {
@@ -2336,7 +2454,8 @@ function writer(box) {
 
   return {
     // The page as a path, for a program that asks what it is clipped to before it has clipped.
-    frame() { return box ? [['M', box[0], box[1]], ['L', box[2], box[1]], ['L', box[2], box[3]], ['L', box[0], box[3]], ['Z']] : []; },
+    // A file that names no size is told the sheet a printer would have had in it.
+    frame() { const [x0, y0, x1, y1] = box || SHEET; return [['M', x0, y0], ['L', x1, y0], ['L', x1, y1], ['L', x0, y1], ['Z']]; },
     fill(path, color, rule, clip) { if (shapes.length >= SHAPES) throw new PSError('limitcheck', 'too many shapes'); shapes.push({ path: path.slice(), fill: color, rule, clip }); },
     image(picture, clip) { if (shapes.length >= SHAPES) throw new PSError('limitcheck', 'too many shapes'); shapes.push({ picture: madePicture(picture), clip }); },
     // A shape that is filled and then outlined is painted twice by a program and is one
@@ -2363,11 +2482,15 @@ function writer(box) {
         return text;
       }).join('');
       const defs = [], body = [], open = [];
-      let linked = false;
+      let linked = false, size = 0;
+      // What is written is counted as it is, so that a file of a few lines, which can paint
+      // a long path over and over, comes to no more SVG than is fit to hand on.
+      const large = () => new PSError('limitcheck', 'a picture too large');
+      const put = (list, text) => { if ((size += text.length) > WRITTEN) throw large(); list.push(text); };
       const named = (clip) => {
         if (!clip.id) {
           clip.id = 'clip' + (defs.length + 1);
-          defs.push('<clipPath id="' + clip.id + '"><path d="' + data(clip.path) + '"' + (clip.rule === 'evenodd' ? ' clip-rule="evenodd"' : '') + '/></clipPath>');
+          put(defs, '<clipPath id="' + clip.id + '"><path d="' + data(clip.path) + '"' + (clip.rule === 'evenodd' ? ' clip-rule="evenodd"' : '') + '/></clipPath>');
         }
         return clip.id;
       };
@@ -2378,7 +2501,7 @@ function writer(box) {
         if (typeof ink === 'string') return ink;
         if (!ink.id) {
           ink.id = 'blend' + (defs.length + 1);
-          const c = ink.coords, by = times(ink.matrix, [1, 0, 0, -1, -frame[0], frame[3]]).map((v) => String(Math.round(v * 1e6) / 1e6)).join(' ');
+          const c = ink.coords, by = times(ink.matrix, [1, 0, 0, -1, -frame[0], frame[3]]).map((v) => figure(v, 1e6)).join(' ');
           let stops = ink.stops, where;
           if (ink.type === 2) where = 'linearGradient id="' + ink.id + '" x1="' + figure(c[0]) + '" y1="' + figure(c[1]) + '" x2="' + figure(c[2]) + '" y2="' + figure(c[3]) + '"';
           else {
@@ -2388,18 +2511,21 @@ function writer(box) {
             if (inside) stops = stops.map((one) => ({ at: inside + one.at * (1 - inside), color: one.color }));
             where = 'radialGradient id="' + ink.id + '" cx="' + figure(c[3]) + '" cy="' + figure(c[4]) + '" r="' + figure(c[5]) + '" fx="' + figure(c[0]) + '" fy="' + figure(c[1]) + '"';
           }
-          defs.push('<' + where + ' gradientUnits="userSpaceOnUse" gradientTransform="matrix(' + by + ')">' + stops.map((one) => '<stop offset="' + figure(one.at) + '" stop-color="' + one.color + '"/>').join('') + '</' + where.split(' ')[0] + '>');
+          put(defs, '<' + where + ' gradientUnits="userSpaceOnUse" gradientTransform="matrix(' + by + ')">' + stops.map((one) => '<stop offset="' + figure(one.at) + '" stop-color="' + one.color + '"/>').join('') + '</' + where.split(' ')[0] + '>');
         }
         return 'url(#' + ink.id + ')';
       };
-      const indent = () => '  '.repeat(open.length + 1);
+      const indent = () => '  '.repeat(Math.min(open.length, 16) + 1);
       for (const shape of shapes) {
         const clip = shape.clip.filter((one) => !idle(one));
         let kept = 0;
         while (kept < open.length && kept < clip.length && open[kept] === clip[kept]) kept++;
-        while (open.length > kept) { open.pop(); body.push(indent() + '</g>'); }
-        for (let i = kept; i < clip.length; i++) { body.push(indent() + '<g clip-path="url(#' + named(clip[i]) + ')">'); open.push(clip[i]); }
-        if (shape.picture) { body.push(indent() + placed(shape.picture, frame)); linked = true; continue; }
+        while (open.length > kept) { open.pop(); put(body, indent() + '</g>'); }
+        for (let i = kept; i < clip.length; i++) { put(body, indent() + '<g clip-path="url(#' + named(clip[i]) + ')">'); open.push(clip[i]); }
+        if (shape.picture) {
+          if (size + shape.picture.data.length * 4 / 3 > WRITTEN) throw large();
+          put(body, indent() + placed(shape.picture, frame)); linked = true; continue;
+        }
         let text = '<path d="' + data(shape.path) + '" fill="' + inked(shape.fill) + '"';
         if (shape.fill && shape.rule === 'evenodd') text += ' fill-rule="evenodd"';
         if (shape.stroke) {
@@ -2408,11 +2534,11 @@ function writer(box) {
           if (CAPS[style.cap] && style.cap) text += ' stroke-linecap="' + CAPS[style.cap] + '"';
           if (JOINS[style.join] && style.join) text += ' stroke-linejoin="' + JOINS[style.join] + '"';
           else if (style.miter !== 4) text += ' stroke-miterlimit="' + figure(style.miter) + '"';
-          if (style.dash.length) text += ' stroke-dasharray="' + style.dash.map(figure).join(' ') + '"' + (style.phase ? ' stroke-dashoffset="' + figure(style.phase) + '"' : '');
+          if (style.dash.length) text += ' stroke-dasharray="' + style.dash.map((v) => figure(v)).join(' ') + '"' + (style.phase ? ' stroke-dashoffset="' + figure(style.phase) + '"' : '');
         }
-        body.push(indent() + text + '/>');
+        put(body, indent() + text + '/>');
       }
-      while (open.length) { open.pop(); body.push(indent() + '</g>'); }
+      while (open.length) { open.pop(); put(body, indent() + '</g>'); }
       const wide = figure(frame[2] - frame[0]), high = figure(frame[3] - frame[1]);
       return '<svg xmlns="http://www.w3.org/2000/svg"' + (linked ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : '') + ' width="' + wide + '" height="' + high + '" viewBox="0 0 ' + wide + ' ' + high + '">\n' +
         (defs.length ? '  <defs>\n' + defs.map((def) => '    ' + def + '\n').join('') + '  </defs>\n' : '') +
@@ -2432,7 +2558,7 @@ const COMMENTS = 65536;
 function boundingBox(head, foot) {
   for (const name of ['%%HiResBoundingBox:', '%%BoundingBox:']) {
     for (const text of [head, foot]) {
-      const found = new RegExp(name + '\\s*(-?[\\d.]+)\\s+(-?[\\d.]+)\\s+(-?[\\d.]+)\\s+(-?[\\d.]+)').exec(text);
+      const found = new RegExp(name + '\\s*([-+]?[\\d.]+)\\s+([-+]?[\\d.]+)\\s+([-+]?[\\d.]+)\\s+([-+]?[\\d.]+)').exec(text);
       if (found) { const box = found.slice(1).map(Number); if (box[2] > box[0] && box[3] > box[1]) return box; }
     }
   }
@@ -2448,6 +2574,10 @@ function convert(bytes) {
     start = bytes.readUInt32LE(4);
     end = Math.min(bytes.length, start + bytes.readUInt32LE(8));
   }
+  // A file made by printing to one may begin and end with the byte that tells a printer its
+  // job is over, and one saved as text may begin with a mark of how: neither is the program's.
+  while (start < end && (WHITE[bytes[start]] || bytes[start] === 4 || (bytes[start] === 0xef && bytes[start + 1] === 0xbb && bytes[start + 2] === 0xbf))) start += bytes[start] === 0xef ? 3 : 1;
+  while (end > start && (WHITE[bytes[end - 1]] || bytes[end - 1] === 4 || bytes[end - 1] === 26)) end--;
   if (bytes.latin1Slice(start, start + 2) !== '%!') throw new PSError('syntaxerror', 'not an EPS file');
   const notes = new Set();
   const page = writer(boundingBox(bytes.latin1Slice(start, Math.min(end, start + COMMENTS)), bytes.latin1Slice(Math.max(start, end - COMMENTS), end)));
@@ -2457,7 +2587,7 @@ function convert(bytes) {
     return { svg: page.finish(), notes: Array.from(notes) };
   } catch (e) {
     if (e instanceof PSError) throw e;
-    if (e === STOP || e === EXIT) throw new PSError(e.signal === 'stop' ? 'stop' : 'invalidexit');
+    if (e === EXIT) throw new PSError('invalidexit');
     // A program that calls itself without end runs this interpreter out of room first. And
     // whatever else a file brings about that was not foreseen is a file that cannot be read.
     throw new PSError(e instanceof RangeError && /call stack/i.test(e.message) ? 'limitcheck' : 'unregistered', e instanceof RangeError && /call stack/i.test(e.message) ? 'nested too deep' : 'could not be read');

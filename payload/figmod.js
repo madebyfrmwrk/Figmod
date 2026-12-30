@@ -1663,6 +1663,8 @@
   // What the proxy made of an EPS: { svg, notes }, or { error }.
   function readEPS(file) {
     try {
+      // More than the proxy takes: not sent, to be turned down after the wait of sending it.
+      if (file.size > 268435456) return { error: 'too large' };
       var ask = new XMLHttpRequest();
       ask.open('POST', base + '/__figmod/eps', false);
       // As bytes of no type, which the browser sends without first asking the proxy's leave.

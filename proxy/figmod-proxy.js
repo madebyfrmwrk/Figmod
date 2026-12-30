@@ -420,44 +420,61 @@ function handleExport(req, res, cors, pathname, searchParams) {
 // file's program does in there, to its time or its memory or the process itself, this
 // process and Figma go on as they were. It is ended at a limit of time, and its answer held
 // to a length.
+//
+// The answer is the reader's own JSON, an SVG with what was left out of it or what was
+// wrong, and it goes to the page as the bytes it came in. It is not taken apart here: an
+// SVG can be long, and this process is not to hold one several times over, or stand still
+// over it, for a file somebody dropped on a canvas.
 const EPS_BYTES = 1 << 28;
+const EPS_ANSWER = 1 << 27;
 const EPS_WAIT = 20000;
 const EPS_MEMORY = 1024;
+// The pieces of what the reader said, or null where it said nothing whole.
 function readEPS(bytes) {
   return new Promise((resolve) => {
-    const unread = { error: 'could not be read' }, parts = [];
-    let size = 0, over = false;
-    const reader = spawn(process.execPath, ['--max-old-space-size=' + EPS_MEMORY, path.join(__dirname, 'figmod-eps.js')], { stdio: ['pipe', 'pipe', 'ignore'] });
-    const done = (answer) => {
+    const parts = [];
+    let size = 0, over = false, reader = null;
+    const done = (said) => {
       if (over) return;
       over = true;
       clearTimeout(limit);
-      reader.kill('SIGKILL');
-      resolve(answer);
+      if (reader) reader.kill('SIGKILL');
+      resolve(said);
     };
-    const limit = setTimeout(() => done({ error: 'took too long' }), EPS_WAIT);
-    reader.on('error', () => done(unread));
-    reader.stdout.on('data', (part) => { size += part.length; if (size > EPS_BYTES) done(unread); else parts.push(part); });
-    reader.on('close', () => {
-      let answer = null;
-      try { answer = JSON.parse(Buffer.concat(parts)); } catch (e) {}
-      done(answer && (typeof answer.svg === 'string' || typeof answer.error === 'string') ? answer : unread);
-    });
+    const limit = setTimeout(() => done(null), EPS_WAIT);
+    try {
+      reader = spawn(process.execPath, ['--max-old-space-size=' + EPS_MEMORY, path.join(__dirname, 'figmod-eps.js')], { stdio: ['pipe', 'pipe', 'ignore'] });
+    } catch (e) {
+      done(null);
+      return;
+    }
+    reader.on('error', () => done(null));
+    reader.stdout.on('data', (part) => { size += part.length; if (size > EPS_ANSWER) done(null); else parts.push(part); });
+    // It writes its answer once, as it ends: so one that ended by itself, and well, is whole.
+    reader.on('close', (code) => done(code === 0 && size ? parts : null));
     reader.stdin.on('error', () => {});
     reader.stdin.end(bytes);
   });
 }
 
-// An EPS to read. True where the request was one.
+// An EPS to read. True where the request was one. Whatever happens, the page is answered:
+// it waits on this, and on nothing else, for as long as the answer takes.
 function handleEPS(req, res, cors, pathname) {
   if (req.method !== 'POST' || pathname !== '/__figmod/eps') return false;
-  const answer = (status, body) => { res.writeHead(status, Object.assign({ 'content-type': 'application/json' }, cors)); res.end(JSON.stringify(body)); };
+  const headers = Object.assign({ 'content-type': 'application/json' }, cors);
+  const refuse = (status, error) => { if (res.headersSent) return res.destroy(); res.writeHead(status, headers); return res.end(JSON.stringify({ error })); };
   const chunks = [];
   let size = 0;
   req.on('data', (chunk) => { size += chunk.length; if (size <= EPS_BYTES) chunks.push(chunk); });
   req.on('end', () => {
-    if (size > EPS_BYTES || !size) return answer(413, { error: 'too large' });
-    return readEPS(Buffer.concat(chunks)).then((read) => answer(read.error ? 422 : 200, read));
+    if (size > EPS_BYTES || !size) return refuse(413, 'too large');
+    return Promise.resolve().then(() => readEPS(Buffer.concat(chunks))).then((parts) => {
+      if (!parts) return refuse(422, 'could not be read');
+      // An SVG begins {"svg", and what was wrong with a file {"error".
+      res.writeHead(Buffer.concat(parts, 6).equals(Buffer.from('{"svg"')) ? 200 : 422, headers);
+      for (const part of parts) res.write(part);
+      return res.end();
+    }).catch(() => refuse(422, 'could not be read'));
   });
   return true;
 }
