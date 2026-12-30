@@ -1,0 +1,16 @@
+{
+  "name": "Layer colors",
+  "description": "Gives a layer a color from its right-click menu, and tints it and everything inside it in the Layers panel. The color is kept in the file.",
+  "category": "layers",
+  "since": "0.1.17",
+  "authors": [{ "name": "Frmwrk", "github": "madebyfrmwrk" }],
+  "options": [
+    {
+      "id": "inside",
+      "type": "boolean",
+      "title": "Tint what is inside too",
+      "description": "The layers inside a colored layer take its tint, unless they have a color of their own.",
+      "default": true
+    }
+  ]
+}

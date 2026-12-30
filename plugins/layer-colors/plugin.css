@@ -1,0 +1,96 @@
+/* Layer colors: a layer that was given a color has its row in the Layers panel tinted in it,
+ * and so have the rows of what is inside it.
+ *
+ * Which rows, and in which color, the script says: it marks a row with the name of the color
+ * its layer has, or of the color of the layer it is in. The colors are Figma's own seven,
+ * written out: under an accent of the user's, Figma's blue is the accent.
+ *
+ * A row's own fill, and the plate behind its icon, are painted in --color-bg, and in
+ * --color-bg-hover under the pointer, so those tokens are given a tinted value on the row
+ * alone: the panel's colour with some of the layer's mixed in, which holds under every
+ * theme. They are mixed from the panel's values, kept in variables on the panel, since a
+ * token cannot be made from itself. Selected, a row is filled in --color-bg-selected, or in
+ * --color-bg-selected-secondary where it is in what is selected, and those are given more of
+ * the same color: Figma's accent there would hide the color of the very layer that is looked
+ * at. Tokens on a row are never the canvas's: Figma takes those from <body>.
+ *
+ * Figma's fill is a plate 24px tall in a row of 32px, 8px in at each side, so tinted rows
+ * one after another would be so many plates with gaps between. A layer and what is in it
+ * are to read as one block: so under the plate, the row's own ::before, which Figma draws
+ * nothing with, is the same tint from the row's head to its foot, and the plate is lost in
+ * it until the pointer or a selection gives the plate another colour. It is at the plate's
+ * depth and before it in the row, so the plate is over it, and the indent guides' lines,
+ * which are the row's ::after, over both. It is the layer's color whatever else colours
+ * the plate, as Hidden and locked layers does for a row that is locked: the block keeps
+ * its shape, with that row's plate on it. The first row of a block, which is the layer
+ * that has the color, begins where a plate does, with a plate's corners, and the last row
+ * of what is inside it ends where one does.
+ */
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] {
+  --figmod-layer-colors-bg: var(--color-bg);
+  --figmod-layer-colors-hover: var(--color-bg-hover);
+}
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors="red"] { --figmod-layer-colors-ink: #f24822; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors="orange"] { --figmod-layer-colors-ink: #ffa629; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors="yellow"] { --figmod-layer-colors-ink: #ffcd29; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors="green"] { --figmod-layer-colors-ink: #14ae5c; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors="blue"] { --figmod-layer-colors-ink: #0d99ff; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors="purple"] { --figmod-layer-colors-ink: #9747ff; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors="gray"] { --figmod-layer-colors-ink: #b3b3b3; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors] {
+  --figmod-layer-colors-tint: color-mix(in srgb, var(--figmod-layer-colors-bg) 80%, var(--figmod-layer-colors-ink));
+  --figmod-layer-colors-tint-hover: color-mix(in srgb, var(--figmod-layer-colors-hover) 80%, var(--figmod-layer-colors-ink));
+  --color-bg: var(--figmod-layer-colors-tint);
+  --color-bg-hover: var(--figmod-layer-colors-tint-hover);
+  --color-bg-selected: color-mix(in srgb, var(--figmod-layer-colors-bg) 58%, var(--figmod-layer-colors-ink));
+  --color-bg-selected-secondary: color-mix(in srgb, var(--figmod-layer-colors-bg) 68%, var(--figmod-layer-colors-ink));
+  /* Hidden and locked layers, another plugin, tints a row that is locked or hidden by mixing
+   * its amber or its red into the panel's colour, which it keeps in these two, and its rule
+   * for the row outranks this one: a colored layer that is locked would show the amber and
+   * none of its color. Here the two are the row's tint, so its amber is mixed into that. */
+  --figmod-layer-states-bg: var(--figmod-layer-colors-tint);
+  --figmod-layer-states-hover: var(--figmod-layer-colors-tint-hover);
+}
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 var(--spacer-2, 8px);
+  background: var(--figmod-layer-colors-tint);
+  pointer-events: none;
+}
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors-ends~="first"]::before {
+  top: var(--spacer-1, 4px);
+  border-top-left-radius: var(--radius-medium, 5px);
+  border-top-right-radius: var(--radius-medium, 5px);
+}
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [data-testid="objects-panel"] [role="row"][data-figmod-layer-colors-ends~="last"]::before {
+  bottom: var(--spacer-1, 4px);
+  border-bottom-left-radius: var(--radius-medium, 5px);
+  border-bottom-right-radius: var(--radius-medium, 5px);
+}
+
+/* The submenu's items, which are Figma's own, each with a dot of its color before its name.
+ * An item's id has the name it was given, and its name is the second thing in it, after
+ * the place for a tick. None has a ring. */
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [id^="layerMenu-figmod-layer-colors-red-"] { --figmod-layer-colors-ink: #f24822; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [id^="layerMenu-figmod-layer-colors-orange-"] { --figmod-layer-colors-ink: #ffa629; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [id^="layerMenu-figmod-layer-colors-yellow-"] { --figmod-layer-colors-ink: #ffcd29; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [id^="layerMenu-figmod-layer-colors-green-"] { --figmod-layer-colors-ink: #14ae5c; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [id^="layerMenu-figmod-layer-colors-blue-"] { --figmod-layer-colors-ink: #0d99ff; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [id^="layerMenu-figmod-layer-colors-purple-"] { --figmod-layer-colors-ink: #9747ff; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [id^="layerMenu-figmod-layer-colors-gray-"] { --figmod-layer-colors-ink: #b3b3b3; }
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [id^="layerMenu-figmod-layer-colors-"][role="menuitemcheckbox"] > :nth-child(2)::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--figmod-layer-colors-ink, transparent);
+}
+html[data-figmod-plugins~="layer-colors"]:not([data-figmod-off]) [id^="layerMenu-figmod-layer-colors-none-"] > :nth-child(2)::before {
+  border: 1px solid currentColor;
+  opacity: 0.5;
+}

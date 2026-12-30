@@ -1890,6 +1890,251 @@
     } catch (e) { return false; }
   }
 
+  // ---- a word kept on a layer ----
+  // A plugin can keep one word of its own on a layer, in the file: the name of a colour,
+  // say. It is kept the way Figma's own interface keeps a word of its own on a layer ("AAL"
+  // on one whose auto layout it suggested): setSharedPluginData, here under Figmod's name
+  // and the plugin's id, and read back with getSharedPluginData. So the word goes where the
+  // layer goes, into a copy of the layer or of the file, and whoever has the file open with
+  // the plugin on has it. A plugin names neither where the word is kept nor a layer: it
+  // hands over ids, as a row of the Layers panel has its layer's, and words.
+  //
+  // Seen live (30 December 2026): a layer of the scene has both functions and parentGuid,
+  // its id is the one its row in the Layers panel is named by, and one nothing was kept on
+  // answers the empty string. For eleven rows and what each is in, 33 askings, 0.2 ms.
+  var WORDS = 'figmod';
+  var WORD = /^[a-z][a-z0-9-]{0,31}$/;
+  // Whether the user is, at this moment, choosing an item a plugin has in a layer's menu
+  // (see chooseLayerMenu, below).
+  var layerChoice = false;
+
+  // Whether something of the scene is a layer: the file and its pages are not.
+  function isLayer(node) {
+    return !!node && node.type !== 'DOCUMENT' && node.type !== 'CANVAS';
+  }
+
+  // For each layer named, { word, own, from }: the word the plugin keeps on it, or else on
+  // the nearest layer it is in that has one; whether it is the layer's own; and the id of
+  // the layer the word comes down from. That is the layer that has it, unless what that
+  // layer is in has the same word, by its own or from above, and then it is where that one's
+  // comes from: a layer given the word of what it is in is one with it, as a layer given none
+  // is, and not a beginning of its own. Null for a layer that has none either way, and null
+  // for them all where there is no editor or the scene is not to be had. Two readers of a
+  // layer are called and nothing is set; what a layer is in is asked about once, however
+  // many of the layers named are in it.
+  //
+  // With a list of words, only those count: a layer that has another is as one that has
+  // none, and has the word of what it is in. So a word a later version of a plugin keeps,
+  // which this one does not know, hides nothing of what this one does. A layer that cannot
+  // be read is one with no word, and the rest are still answered for.
+  function layerWords(key, ids, words) {
+    try {
+      var get = figmaScene(), graph = get && get();
+      if (!graph || !Array.isArray(ids)) return null;
+      var counts = function (word) {
+        return typeof word === 'string' && WORD.test(word) && (!Array.isArray(words) || words.indexOf(word) >= 0);
+      };
+      var known = Object.create(null);
+      var of = function (id) {
+        if (id in known) return known[id];
+        var said = null;
+        try {
+          var layer = graph.get(id);
+          if (isLayer(layer)) {
+            var word = layer.getSharedPluginData(WORDS, key), above = layer.parentGuid ? of(layer.parentGuid) : null;
+            if (counts(word)) said = { word: word, own: true, from: above && above.word === word ? above.from : id };
+            else if (above) said = { word: above.word, own: false, from: above.from };
+          }
+        } catch (e) {}
+        return (known[id] = said);
+      };
+      return ids.slice(0, LAYERS).map(function (id) {
+        var said = typeof id === 'string' && id ? of(id) : null;
+        return said && { word: said.word, own: said.own, from: said.from };
+      });
+    } catch (e) { return null; }
+  }
+
+  // Keeps a word on each layer named, or with the empty string takes away the one kept,
+  // and says whether it was asked to. It is a change to the file, so it is made as Figma's
+  // own code makes one of the user's, an edit under a name with a commit in it (see
+  // figmaEdits), which is one step to undo; and only as the user chooses an item of the
+  // plugin's in a layer's menu, or has just pressed a key or a button (the browser says so
+  // for some five seconds after the press), of a word of the form above, and where that way
+  // of making an edit was found: nothing is written without it. A layer that will not take
+  // a word (the engine says so by throwing) is passed over, and the rest still have theirs.
+  // Every layer named is written to, however many: a word kept on some of what was selected
+  // and not on the rest, with nothing to say so, would be worse than the wait.
+  function keepLayerWord(key, ids, word) {
+    try {
+      if (!layerChoice && !(navigator.userActivation && navigator.userActivation.isActive)) return false;
+      if (word !== '' && !(typeof word === 'string' && WORD.test(word))) return false;
+      var get = figmaScene(), graph = get && get(), wrap = figmaEdits(), engine = bindings && bindings.Fullscreen;
+      if (!graph || !wrap || !engine || typeof engine.commit !== 'function' || !Array.isArray(ids)) return false;
+      var layers = ids.map(function (id) { return typeof id === 'string' && id ? graph.get(id) : null; }).filter(isLayer);
+      if (!layers.length) return false;
+      // Only a layer whose word is another is written to, and with none such there is no
+      // edit at all: an edit that changes nothing is not to be a step to undo. Nor is one
+      // committed where no layer took the word.
+      var differing = layers.filter(function (layer) {
+        try { return layer.getSharedPluginData(WORDS, key) !== word; } catch (e) { return false; }
+      });
+      if (!differing.length) return true;
+      wrap.user('keep-layer-word', function () {
+        var kept = 0;
+        differing.forEach(function (layer) {
+          try { layer.setSharedPluginData(WORDS, key, word); kept++; } catch (e) {}
+        });
+        if (kept) engine.commit();
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---- a layer's menu ----
+  // A plugin can have a submenu of its own in the menu a right click on a layer brings up,
+  // in the Layers panel or on the canvas, and is told which of its items was chosen, and
+  // for which layers.
+  //
+  // The menu is Figma's own, and so are the items (read in Figma's code, 30 December 2026).
+  // Its component has a function, contextMenu, that returns the list of what the menu is to
+  // hold each time the menu is drawn, and an item of that list is a name and its words with
+  // either children, which is a submenu, or a callback and whether it is ticked, which is a
+  // choice. So that function is stood in for, and a submenu of that kind added to what
+  // Figma's own returns: Figma draws it, lights it under the pointer, takes the arrow keys,
+  // shuts the menu on a choice and runs the callback inside an edit of the user's. An item
+  // is named figmod-<plugin>-<item>, which is in its id in the page, for a stylesheet. It
+  // is marked as editing, so Figma leaves it out of a file that cannot be changed.
+  //
+  // The component is none of what Figma's modules hand out, so it is taken from the first
+  // menu that opens, by React's record of it: the stand-in is put on its class, for every
+  // menu after, and that first menu is drawn again. Drawn again at once, by React's own
+  // flushSync, in the turn the menu came into the page: asked for in the ordinary way,
+  // React draws it when it next has a moment, and the menu is seen without the submenu
+  // first (the owner saw it come a moment late, 31 December 2026). The menu's own
+  // selection, which the component is handed, says which layers it is of. It is put beside
+  // the items that hide and lock, a layer's state as this is, and where those are not, at
+  // the menu's foot.
+  var layerMenus = [], layerMenuClass = null, layerMenuOwn = null, layerMenuWatch = null;
+
+  // React's way of drawing at once what it was asked to draw (flushSync, of react-dom),
+  // once found, and when it was last looked for: in the module that names itself react-dom.
+  // Looked for as the scene is.
+  // Not for ever: where three goings through Figma's modules have not found it, it is not
+  // there to find, and the first menu is drawn again in the ordinary way.
+  var flush = null, flushSought = 0, flushLooks = 0;
+
+  function figmaFlush() {
+    if (flush || !bindings || flushLooks >= 3 || Date.now() - flushSought < 5000) return flush;
+    flushSought = Date.now();
+    try {
+      var load = figmaModules(), ids = load ? Object.keys(load.m) : [];
+      if (ids.length) flushLooks++;
+      for (var i = 0; i < ids.length && !flush; i++) {
+        if (String(load.m[ids[i]]).indexOf('react-dom.production.min.js') < 0) continue;
+        var run = load.c ? load.c[ids[i]] && load.c[ids[i]].exports : load(ids[i]);
+        if (run && typeof run.flushSync === 'function') flush = run.flushSync;
+      }
+    } catch (e) {}
+    return flush;
+  }
+
+  // What a plugin asks of a layer's menu, where it is sound: { title, items: [{ id, title }],
+  // checked, choose }.
+  function layerMenuChecked(plugin, wanted) {
+    var worded = function (text) { return typeof text === 'string' && !!text && text.length <= 60; };
+    var items = (wanted && Array.isArray(wanted.items) ? wanted.items : []).filter(function (item) {
+      return item && typeof item.id === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(item.id) && worded(item.title);
+    }).slice(0, 12).map(function (item) { return { id: item.id, title: item.title }; });
+    if (!wanted || typeof wanted.choose !== 'function' || !worded(wanted.title) || !items.length) return null;
+    return { plugin: plugin, title: wanted.title, items: items, checked: typeof wanted.checked === 'function' ? wanted.checked : null, choose: wanted.choose };
+  }
+
+  // A choice of one of a plugin's items: the plugin is told which, and for which layers,
+  // while it still asks. It is Figma's menu that calls this and nothing else can, on the
+  // user's choice of the item, by a click, the release of a button held or a key. So what
+  // the plugin keeps on those layers as it is told is the user's doing (keepLayerWord), with
+  // no asking whether a button was just pressed: a release long after its press is none,
+  // to the browser, and a choice made that way would be shut away with nothing kept.
+  function chooseLayerMenu(wanted, id, ids) {
+    if (layerMenus.indexOf(wanted) < 0) return;
+    layerChoice = true;
+    try { wanted.choose(id, ids.slice()); } catch (e) {}
+    layerChoice = false;
+  }
+
+  // What Figma's function returned for a menu, with a submenu for each plugin that asks,
+  // where the menu is of layers. Whatever goes wrong, Figma's own list. A choice is for
+  // every layer the menu is of; the tick, which is asked for at each drawing of the menu,
+  // goes by no more of them than are gone through at a time.
+  function withLayerMenus(menu, items) {
+    try {
+      var selection = menu.props && menu.props.sceneGraphSelection;
+      var ids = selection && typeof selection === 'object' ? Object.keys(selection) : [];
+      if (!layerMenus.length || !ids.length || !Array.isArray(items)) return items;
+      var ours = layerMenus.map(function (wanted) {
+        var name = 'figmod-' + wanted.plugin, ticked = null;
+        try { ticked = wanted.checked ? wanted.checked(ids.slice(0, LAYERS)) : null; } catch (e) {}
+        return { name: name, displayText: wanted.title, flags: ['edit'], children: wanted.items.map(function (item) {
+          return { name: name + '-' + item.id, displayText: item.title, flags: ['edit'], checked: item.id === ticked, callback: function () { chooseLayerMenu(wanted, item.id, ids); } };
+        }) };
+      });
+      var after = -1;
+      items.forEach(function (item, i) {
+        if (item && (item.action === 'toggle-locked-for-selected-nodes' || item.action === 'unlock-all')) after = i;
+      });
+      return after < 0 ? items.concat([{ separator: true }], ours) : items.slice(0, after + 1).concat(ours, items.slice(after + 1));
+    } catch (e) { return items; }
+  }
+
+  // Takes Figma's menu component from a layer's menu that has just come into the page, if
+  // one has, and stands in for its function. An item of that menu has an id that begins
+  // with the menu's name, and is looked for in what was added to the page and nowhere
+  // else: this is asked at every change to the page until the first of those menus opens,
+  // which may be never.
+  function findLayerMenu(changes) {
+    var ITEM = '[id^="layerMenu-"]', item = null;
+    for (var c = 0; c < changes.length && !item && !layerMenuClass; c++) {
+      for (var n = 0, added = changes[c].addedNodes; n < added.length && !item; n++) {
+        if (added[n].nodeType === 1) item = added[n].matches(ITEM) ? added[n] : added[n].querySelector(ITEM);
+      }
+    }
+    for (var fiber = item && fiberOf(item), up = 0; fiber && up < 200; fiber = fiber.return, up++) {
+      var made = fiber.stateNode;
+      if (!made || typeof made.contextMenu !== 'function' || typeof made.forceUpdate !== 'function' || !made.props || !('sceneGraphSelection' in made.props)) continue;
+      var held = Object.getPrototypeOf(made);
+      if (!Object.prototype.hasOwnProperty.call(held, 'contextMenu')) return;
+      // The stand-in keeps Figma's function for itself: were something of Figma's to hold
+      // the stand-in after it is taken off the class, it would still have Figma's to call.
+      var own = held.contextMenu;
+      layerMenuClass = held;
+      layerMenuOwn = own;
+      held.contextMenu = function () { return withLayerMenus(this, own.apply(this, arguments)); };
+      layerMenuWatch.disconnect();
+      layerMenuWatch = null;
+      var drawn = false, draw = function () { drawn = true; made.forceUpdate(); }, now = figmaFlush();
+      try { if (now) now(draw); } catch (e) {}
+      try { if (!drawn) draw(); } catch (e) {}
+      return;
+    }
+  }
+
+  // While a running plugin asks, the page is watched for the first of those menus, and from
+  // then on Figma's function is stood in for. Once none asks it is Figma's own again.
+  // React's flushSync is looked for ahead of that first menu, here and with the settings'
+  // poll, since a plugin starts before there is an editor to find it in.
+  function syncLayerMenu() {
+    layerMenus = Object.keys(plugins).filter(function (id) { return plugins[id].running && plugins[id].layerMenu; }).map(function (id) { return plugins[id].layerMenu; });
+    if (layerMenus.length && !layerMenuClass) figmaFlush();
+    if (layerMenus.length && !layerMenuClass && !layerMenuWatch) {
+      layerMenuWatch = new MutationObserver(function (changes) { try { findLayerMenu(changes); } catch (e) {} });
+      layerMenuWatch.observe(document.documentElement, { childList: true, subtree: true });
+    } else if (!layerMenus.length) {
+      if (layerMenuWatch) { layerMenuWatch.disconnect(); layerMenuWatch = null; }
+      if (layerMenuClass) { layerMenuClass.contextMenu = layerMenuOwn; layerMenuClass = layerMenuOwn = null; }
+    }
+  }
+
   // ---- the Appearance section's corners ----
   // Under Corner radius the Appearance section has a button that shows a field for each of
   // the four corners, and with those a button that opens a window with how smooth the
@@ -3222,6 +3467,12 @@
       show: function (view) { return plugin.running ? show(view) : false; },
       canExpandLayers: function () { return plugin.running ? canExpandLayers() : null; },
       expandLayers: function () { return plugin.running ? expandLayers() : false; },
+      layerWords: function (ids, words) { return plugin.running ? layerWords(plugin.id, ids, words) : null; },
+      keepLayerWord: function (ids, word) { return plugin.running ? keepLayerWord(plugin.id, ids, word) : false; },
+      layerMenu: function (wanted) {
+        plugin.layerMenu = plugin.running ? layerMenuChecked(plugin.id, wanted) : null;
+        syncLayerMenu();
+      },
       fourCorners: function (on) { return plugin.running ? fourCorners(on) : false; },
       cornerSmoothing: function () { return plugin.running ? cornerSmoothing() : null; },
       setCornerSmoothing: function (value, commit) { return plugin.running ? setCornerSmoothing(value, commit) : false; },
@@ -3287,6 +3538,7 @@
       if (plugin.comments) { plugin.comments = null; syncComments(); }
       if (plugin.limits) { plugin.limits = null; syncLimits(); }
       if (plugin.imports) { plugin.imports = false; syncImport(); }
+      if (plugin.layerMenu) { plugin.layerMenu = null; syncLayerMenu(); }
     }
     plugin.started = wanted;
     if (wanted === null) return;
@@ -3309,6 +3561,7 @@
       if (plugin.comments) { plugin.comments = null; syncComments(); }
       if (plugin.limits) { plugin.limits = null; syncLimits(); }
       if (plugin.imports) { plugin.imports = false; syncImport(); }
+      if (plugin.layerMenu) { plugin.layerMenu = null; syncLayerMenu(); }
     }
   }
 
@@ -3321,7 +3574,7 @@
   // taken away when the page has been read, as the tools' and the actions' tables are.
   window.__figmodPlugin = function (id, body) {
     if (typeof id !== 'string' || typeof body !== 'function' || Object.prototype.hasOwnProperty.call(plugins, id)) return;
-    plugins[id] = { body: body, handle: null, hooks: {}, started: null, running: false, watches: [], note: null };
+    plugins[id] = { id: id, body: body, handle: null, hooks: {}, started: null, running: false, watches: [], note: null };
     syncPlugin(id);
   };
   document.addEventListener('DOMContentLoaded', function () {
@@ -3421,7 +3674,7 @@
   setInterval(function () {
     // Each time, not only on a change: the editor may not have been up yet, and Figma may have
     // reloaded its shortcuts since.
-    try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); syncAssistant(); syncLimits(); syncImport(); } catch (e) {}
+    try { watchCanvas(); syncLayout(); syncShortcuts(); syncMode(); syncPreferences(); syncAssistant(); syncLimits(); syncImport(); syncLayerMenu(); } catch (e) {}
     try { syncCorners(); } catch (e) {}
     if (settings.selectionColor || settings.hideSelection || settings.guideColor) resync();
     poll();
