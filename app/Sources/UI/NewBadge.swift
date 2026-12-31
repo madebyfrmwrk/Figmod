@@ -18,3 +18,18 @@ struct NewBadge: View {
             .background(colorScheme == .dark ? .white : .black, in: Capsule())
     }
 }
+
+/// How many of a thing there are, after its name at the head of its page: the New mark's
+/// shape and size, in grey on a faint fill.
+struct CountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text(count, format: .number)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.primary.opacity(0.7))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(.fill.secondary, in: Capsule())
+    }
+}

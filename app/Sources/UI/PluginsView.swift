@@ -31,7 +31,8 @@ struct PluginsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         RowTitle(
                             title: "Plugins",
-                            subtitle: "Small additions to Figma, each written by someone who wanted it and read by us before it shipped. Turn on the ones you want."
+                            subtitle: "Small additions to Figma, each written by someone who wanted it and read by us before it shipped. Turn on the ones you want.",
+                            count: Plugin.all.count
                         )
                         TextField("Search", text: $search)
                             .textFieldStyle(.roundedBorder)

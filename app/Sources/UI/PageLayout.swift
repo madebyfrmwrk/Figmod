@@ -115,10 +115,25 @@ struct LabeledRow<Value: View>: View {
 struct RowTitle: View {
     let title: String
     var subtitle: String?
+    /// How many of what the title names there are, shown after it.
+    var count: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
+                // After the word and taking no room, so the title is as tall with it as
+                // without.
+                .overlay(alignment: .trailing) {
+                    if let count {
+                        Color.clear
+                            .frame(width: 0, height: 0)
+                            .overlay(alignment: .leading) {
+                                CountBadge(count: count)
+                                    .fixedSize()
+                                    .padding(.leading, 6)
+                            }
+                    }
+                }
             if let subtitle {
                 RowSubtitle(title: title, text: subtitle)
             }
