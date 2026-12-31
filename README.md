@@ -102,33 +102,33 @@ Smaller additions to Figma, each turned on by itself on the app’s Plugins page
   </tr>
   <tr>
     <td width="33%" valign="top"><img alt="The icon of an EPS file on the canvas" src="plugins/eps-import/preview.png"><br><b>Import EPS</b><br>An EPS file dropped on the canvas, or pasted, comes in as vectors, where Figma says the file failed to import. Figmod reads the PostScript itself, on the Mac.</td>
+    <td width="33%" valign="top"><img alt="The icon of a PDF file" src="plugins/pdf-import/preview.png"><br><b>Import PDF</b><br>A PDF dropped on the canvas, or pasted, comes in a frame a page, as vectors and text that can be edited, where Figma says PDF import is not supported. Figmod reads the file itself, on the Mac.</td>
     <td width="33%" valign="top"><img alt="Two groups of layers tinted blue and green in the Layers panel" src="plugins/layer-colors/preview.png"><br><b>Layer colors</b><br>Gives a layer a color from its right-click menu, and tints it and everything inside it in the Layers panel. The color is kept in the file.</td>
-    <td width="33%" valign="top"><img alt="The Layers panel with lines joining nested layers" src="plugins/layer-guides/preview.png"><br><b>Layer indent guides</b><br>Lines in the Layers panel that show how deep each layer is nested.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="The Layers panel with lines joining nested layers" src="plugins/layer-guides/preview.png"><br><b>Layer indent guides</b><br>Lines in the Layers panel that show how deep each layer is nested.</td>
     <td width="33%" valign="top"><img alt="A tooltip with the whole of a long layer name" src="plugins/layer-names/preview.png"><br><b>Full layer names</b><br>Point at a layer whose name runs out of the Layers panel to see all of it.</td>
     <td width="33%" valign="top"><img alt="A locked layer and a hidden one, tinted in the Layers panel" src="plugins/layer-states/preview.png"><br><b>Hidden and locked layers</b><br>Marks the layers that are hidden or locked in the Layers panel, so they are easy to spot.</td>
-    <td width="33%" valign="top"><img alt="“3 words · 18 characters” over the toolbar, for a selected text layer" src="plugins/letter-count/preview.png"><br><b>Letter count</b><br>Counts the words and characters of the text you select, or of all the text in what you select.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="“3 words · 18 characters” over the toolbar, for a selected text layer" src="plugins/letter-count/preview.png"><br><b>Letter count</b><br>Counts the words and characters of the text you select, or of all the text in what you select.</td>
     <td width="33%" valign="top"><img alt="A bar along the foot of the open tab" src="plugins/memory-meter/preview.png"><br><b>Memory meter</b><br>Shows on a file’s tab how much of its memory is used, long before Figma warns that it is running out.</td>
     <td width="33%" valign="top"><img alt="The Layout section with Min width, Min height, Max width and Max height under Resizing" src="plugins/min-max/preview.png"><br><b>Always show min and max</b><br>Keeps a layer’s min and max width and height in view in the Design panel’s Layout section, where Figma puts them away until asked.</td>
-    <td width="33%" valign="top"><img alt="A search for “home” under the Pages heading, over the pages found" src="plugins/page-search/preview.png"><br><b>Page search</b><br>A search over a file’s pages, by name, in a field under the Pages heading, with ⌥⌘F to go to it. A click or Return goes to a page found.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="A search for “home” under the Pages heading, over the pages found" src="plugins/page-search/preview.png"><br><b>Page search</b><br>A search over a file’s pages, by name, in a field under the Pages heading, with ⌥⌘F to go to it. A click or Return goes to a page found.</td>
     <td width="33%" valign="top"><img alt="The Export section at the foot of the panel, a Fill row running under it" src="plugins/pinned-export/preview.png"><br><b>Pinned export section</b><br>Keeps the Export section at the foot of the right panel, in view however far up the panel is scrolled.</td>
     <td width="33%" valign="top"><img alt="Present and Preview as two buttons beside Share" src="plugins/prototype-buttons/preview.png"><br><b>Present and Preview buttons</b><br>Present and Preview at the top of the right panel as buttons of their own, in place of Figma’s play button.</td>
-    <td width="33%" valign="top"><img alt="A tooltip over a button of the right panel" src="plugins/quiet-panel/preview.png"><br><b>No tooltips in the right panel</b><br>Stops the tooltips that come up over the right panel’s controls. Tooltips everywhere else stay.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="A tooltip over a button of the right panel" src="plugins/quiet-panel/preview.png"><br><b>No tooltips in the right panel</b><br>Stops the tooltips that come up over the right panel’s controls. Tooltips everywhere else stay.</td>
     <td width="33%" valign="top"><img alt="A Selection fonts section that lists three fonts" src="plugins/selection-fonts/preview.png"><br><b>Selection fonts</b><br>Lists the fonts used in what you select, in the Design panel, and selects the layers that use one.</td>
     <td width="33%" valign="top"><img alt="⌘ and D shown in a corner of the canvas" src="plugins/show-keys/preview.png"><br><b>Show keys</b><br>Shows each shortcut and click as you make it, for anyone watching your screen.</td>
-    <td width="33%" valign="top"><img alt="Tabs with their teams’ pictures before their names" src="plugins/team-tabs/preview.png"><br><b>Team pictures in tabs</b><br>Shows the team’s picture on each tab, to tell files of different teams apart.</td>
   </tr>
   <tr>
+    <td width="33%" valign="top"><img alt="Tabs with their teams’ pictures before their names" src="plugins/team-tabs/preview.png"><br><b>Team pictures in tabs</b><br>Shows the team’s picture on each tab, to tell files of different teams apart.</td>
     <td width="33%" valign="top"><img alt="The Variables window with every other row shaded" src="plugins/variable-stripes/preview.png"><br><b>Striped variables</b><br>Shades every other row of the Variables window, so a value is easier to follow across to its name.</td>
     <td width="33%" valign="top"><img alt="A frame round the canvas with a “Version history” label on its top edge" src="plugins/history-frame/preview.png"><br><b>Version history frame</b><br>Puts a frame in the accent color round the canvas while a file is in version history, with a label that says so.</td>
-    <td width="33%" valign="top"></td>
   </tr>
 </table>
 
@@ -245,6 +245,7 @@ Figma.app ──CONNECT──▶ figmod-proxy ──TLS──▶ figma.com
 - A selection that is not drawn is hidden by the colour the canvas draws it in, and whatever else the canvas draws in that colour goes with it. The round handles on a shape, such as the rings that round a layer’s corners, are the exception: Figma’s engine takes their colour once, when it first draws them, and keeps them opaque. So a selection colour or an accent changed after that reaches them when the tab is reloaded, and a selection that is not drawn still has them.
 - A guide is 1px wide and drawn at half the strength of its colour, both by Figma’s engine: a guide cannot be made thicker, and it stands out more only by a brighter colour.
 - An AI feature that is hidden is not shown; it is not turned off for the account. What is hidden is where Figma offers it in the design editor: the Agents button of the left rail, the rows of the Actions panel, a layer’s menu, the MCP section, the image tools it stands over the toolbar for a selected image and their More menu, the Prototype tab’s button, and in the main menu the AI switches of Preferences, Build this with code and AI balance. Where Figma opens the Agents panel by itself, the left panel is given back to the file. A shortcut stays: with an image selected Q still starts Select area. A row hidden in the Actions panel, or an item hidden in a menu, is still in Figma’s list for the keyboard: the arrow keys stop on it, and Enter runs it where it is the first. The file browser, FigJam, Slides and Dev Mode have not been looked at.
+- Import PDF draws what a page is drawn with. It does not read pictures packed as JPEG 2000, JBIG2 or fax, which scans often are, nor a form’s fields and notes laid over a page, nor a file that wants a password. Text kept as text is spaced as Figma spaces it, and is in Inter where the Mac has not the font. After a very large import is undone, a hundred pages or so, a later undo can bring it back: Figma does the same with that many SVG files dropped at once.
 - Modifying a client may be against Figma’s terms. Use Figmod at your own risk.
 
 ## Contributing

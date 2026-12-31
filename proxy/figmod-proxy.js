@@ -413,24 +413,29 @@ function handleExport(req, res, cors, pathname, searchParams) {
   return false;
 }
 
-// ---- EPS files, read for a page ----
-// Figma reads no EPS, and a plugin has a page hand one here to be given back as SVG, which
-// Figma does read (payload/figmod.js, "import"). An EPS is a program, and reading it is
-// running it: proxy/figmod-eps.js does that, as a process of its own, so that whatever a
-// file's program does in there, to its time or its memory or the process itself, this
+// ---- EPS and PDF files, read for a page ----
+// Figma reads no EPS and no PDF, and a plugin has a page hand one here to be given back as
+// SVG, which Figma does read (payload/figmod.js, "import"). An EPS is a program, and reading
+// it is running it: proxy/figmod-eps.js does that, as a process of its own, so that whatever
+// a file's program does in there, to its time or its memory or the process itself, this
 // process and Figma go on as they were. It is ended at a limit of time, and its answer held
-// to a length.
+// to a length. A PDF's pages are drawn by the same machine (proxy/figmod-pdf.js), and it is
+// read the same way.
 //
-// The answer is the reader's own JSON, an SVG with what was left out of it or what was
-// wrong, and it goes to the page as the bytes it came in. It is not taken apart here: an
-// SVG can be long, and this process is not to hold one several times over, or stand still
-// over it, for a file somebody dropped on a canvas.
+// The answer is the reader's own JSON, an SVG, or one a page, with what was left out or
+// what was wrong, and it goes to the page as the bytes it came in. It is not taken apart
+// here: an SVG can be long, and this process is not to hold one several times over, or stand
+// still over it, for a file somebody dropped on a canvas.
+const READERS = { '/__figmod/eps': 'figmod-eps.js', '/__figmod/pdf': 'figmod-pdf.js' };
+// What a page may ask of a reading, each a word the reader is handed: nothing else of a
+// request's address reaches the reader's command line.
+const ASKED = { paper: { 0: 'bare' }, text: { editable: 'editable' } };
 const EPS_BYTES = 1 << 28;
 const EPS_ANSWER = 1 << 27;
 const EPS_WAIT = 20000;
 const EPS_MEMORY = 1024;
 // The pieces of what the reader said, or null where it said nothing whole.
-function readEPS(bytes) {
+function readFile(script, bytes, asked) {
   return new Promise((resolve) => {
     const parts = [];
     let size = 0, over = false, reader = null;
@@ -443,7 +448,7 @@ function readEPS(bytes) {
     };
     const limit = setTimeout(() => done(null), EPS_WAIT);
     try {
-      reader = spawn(process.execPath, ['--max-old-space-size=' + EPS_MEMORY, path.join(__dirname, 'figmod-eps.js')], { stdio: ['pipe', 'pipe', 'ignore'] });
+      reader = spawn(process.execPath, ['--max-old-space-size=' + EPS_MEMORY, path.join(__dirname, script)].concat(asked), { stdio: ['pipe', 'pipe', 'ignore'] });
     } catch (e) {
       done(null);
       return;
@@ -457,10 +462,13 @@ function readEPS(bytes) {
   });
 }
 
-// An EPS to read. True where the request was one. Whatever happens, the page is answered:
-// it waits on this, and on nothing else, for as long as the answer takes.
-function handleEPS(req, res, cors, pathname) {
-  if (req.method !== 'POST' || pathname !== '/__figmod/eps') return false;
+// An EPS or a PDF to read. True where the request was one. Whatever happens, the page is
+// answered: it waits on this, and on nothing else, for as long as the answer takes.
+function handleRead(req, res, cors, pathname, searchParams) {
+  const script = Object.prototype.hasOwnProperty.call(READERS, pathname) ? READERS[pathname] : null;
+  if (req.method !== 'POST' || !script) return false;
+  const asked = [];
+  for (const name of Object.keys(ASKED)) { const word = ASKED[name][searchParams.get(name)]; if (typeof word === 'string') asked.push(word); }
   const headers = Object.assign({ 'content-type': 'application/json' }, cors);
   const refuse = (status, error) => { if (res.headersSent) return res.destroy(); res.writeHead(status, headers); return res.end(JSON.stringify({ error })); };
   const chunks = [];
@@ -468,10 +476,10 @@ function handleEPS(req, res, cors, pathname) {
   req.on('data', (chunk) => { size += chunk.length; if (size <= EPS_BYTES) chunks.push(chunk); });
   req.on('end', () => {
     if (size > EPS_BYTES || !size) return refuse(413, 'too large');
-    return Promise.resolve().then(() => readEPS(Buffer.concat(chunks))).then((parts) => {
+    return Promise.resolve().then(() => readFile(script, Buffer.concat(chunks), asked)).then((parts) => {
       if (!parts) return refuse(422, 'could not be read');
-      // An SVG begins {"svg", and what was wrong with a file {"error".
-      res.writeHead(Buffer.concat(parts, 6).equals(Buffer.from('{"svg"')) ? 200 : 422, headers);
+      // An SVG begins {"svg" and a file's pages {"pages", and what was wrong with a file {"error".
+      res.writeHead(/^\{"(svg|pages)"/.test(Buffer.concat(parts, 8).toString('latin1')) ? 200 : 422, headers);
       for (const part of parts) res.write(part);
       return res.end();
     }).catch(() => refuse(422, 'could not be read'));
@@ -501,7 +509,7 @@ function handleLocal(req, res) {
     return;
   }
   if (APP && fromPage && handleExport(req, res, cors, pathname, searchParams)) return;
-  if (fromPage && handleEPS(req, res, cors, pathname)) return;
+  if (fromPage && handleRead(req, res, cors, pathname, searchParams)) return;
   res.writeHead(404, cors); res.end('figmod');
 }
 

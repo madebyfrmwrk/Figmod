@@ -42,6 +42,8 @@ targets:
         buildPhase: resources
       - path: ../proxy/figmod-eps.js
         buildPhase: resources
+      - path: ../proxy/figmod-pdf.js
+        buildPhase: resources
       - path: ../payload
         type: folder
         buildPhase: resources

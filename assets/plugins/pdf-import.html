@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<meta charset="utf-8">
+<title>Import PDF</title>
+<link rel="stylesheet" href="preview.css">
+<style>
+  /* A PDF file, as its icon, set out as Import EPS's picture is: the owner's choice of
+   * picture, and his file (pdf-import.svg, beside this page). */
+  /* On the panels' own grey, as the pictures of panels beside it on the page are. */
+  html { --color-bg: #2c2c2c; }
+  body { --color-bg: #2c2c2c; }
+  /* Nothing here runs off the picture's foot, so there is nothing to fade. */
+  html::after { display: none; }
+  /* The icon is the sheet and nothing else, so its box is what is centred: as tall as the
+   * EPS sheet, and as wide as its own shape makes that (75.32 to 92.6). The picture is
+   * 320px wide as the page is laid out, so its middle is at 160. */
+  img { position: absolute; left: calc(160px - 42.3px); top: 38px; height: 104px;
+    filter: drop-shadow(0 6px 12px #00000040) drop-shadow(0 1px 2px #00000033); }
+  /* Two more sheets behind it, fanned out from its foot: more files than the one. Their
+   * corners are the icon's own (9.56 of its 92.6). */
+  i { position: absolute; left: calc(160px - 42.3px); top: 38px; width: 84.6px; height: 104px; border-radius: 10.7px; background: linear-gradient(160deg, #474747, #3a3a3a);
+    box-shadow: 0 0 0 0.5px #ffffff1f, 0 4px 10px #00000033; transform-origin: 50% 100%; }
+  i:nth-of-type(1) { rotate: -9deg; }
+  i:nth-of-type(2) { rotate: 9deg; }
+  /* The website draws this page again as the plugin's share picture, in a window as wide and
+   * 252px tall, which is 168 here: everything is in the middle of that too. */
+  @media (max-height: 260px) {
+    img { top: 35px; height: 98px; left: calc(160px - 39.85px); }
+    i { top: 35px; left: calc(160px - 39.85px); width: 79.7px; height: 98px; border-radius: 10.1px; }
+  }
+</style>
+
+<i></i><i></i>
+<img src="pdf-import.svg" alt="">
+</html>

@@ -24,9 +24,16 @@ const { Worker } = require('worker_threads');
 // ---- memory ----
 // The bytes one file may have made for it in all: its strings, what its filters decode, the
 // pixels of its images. They are kept outside the memory Node.js can put a limit on, so they
-// are counted as they are asked for, and never given back to the count.
+// are counted as they are asked for. One thing is given back to the count: what a picture
+// was made from. A picture is kept as a PNG, made as it is painted, and its samples and
+// pixels go then; so the count is marked before a picture is drawn and settled after, at
+// what it was and what the pictures kept since have come to (`lasting`).
 const BYTES = 1 << 30;
-let spent = 0;
+let spent = 0, lasting = 0;
+const mark = () => ({ spent, lasting });
+const settle = (was) => { spent = Math.min(spent, was.spent + lasting - was.lasting); };
+// And the time a file may run to, for a reader that sets one: looked at as a program runs.
+let deadline = Infinity;
 function spend(bytes) {
   if (!(bytes >= 0) || (spent += bytes) > BYTES) throw new PSError('VMerror');
   return bytes;
@@ -67,6 +74,10 @@ class PSError extends Error {
   }
 }
 // What `exit` and `stop` throw, for the loop or the `stopped` they end to catch.
+// What JavaScript says of a program nested past its own room. Made ready here: where it is
+// needed there is no room left to make it in.
+const TOO_DEEP = /call stack/i;
+TOO_DEEP.test('');
 const EXIT = { signal: 'exit' };
 const STOP = { signal: 'stop' };
 
@@ -235,10 +246,13 @@ const FILTERS = Object.assign(Object.create(null), {
     return out.done();
   },
   // The data ends where its own stream does, which the inflating finds: the file is left there.
+  // It is inflated with the largest window there is, whatever window its own head names:
+  // there are writers of PDF that name a smaller one than they packed with, and such data
+  // is read by everything else that reads it.
   FlateDecode(source) {
     let inflated;
     try {
-      inflated = zlib.inflateSync(source.buffer.subarray(source.at, source.end), { info: true, maxOutputLength: Math.max(1, BYTES - spent) });
+      inflated = zlib.inflateSync(source.buffer.subarray(source.at, source.end), { info: true, windowBits: 15, maxOutputLength: Math.max(1, BYTES - spent) });
     } catch (e) {
       // What would not fit is as good as taken: nothing more is to be had after it, and so
       // it is not tried again and again.
@@ -316,6 +330,34 @@ function upTo(source, count, marker) {
   }
   source.at = next;
   return new Source(source.buffer, from, end);
+}
+
+// Undoes the predictor a filter's data was written with: each row told as its difference
+// from the row above or the sample before, which packs better.
+function predicted(data, settings) {
+  const predictor = (settings && settings.map.get('Predictor')) || 1;
+  if (predictor < 2) return data;
+  const colors = settings.map.get('Colors') || 1, bits = settings.map.get('BitsPerComponent') || 8, columns = settings.map.get('Columns') || 1;
+  if (![colors, bits, columns].every((v) => Number.isInteger(v) && v > 0) || bits > 16 || colors > 32 || columns > LENGTH) throw new PSError('rangecheck');
+  const sample = Math.max(1, colors * bits >> 3), row = Math.ceil(colors * bits * columns / 8);
+  if (predictor === 2) {
+    for (let at = 0; at + row <= data.length; at += row) for (let i = sample; i < row; i++) data[at + i] = data[at + i] + data[at + i - sample] & 255;
+    return data;
+  }
+  const out = Buffer.alloc(spend(Math.floor(data.length / (row + 1)) * row));
+  for (let at = 0, to = 0; at + row < data.length; at += row + 1, to += row) {
+    const how = data[at];
+    for (let i = 0; i < row; i++) {
+      const left = i >= sample ? out[to + i - sample] : 0, up = to ? out[to + i - row] : 0, corner = to && i >= sample ? out[to + i - row - sample] : 0;
+      let guess = 0;
+      if (how === 1) guess = left;
+      else if (how === 2) guess = up;
+      else if (how === 3) guess = left + up >> 1;
+      else if (how === 4) { const p = left + up - corner, a = Math.abs(p - left), b = Math.abs(p - up), c = Math.abs(p - corner); guess = a <= b && a <= c ? left : b <= c ? up : corner; }
+      out[to + i] = data[at + 1 + i] + guess & 255;
+    }
+  }
+  return out;
 }
 
 // ---- the scanner ----
@@ -588,7 +630,7 @@ function cmyk(c, m, y, k) {
 }
 
 const unit = (v) => (v > 0 ? (v > 1 ? 1 : v) : 0);
-const hex = (rgb) => '#' + rgb.map((v) => Math.round(unit(v) * 255).toString(16).padStart(2, '0')).join('');
+const hex = (rgb) => '#' + [rgb[0], rgb[1], rgb[2]].map((v) => Math.round(unit(v) * 255).toString(16).padStart(2, '0')).join('');
 
 // ---- encodings ----
 // The two character sets every interpreter has, as the names of their 256 glyphs.
@@ -619,6 +661,408 @@ const LATIN1_ENCODING = encoding({
     'eth ntilde ograve oacute ocircumflex otilde odieresis divide oslash ugrave uacute ucircumflex udieresis yacute thorn ydieresis',
 });
 
+// ---- JPEG ----
+// A JPEG is handed on as the picture it is wherever that will do (FILTERS.DCTDecode). It
+// will not do where the picture is to be had as samples: a PDF may give a JPEG a mask, lay
+// it in inks no screen has, or keep the mask itself as one. So a JPEG can be read here, to
+// its samples: one, three or four to a pixel, as its own colours have them, which for three
+// is red, green and blue, and for four the inks as the file keeps them (a writer of Adobe's
+// keeps them the other way up, and says so where the picture is used). The two ways a
+// JPEG is commonly packed are read, in one pass or in several that sharpen it.
+
+const ZIGZAG = [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63];
+const COSINES = (() => { const out = new Float64Array(64); for (let x = 0; x < 8; x++) for (let u = 0; u < 8; u++) out[x * 8 + u] = (u ? 1 : Math.SQRT1_2) * Math.cos((2 * x + 1) * u * Math.PI / 16) / 2; return out; })();
+
+// `count` is told of the work as it is done, by a reader that keeps count of its own.
+function jpegSamples(data, count) {
+  const bad = () => new PSError('ioerror', 'a JPEG that cannot be read');
+  const counted = typeof count === 'function' ? count : () => {};
+  try {
+    let at = 2, frame = null, every = 0, adobe = -1, passes = 0;
+    if (data[0] !== 0xff || data[1] !== 0xd8) throw bad();
+    const tables = [], codes = [[], []];
+    // A table of codes: for each length, the first code of that length and where its
+    // values begin.
+    const coded = (counts, values) => { const least = [], most = [], first = []; for (let length = 1, code = 0, k = 0; length <= 16; length++) { first[length] = k; least[length] = code; code += counts[length - 1]; k += counts[length - 1]; most[length] = counts[length - 1] ? code - 1 : -1; code <<= 1; } return { least, most, first, values }; };
+    let held = 0, bits = 0, ended = false;
+    const bit = () => {
+      if (!bits) {
+        let byte = at < data.length ? data[at++] : 0xff;
+        if (byte === 0xff) { const next = at < data.length ? data[at++] : 0xd9; if (next) { at -= 2; ended = true; byte = 0; } }
+        if (ended) byte = 0;
+        held = byte; bits = 8;
+      }
+      bits--;
+      return held >> bits & 1;
+    };
+    const symbol = (table) => { for (let length = 1, code = 0; length <= 16; length++) { code = code << 1 | bit(); if (code <= table.most[length]) return table.values[table.first[length] + code - table.least[length]]; } throw bad(); };
+    const taken = (n) => { let v = 0; for (let i = 0; i < n; i++) v = v << 1 | bit(); return v; };
+    const signed = (n) => { if (!n) return 0; const v = taken(n); return v < 1 << n - 1 ? v - (1 << n) + 1 : v; };
+
+    // One pass over the picture: the blocks of the components it names, by turns or one
+    // component alone, each block's numbers read or sharpened.
+    function pass(parts, from, to, high, low) {
+      const progressive = frame.progressive, alone = parts.length === 1;
+      let run = 0;
+      const one = (part, block) => {
+        const co = part.blocks, base = block * 64;
+        if (!progressive) {
+          const size = symbol(part.dc);
+          co[base] = part.last += signed(size);
+          for (let k = 1; k < 64;) { const rs = symbol(part.ac), size2 = rs & 15, zeros = rs >> 4; if (!size2) { if (zeros < 15) break; k += 16; continue; } k += zeros; if (k > 63) break; co[base + ZIGZAG[k]] = signed(size2); k++; }
+          return;
+        }
+        if (from === 0) { if (!high) { const size = symbol(part.dc); co[base] = (part.last += signed(size)) * (1 << low); } else if (bit()) co[base] |= 1 << low; return; }
+        if (!high) {
+          if (run > 0) { run--; return; }
+          for (let k = from; k <= to;) { const rs = symbol(part.ac), size = rs & 15, zeros = rs >> 4; if (!size) { if (zeros < 15) { run = taken(zeros) + (1 << zeros) - 1; break; } k += 16; continue; } k += zeros; if (k > 63) break; co[base + ZIGZAG[k]] = signed(size) * (1 << low); k++; }
+          return;
+        }
+        // Sharpening what earlier passes read: each number that is there already may gain
+        // a bit, and new ones come in among them.
+        const plus = 1 << low, minus = -1 << low;
+        let k = from;
+        if (run <= 0) {
+          for (; k <= to; k++) {
+            const rs = symbol(part.ac), size = rs & 15;
+            let zeros = rs >> 4, value = 0;
+            if (size) value = bit() ? plus : minus;
+            else if (zeros < 15) { run = taken(zeros) + (1 << zeros); break; }
+            for (; k <= to; k++) {
+              const z = base + ZIGZAG[k];
+              if (co[z]) { if (bit() && !(co[z] & plus)) co[z] += co[z] > 0 ? plus : minus; }
+              else if (--zeros < 0) break;
+            }
+            if (value && k <= to) co[base + ZIGZAG[k]] = value;
+          }
+        }
+        if (run > 0) {
+          for (; k <= to; k++) { const z = base + ZIGZAG[k]; if (co[z] && bit() && !(co[z] & plus)) co[z] += co[z] > 0 ? plus : minus; }
+          run--;
+        }
+      };
+      const total = alone ? parts[0].across * parts[0].down : frame.unitsAcross * frame.unitsDown;
+      held = bits = 0; ended = false;
+      for (const part of parts) part.last = 0;
+      for (let unit = 0; unit < total; unit++) {
+        if (!(unit & 255)) counted(256);
+        if (every && unit && unit % every === 0) {
+          // A fresh start, marked in the data: the bits begin again on a byte.
+          bits = 0; ended = false;
+          while (at + 1 < data.length && !(data[at] === 0xff && data[at + 1] >= 0xd0 && data[at + 1] <= 0xd7)) { if (data[at] === 0xff && data[at + 1] && !(data[at + 1] >= 0xd0 && data[at + 1] <= 0xd7) && data[at + 1] !== 0xff) break; at++; }
+          if (data[at] === 0xff && data[at + 1] >= 0xd0 && data[at + 1] <= 0xd7) at += 2;
+          for (const part of parts) part.last = 0;
+          run = 0;
+        }
+        if (alone) { const part = parts[0], row = Math.floor(unit / part.across), column = unit % part.across; one(part, row * part.wide + column); continue; }
+        const row = Math.floor(unit / frame.unitsAcross), column = unit % frame.unitsAcross;
+        for (const part of parts) for (let v = 0; v < part.v; v++) for (let h = 0; h < part.h; h++) one(part, (row * part.v + v) * part.wide + column * part.h + h);
+      }
+      bits = 0;
+    }
+
+    for (;;) {
+      while (at < data.length && data[at] !== 0xff) at++;
+      if (at + 1 >= data.length) break;
+      const marker = data[at + 1];
+      at += 2;
+      if (marker === 0xd9) break;
+      if (marker === 0xff) { at--; continue; }
+      if (marker === 0 || marker === 1 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      const end = at + data.readUInt16BE(at);
+      at += 2;
+      if (marker === 0xdb) {
+        while (at < end) { const kind = data[at++], table = new Int32Array(64); for (let i = 0; i < 64; i++) { table[ZIGZAG[i]] = kind >> 4 ? data.readUInt16BE(at) : data[at]; at += kind >> 4 ? 2 : 1; } tables[kind & 15] = table; }
+      } else if (marker === 0xc4) {
+        while (at < end) { const kind = data[at++], counts = Array.from(data.subarray(at, at + 16)), many = counts.reduce((a, b) => a + b, 0); at += 16; codes[kind >> 4 & 1][kind & 15] = coded(counts, data.subarray(at, at + many)); at += many; }
+      } else if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+        if (data[at] !== 8 || frame) throw bad();
+        const high = data.readUInt16BE(at + 1), wide = data.readUInt16BE(at + 3), count = data[at + 5];
+        if (!wide || !high || wide * high > PIXELS || ![1, 3, 4].includes(count)) throw bad();
+        const parts = [];
+        for (let i = 0; i < count; i++) { const h = data[at + 7 + i * 3] >> 4, v = data[at + 7 + i * 3] & 15; if (!h || !v || h > 4 || v > 4) throw bad(); parts.push({ id: data[at + 6 + i * 3], h, v, table: data[at + 8 + i * 3] }); }
+        const mostH = Math.max(...parts.map((part) => part.h)), mostV = Math.max(...parts.map((part) => part.v));
+        frame = { wide, high, parts, mostH, mostV, progressive: marker === 0xc2, unitsAcross: Math.ceil(wide / (8 * mostH)), unitsDown: Math.ceil(high / (8 * mostV)) };
+        for (const part of parts) {
+          part.across = Math.ceil(Math.ceil(wide * part.h / mostH) / 8); part.down = Math.ceil(Math.ceil(high * part.v / mostV) / 8);
+          part.wide = frame.unitsAcross * part.h; part.tall = frame.unitsDown * part.v;
+          part.blocks = new Int16Array(spend(part.wide * part.tall * 64 * 2) / 2);
+        }
+      } else if (marker === 0xdd) every = data.readUInt16BE(at);
+      else if (marker === 0xee) { if (data.latin1Slice(at, at + 5) === 'Adobe') adobe = data[at + 11]; }
+      else if (marker === 0xda) {
+        if (!frame) throw bad();
+        const count = data[at], parts = [];
+        for (let i = 0; i < count; i++) { const part = frame.parts.find((one) => one.id === data[at + 1 + i * 2]); if (!part) throw bad(); part.dc = codes[0][data[at + 2 + i * 2] >> 4]; part.ac = codes[1][data[at + 2 + i * 2] & 15]; parts.push(part); }
+        const from = data[at + 1 + count * 2], to = data[at + 2 + count * 2], approx = data[at + 3 + count * 2];
+        at = end;
+        // A picture sharpened in passes takes some tens of them.
+        if (++passes > 1000) throw bad();
+        pass(parts, from, Math.min(63, to), approx >> 4, approx & 15);
+        continue;
+      } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc8) throw bad();
+      at = end;
+    }
+    if (!frame) throw bad();
+
+    // Each block out of its numbers: the table's weights put back, and the block turned
+    // from so many waves into eight rows of eight samples.
+    const { wide, high, parts, mostH, mostV } = frame, column = new Float64Array(64);
+    for (const part of parts) {
+      const table = tables[part.table];
+      if (!table) throw bad();
+      const acrossAll = part.wide * 8, plane = part.plane = Buffer.alloc(spend(acrossAll * part.tall * 8)), co = part.blocks;
+      for (let row = 0; row < part.tall; row++) for (let col = 0; col < part.wide; col++) {
+        if (!col) counted(part.wide);
+        const base = (row * part.wide + col) * 64;
+        let flat = true;
+        for (let i = 1; i < 64 && flat; i++) flat = !co[base + i];
+        if (flat) { const v = Math.max(0, Math.min(255, Math.round(co[base] * table[0] / 8) + 128)); for (let y = 0; y < 8; y++) plane.fill(v, (row * 8 + y) * acrossAll + col * 8, (row * 8 + y) * acrossAll + col * 8 + 8); continue; }
+        for (let u = 0; u < 8; u++) for (let y = 0; y < 8; y++) { let sum = 0; for (let v = 0; v < 8; v++) sum += COSINES[y * 8 + v] * co[base + v * 8 + u] * table[v * 8 + u]; column[y * 8 + u] = sum; }
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { let sum = 0; for (let u = 0; u < 8; u++) sum += COSINES[x * 8 + u] * column[y * 8 + u]; plane[(row * 8 + y) * acrossAll + col * 8 + x] = Math.max(0, Math.min(255, Math.round(sum) + 128)); }
+      }
+      part.blocks = null;
+    }
+    // The components laid together, each stretched to the picture's own size, and three
+    // that are a brightness and two differences of colour made red, green and blue.
+    const each = parts.length, out = Buffer.alloc(spend(wide * high * each));
+    const mixed = each >= 3 && (adobe === 1 || adobe === 2 || (adobe < 0 && each === 3 && !(parts[0].id === 82 && parts[1].id === 71 && parts[2].id === 66)));
+    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+      if (!x) counted(wide >> 3);
+      const to = (y * wide + x) * each;
+      for (let c = 0; c < each; c++) { const part = parts[c]; out[to + c] = part.plane[Math.floor(y * part.v / mostV) * part.wide * 8 + Math.floor(x * part.h / mostH)]; }
+      if (mixed) {
+        const l = out[to], cb = out[to + 1] - 128, cr = out[to + 2] - 128;
+        out[to] = Math.max(0, Math.min(255, Math.round(l + 1.402 * cr))); out[to + 1] = Math.max(0, Math.min(255, Math.round(l - 0.344136 * cb - 0.714136 * cr))); out[to + 2] = Math.max(0, Math.min(255, Math.round(l + 1.772 * cb)));
+        // Of four, the three are the inks' opposites: given as inks, as every reader of
+        // JPEG gives them, which is what the picture's own ranges then turn the right way.
+        if (each === 4) { out[to] = 255 - out[to]; out[to + 1] = 255 - out[to + 1]; out[to + 2] = 255 - out[to + 2]; }
+      }
+    }
+    return { wide, high, each, samples: out };
+  } catch (e) {
+    if (e instanceof PSError) throw e;
+    throw bad();
+  }
+}
+
+// ---- compact fonts ----
+// A font in the Compact Font Format (CFF), which is how a PDF carries most fonts that are
+// not TrueType: the letters' outlines as charstrings of a second type, with the font's
+// names, its encoding and its subroutines packed beside them. PostScript has it as a font
+// of type 2. Read here as far as a letter's outline wants: which charstring is a letter's,
+// by its place in the font, its name or the number a font of many thousands keeps it by,
+// and the subroutines and widths that charstring is read with.
+
+// The names every such font has without writing them out, by number.
+const CFF_NAMES = (() => {
+  const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), digits = 'zero one two three four five six seven eight nine'.split(' ');
+  const accented = 'Aacute Acircumflex Adieresis Agrave Aring Atilde Ccedilla Eacute Ecircumflex Edieresis Egrave Iacute Icircumflex Idieresis Igrave Ntilde Oacute Ocircumflex Odieresis Ograve Otilde Scaron Uacute Ucircumflex Udieresis Ugrave Yacute Ydieresis Zcaron';
+  const names = ('.notdef ' + ASCII + ' exclamdown cent sterling fraction yen florin section currency quotesingle quotedblleft guillemotleft guilsinglleft guilsinglright fi fl endash dagger daggerdbl periodcentered paragraph bullet quotesinglbase quotedblbase quotedblright guillemotright ellipsis perthousand questiondown ' +
+    'grave acute circumflex tilde macron breve dotaccent dieresis ring cedilla hungarumlaut ogonek caron emdash AE ordfeminine Lslash Oslash OE ordmasculine ae dotlessi lslash oslash oe germandbls onesuperior logicalnot mu trademark Eth onehalf plusminus Thorn onequarter divide brokenbar degree thorn threequarters twosuperior registered minus eth multiply threesuperior copyright ' +
+    accented + ' ' + accented.toLowerCase() + ' ' +
+    'exclamsmall Hungarumlautsmall dollaroldstyle dollarsuperior ampersandsmall Acutesmall parenleftsuperior parenrightsuperior twodotenleader onedotenleader ' + digits.map((d) => d + 'oldstyle').join(' ') + ' commasuperior threequartersemdash periodsuperior questionsmall ' +
+    'asuperior bsuperior centsuperior dsuperior esuperior isuperior lsuperior msuperior nsuperior osuperior rsuperior ssuperior tsuperior ff ffi ffl parenleftinferior parenrightinferior Circumflexsmall hyphensuperior Gravesmall ' + upper.map((c) => c + 'small').join(' ') + ' ' +
+    'colonmonetary onefitted rupiah Tildesmall exclamdownsmall centoldstyle Lslashsmall Scaronsmall Zcaronsmall Dieresissmall Brevesmall Caronsmall Dotaccentsmall Macronsmall figuredash hypheninferior Ogoneksmall Ringsmall Cedillasmall questiondownsmall oneeighth threeeighths fiveeighths seveneighths onethird twothirds ' +
+    'zerosuperior foursuperior fivesuperior sixsuperior sevensuperior eightsuperior ninesuperior ' + digits.map((d) => d + 'inferior').join(' ') + ' centinferior dollarinferior periodinferior commainferior ' +
+    'Agravesmall Aacutesmall Acircumflexsmall Atildesmall Adieresissmall Aringsmall AEsmall Ccedillasmall Egravesmall Eacutesmall Ecircumflexsmall Edieresissmall Igravesmall Iacutesmall Icircumflexsmall Idieresissmall Ethsmall Ntildesmall Ogravesmall Oacutesmall Ocircumflexsmall Otildesmall Odieresissmall OEsmall Oslashsmall Ugravesmall Uacutesmall Ucircumflexsmall Udieresissmall Yacutesmall Thornsmall Ydieresissmall ' +
+    '001.000 001.001 001.002 001.003 Black Bold Book Light Medium Regular Roman Semibold').split(' ');
+  return names;
+})();
+
+function compactRead(bytes) {
+  const short = () => new PSError('invalidfont');
+  const u8 = (at) => { if (at < 0 || at >= bytes.length) throw short(); return bytes[at]; };
+  const u16 = (at) => u8(at) << 8 | u8(at + 1);
+  const sized = (at, size) => { let v = 0; for (let i = 0; i < size; i++) v = v * 256 + u8(at + i); return v; };
+  // A run of things one after another, with where each begins: where it is, and its items.
+  const indexes = new Map();
+  function index(at) {
+    if (!indexes.has(at)) indexes.set(at, indexed(at));
+    return indexes.get(at);
+  }
+  function indexed(at) {
+    const count = u16(at);
+    if (!count) return { items: [], end: at + 2 };
+    const size = u8(at + 2), base = at + 3 + (count + 1) * size - 1, items = [];
+    if (size < 1 || size > 4) throw short();
+    let from = sized(at + 3, size);
+    for (let i = 1; i <= count; i++) {
+      const to = sized(at + 3 + i * size, size);
+      if (to < from || base + to > bytes.length) throw short();
+      items.push([base + from, base + to]);
+      from = to;
+    }
+    return { items, end: base + from };
+  }
+  // A dictionary: numbers and then the key they are for, over and over.
+  function dictionary(from, to) {
+    const out = new Map(), held = [];
+    if (!(from >= 0 && to <= bytes.length)) throw short();
+    for (let at = from; at < to;) {
+      const b = bytes[at++];
+      if (b <= 21) { out.set(b === 12 ? 1200 + bytes[at++] : b, held.splice(0)); continue; }
+      if (b === 28) { held.push((bytes[at] << 8 | bytes[at + 1]) << 16 >> 16); at += 2; }
+      else if (b === 29) { held.push(bytes.readInt32BE(at)); at += 4; }
+      else if (b === 30) {
+        // A number with a fraction, a digit or a sign to each half of a byte.
+        let text = '';
+        for (let done = false; !done && at < to;) { const pair = bytes[at++]; for (const half of [pair >> 4, pair & 15]) { if (half === 15) { done = true; break; } text += ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', 'E', 'E-', '', '-'][half]; } }
+        held.push(parseFloat(text) || 0);
+      }
+      else if (b >= 32 && b <= 246) held.push(b - 139);
+      else if (b >= 247 && b <= 250) held.push((b - 247) * 256 + bytes[at++] + 108);
+      else if (b >= 251 && b <= 254) held.push(-(b - 251) * 256 - bytes[at++] - 108);
+    }
+    return out;
+  }
+  if (bytes.length < 4) throw short();
+  spend(bytes.length);
+  const names = index(u8(2)), tops = index(names.end), strings = index(tops.end), shared = index(strings.end);
+  if (!tops.items.length) throw short();
+  const top = dictionary(...tops.items[0]), one = (key, otherwise) => { const v = top.get(key); return v && v.length ? v[0] : otherwise; };
+  const letters = index(one(17, 0)), count = letters.items.length;
+  if (!count || count > 65536) throw short();
+  // What a letter's charstring is read with: the subroutines of its own part of the font,
+  // and the width its own leaves unsaid.
+  const part = (about, from) => {
+    const subrs = about.has(19) ? index(from + about.get(19)[0]).items : [];
+    return { subrs, usual: (about.get(20) || [0])[0], nominal: (about.get(21) || [0])[0] };
+  };
+  const privately = (about) => { const where = about.get(18); return where && where.length === 2 ? part(dictionary(where[1], where[1] + where[0]), where[1]) : { subrs: [], usual: 0, nominal: 0 }; };
+  const keyed = top.has(1230), parts = [];
+  let partOf = () => 0;
+  if (keyed) {
+    // A letter says which part it is of in one byte, so there are 256 at the most.
+    for (const [from, to] of index(one(1236, 0)).items.slice(0, 256)) parts.push(privately(dictionary(from, to)));
+    // Which part each letter is of: one a letter, or by runs of letters.
+    const select = one(1237, 0), format = u8(select);
+    if (format === 0) partOf = (gid) => u8(select + 1 + gid);
+    else if (format === 3) {
+      const runs = [];
+      for (let i = 0, n = u16(select + 1); i <= n; i++) runs.push([u16(select + 3 + i * 3), i < n ? u8(select + 5 + i * 3) : 0]);
+      partOf = (gid) => { let low = 0, high = runs.length - 1; while (low < high - 1) { const mid = low + high >> 1; if (runs[mid][0] <= gid) low = mid; else high = mid; } return runs[low][1]; };
+    }
+  } else parts.push(privately(top));
+  // The number each letter goes by: a name's, or in a font of many thousands its own.
+  const numbers = new Array(count).fill(0), set = one(15, 0);
+  if (set > 2) {
+    const format = u8(set);
+    let at = set + 1;
+    if (format === 0) for (let gid = 1; gid < count; gid++, at += 2) numbers[gid] = u16(at);
+    else for (let gid = 1; gid < count;) { const first = u16(at), left = format === 1 ? u8(at + 2) : u16(at + 2); at += format === 1 ? 3 : 4; for (let i = 0; i <= left && gid < count; i++) numbers[gid++] = first + i; }
+  } else for (let gid = 1; gid < count; gid++) numbers[gid] = gid;
+  const named = (item) => (item && item[1] - item[0] <= 127 ? bytes.latin1Slice(item[0], item[1]) : '');
+  const nameOf = (sid) => (sid < CFF_NAMES.length ? CFF_NAMES[sid] : named(strings.items[sid - CFF_NAMES.length]));
+  const byName = new Map(), byNumber = new Map();
+  for (let gid = count - 1; gid >= 0; gid--) { byNumber.set(numbers[gid], gid); if (!keyed) byName.set(nameOf(numbers[gid]), gid); }
+  // The letter a code stands for by the font's own account, where it gives one.
+  const coded = new Map(), encoding = one(16, 0);
+  if (!keyed && encoding > 1) {
+    const format = u8(encoding) & 127;
+    if (format === 0) for (let i = 0, n = u8(encoding + 1); i < n; i++) coded.set(u8(encoding + 2 + i), i + 1);
+    else if (format === 1) for (let i = 0, n = u8(encoding + 1), gid = 1; i < n; i++) { const first = u8(encoding + 2 + i * 2), left = u8(encoding + 3 + i * 2); for (let k = 0; k <= left; k++) coded.set(first + k, gid++); }
+  } else if (!keyed) STANDARD_ENCODING.forEach((name, code) => { if (byName.has(name)) coded.set(code, byName.get(name)); });
+  const matrix = top.get(1207);
+  return {
+    count, keyed, letters: letters.items, shared: shared.items, parts, partOf, byName, byNumber, coded,
+    matrix: matrix && matrix.length === 6 ? matrix : [0.001, 0, 0, 0.001, 0, 0],
+    bytes,
+  };
+}
+// Whatever a font that lies about itself brings about in the reading is a font that
+// cannot be read.
+function compactFont(bytes) {
+  try { return compactRead(bytes); } catch (e) { if (e instanceof PSError) throw e; throw new PSError('invalidfont'); }
+}
+
+// A charstring of the second type, read into a path: the letter's outline in the font's own
+// units. It is numbers and then what to do with them, with no words for what the numbers
+// are: so many of them at once are a line, a curve, or several.
+function compactLetter(font, gid) {
+  if (!(gid >= 0 && gid < font.count)) return null;
+  const { bytes } = font, own = font.parts[Math.min(font.parts.length - 1, font.partOf(gid))] || { subrs: [], usual: 0, nominal: 0 };
+  const bias = (list) => (list.length < 1240 ? 107 : list.length < 33900 ? 1131 : 32768);
+  const path = [], stack = [];
+  let x = 0, y = 0, width = null, hints = 0, open = false, steps = 0, done = false;
+  const wide = (odd) => { if (width === null) width = odd ? own.nominal + stack.shift() : own.usual; };
+  const move = (dx, dy) => { if (open) path.push(['Z']); x += dx; y += dy; path.push(['M', x, y]); open = true; };
+  // A letter that draws before it has moved anywhere begins where it is.
+  const begun = () => { if (!open) { path.push(['M', x, y]); open = true; } };
+  const line = (dx, dy) => { begun(); x += dx; y += dy; path.push(['L', x, y]); };
+  const curve = (a, b, c, d, e, f) => { begun(); const x1 = x + a, y1 = y + b, x2 = x1 + c, y2 = y1 + d; x = x2 + e; y = y2 + f; path.push(['C', x1, y1, x2, y2, x, y]); };
+  function run(from, to, level) {
+    if (level > 10) return;
+    for (let at = from; at < to && !done;) {
+      if (++steps > GLYPH) throw new PSError('limitcheck', 'a letter without end');
+      const b = bytes[at++];
+      if (b >= 32 || b === 28) {
+        if (b === 28) { stack.push((bytes[at] << 8 | bytes[at + 1]) << 16 >> 16); at += 2; }
+        else if (b <= 246) stack.push(b - 139);
+        else if (b <= 250) stack.push((b - 247) * 256 + bytes[at++] + 108);
+        else if (b <= 254) stack.push(-(b - 251) * 256 - bytes[at++] - 108);
+        else { stack.push(bytes.readInt32BE(at) / 65536); at += 4; }
+        if (stack.length > 96) stack.shift();
+        continue;
+      }
+      const s = stack;
+      switch (b === 12 ? 100 + bytes[at++] : b) {
+        case 1: case 3: case 18: case 23: wide(s.length & 1); hints += s.length >> 1; break;
+        case 19: case 20: wide(s.length & 1); hints += s.length >> 1; at += hints + 7 >> 3; break;
+        case 21: wide(s.length > 2); move(s[0], s[1]); break;
+        case 22: wide(s.length > 1); move(s[0], 0); break;
+        case 4: wide(s.length > 1); move(0, s[0]); break;
+        case 5: for (let i = 0; i + 1 < s.length; i += 2) line(s[i], s[i + 1]); break;
+        case 6: case 7: for (let i = 0, across = b === 6; i < s.length; i++, across = !across) { if (across) line(s[i], 0); else line(0, s[i]); } break;
+        case 8: for (let i = 0; i + 5 < s.length; i += 6) curve(s[i], s[i + 1], s[i + 2], s[i + 3], s[i + 4], s[i + 5]); break;
+        case 24: { let i = 0; for (; i + 7 < s.length; i += 6) curve(s[i], s[i + 1], s[i + 2], s[i + 3], s[i + 4], s[i + 5]); line(s[i], s[i + 1]); break; }
+        case 25: { let i = 0; for (; i + 7 < s.length; i += 2) line(s[i], s[i + 1]); curve(s[i], s[i + 1], s[i + 2], s[i + 3], s[i + 4], s[i + 5]); break; }
+        case 26: { let i = 0, dx = s.length & 1 ? s[i++] : 0; for (; i + 3 < s.length; i += 4, dx = 0) curve(dx, s[i], s[i + 1], s[i + 2], 0, s[i + 3]); break; }
+        case 27: { let i = 0, dy = s.length & 1 ? s[i++] : 0; for (; i + 3 < s.length; i += 4, dy = 0) curve(s[i], dy, s[i + 1], s[i + 2], s[i + 3], 0); break; }
+        case 30: case 31: {
+          // Curves that begin and end along an axis, by turns up and across.
+          for (let i = 0, across = b === 31; i + 3 < s.length; i += 4, across = !across) {
+            const last = s.length - i === 5 ? s[i + 4] : 0;
+            if (across) curve(s[i], 0, s[i + 1], s[i + 2], last, s[i + 3]); else curve(0, s[i], s[i + 1], s[i + 2], s[i + 3], last);
+          }
+          break;
+        }
+        case 10: case 29: {
+          const list = b === 10 ? own.subrs : font.shared, sub = list[s.pop() + bias(list)];
+          if (sub) run(sub[0], sub[1], level + 1);
+          continue;
+        }
+        case 11: return;
+        case 14: wide(s.length === 1 || s.length === 5); done = true; break;
+        case 134: curve(s[0], 0, s[1], s[2], s[3], 0); curve(s[4], 0, s[5], -s[2], s[6], 0); break;
+        case 135: curve(s[0], s[1], s[2], s[3], s[4], s[5]); curve(s[6], s[7], s[8], s[9], s[10], s[11]); break;
+        case 136: curve(s[0], s[1], s[2], s[3], s[4], 0); curve(s[5], 0, s[6], s[7], s[8], -(s[1] + s[3] + s[7])); break;
+        case 137: {
+          const dx = s[0] + s[2] + s[4] + s[6] + s[8], dy = s[1] + s[3] + s[5] + s[7] + s[9], along = Math.abs(dx) > Math.abs(dy);
+          curve(s[0], s[1], s[2], s[3], s[4], s[5]); curve(s[6], s[7], s[8], s[9], along ? s[10] : -dx, along ? -dy : s[10]);
+          break;
+        }
+        // The arithmetic a charstring may do on its numbers, which leaves numbers.
+        case 109: { const v = s.pop(); s.push(Math.abs(v)); continue; }
+        case 110: { const v = s.pop(); s.push(s.pop() + v); continue; }
+        case 111: { const v = s.pop(); s.push(s.pop() - v); continue; }
+        case 112: { const v = s.pop(); s.push(s.pop() / v); continue; }
+        case 114: s.push(-s.pop()); continue;
+        case 118: s.pop(); continue;
+        case 124: { const v = s.pop(); s.push(s.pop() * v); continue; }
+        case 127: s.push(s[s.length - 1]); continue;
+        case 128: { const v = s.pop(), w = s.pop(); s.push(v, w); continue; }
+        default: break;
+      }
+      stack.length = 0;
+    }
+  }
+  const [from, to] = font.letters[gid];
+  try { run(from, to, 0); } catch (e) { if (e instanceof PSError) throw e; throw new PSError('invalidfont'); }
+  if (open) path.push(['Z']);
+  return { path, width: [width === null ? own.usual : width, 0] };
+}
+
 // ---- the interpreter ----
 // `page` is what paints (the writer below), and `notes` what is told of a file's parts that
 // were left out.
@@ -634,12 +1078,25 @@ const LENGTH = 1 << 24;
 const PATH = 1000000;
 const SHAPES = 300000;
 const PIXELS = 1 << 26;
+// And how many samples across: a row of an image is read whole.
+const ACROSS = 1 << 16;
 const TILES = 400;
 // How long a name may be, and how many clips may lie one inside another.
 const NAME = 1024;
 const CLIPS = 1000;
 // The characters of SVG a file may come to.
 const WRITTEN = 1e8;
+// How many masks deep a mask's own shapes may be under masks of their own.
+const MASKS = 4;
+// The kinds of shading that are drawn as pictures: all but along a line and between circles.
+const PICTURED = [1, 4, 5, 6, 7];
+// Colour by its three stimuli: what takes them to the eye's three kinds of cone and back
+// (Bradford's matrices), by which one white is taken to another; the white of a screen
+// (D65); and what takes the stimuli, under that white, to a screen's red, green and blue.
+const BRADFORD = [0.8951, 0.2664, -0.1614, -0.7502, 1.7135, 0.0367, 0.0389, -0.0685, 1.0296];
+const BRADFORD_BACK = [0.9869929, -0.1470543, 0.1599627, 0.4323053, 0.5183603, 0.0492912, -0.0085287, 0.0400428, 0.9684867];
+const D65 = [0.95047, 1, 1.08883];
+const SCREEN = [3.2404542, -1.5371385, -0.4985314, -0.969266, 1.8760108, 0.041556, 0.0556434, -0.2040259, 1.0572252];
 // The steps one letter's outline may take to read.
 const GLYPH = 200000;
 
@@ -682,12 +1139,16 @@ function machine(page, notes) {
   // operator run, anything else pushed. A procedure that is met is pushed too, and run only
   // as a name's value or by `exec` and the operators that take one (invoke).
 
-  let ticks = 0, looked = 0;
+  let ticks = 0, looked = 0, clocked = 0;
   const files = [];
   // What running costs a program: one for each thing it runs, and more for what makes much
   // at a stroke, so that neither a loop of little things nor a few great ones goes on and
   // on. And what the process holds is looked at every so often along the way.
-  const charge = (cost) => { if ((ticks += cost) > TICKS) throw new PSError('timeout'); if (ticks >= looked) { looked = ticks + 65536; watch(); } };
+  const charge = (cost) => {
+    if ((ticks += cost) > TICKS) throw new PSError('timeout');
+    if (ticks >= clocked && deadline !== Infinity) { clocked = ticks + 1024; if (Date.now() > deadline) throw new PSError('timeout'); }
+    if (ticks >= looked) { looked = ticks + 65536; watch(); }
+  };
   const tick = () => charge(1);
 
   function call(operator) {
@@ -700,7 +1161,7 @@ function machine(page, notes) {
       // What an operator was given that it could not take, and did not foresee, is the
       // program's error as much as what it did foresee: a program that tries a thing and
       // goes another way where it fails is to find that it failed.
-      const error = e instanceof TypeError || (e instanceof RangeError && !/call stack/i.test(e.message)) ? new PSError(e instanceof TypeError ? 'typecheck' : 'rangecheck') : e;
+      const error = e instanceof TypeError || (e instanceof RangeError && !TOO_DEEP.test(e.message)) ? new PSError(e instanceof TypeError ? 'typecheck' : 'rangecheck') : e;
       if (error instanceof PSError && error.command === undefined) { error.command = operator.text; sp = base; }
       throw error;
     }
@@ -767,6 +1228,7 @@ function machine(page, notes) {
     if (!n) return;
     by = (Math.trunc(by) % n + n) % n;
     if (!by) return;
+    charge(n >> 4);
     const top = stack.slice(sp - n, sp);
     for (let i = 0; i < n; i++) stack[sp - n + (i + by) % n] = top[i];
   });
@@ -792,6 +1254,7 @@ function machine(page, notes) {
     if (typeof top === 'number') {
       if (!Number.isInteger(top) || top < 0 || top > sp) throw new PSError('rangecheck');
       if (sp + top > DEPTH) throw new PSError('stackoverflow');
+      charge(top >> 4);
       for (let i = 0; i < top; i++) stack[sp + i] = stack[sp - top + i];
       sp += top;
       return;
@@ -1020,8 +1483,8 @@ function machine(page, notes) {
       Buffer.from(part.slice()).copy(holder.bytes, holder.start + from);
     } else throw new PSError('typecheck');
   });
-  op('aload', () => { const from = array(); for (let i = 0; i < from.length; i++) push(from.items[from.start + i]); push(from); });
-  op('astore', () => { const to = array(); if (to.length > sp) throw new PSError('stackunderflow'); for (let i = to.length - 1; i >= 0; i--) to.items[to.start + i] = pop(); push(to); });
+  op('aload', () => { const from = array(); charge(from.length >> 4); for (let i = 0; i < from.length; i++) push(from.items[from.start + i]); push(from); });
+  op('astore', () => { const to = array(); if (to.length > sp) throw new PSError('stackunderflow'); charge(to.length >> 4); for (let i = to.length - 1; i >= 0; i--) to.items[to.start + i] = pop(); push(to); });
   op('forall', () => {
     const body = pop(), over = pop();
     looping(() => {
@@ -1179,34 +1642,6 @@ function machine(page, notes) {
     made.jpeg = name === 'DCTDecode';
     return push(made);
   });
-  // Undoes the predictor a filter's data was written with: each row told as its difference
-  // from the row above or the sample before, which packs better.
-  function predicted(data, settings) {
-    const predictor = (settings && settings.map.get('Predictor')) || 1;
-    if (predictor < 2) return data;
-    const colors = settings.map.get('Colors') || 1, bits = settings.map.get('BitsPerComponent') || 8, columns = settings.map.get('Columns') || 1;
-    if (![colors, bits, columns].every((v) => Number.isInteger(v) && v > 0) || bits > 16 || colors > 32 || columns > LENGTH) throw new PSError('rangecheck');
-    const sample = Math.max(1, colors * bits >> 3), row = Math.ceil(colors * bits * columns / 8);
-    if (predictor === 2) {
-      for (let at = 0; at + row <= data.length; at += row) for (let i = sample; i < row; i++) data[at + i] = data[at + i] + data[at + i - sample] & 255;
-      return data;
-    }
-    const out = Buffer.alloc(spend(Math.floor(data.length / (row + 1)) * row));
-    for (let at = 0, to = 0; at + row < data.length; at += row + 1, to += row) {
-      const how = data[at];
-      for (let i = 0; i < row; i++) {
-        const left = i >= sample ? out[to + i - sample] : 0, up = to ? out[to + i - row] : 0, corner = to && i >= sample ? out[to + i - row - sample] : 0;
-        let guess = 0;
-        if (how === 1) guess = left;
-        else if (how === 2) guess = up;
-        else if (how === 3) guess = left + up >> 1;
-        else if (how === 4) { const p = left + up - corner, a = Math.abs(p - left), b = Math.abs(p - up), c = Math.abs(p - corner); guess = a <= b && a <= c ? left : b <= c ? up : corner; }
-        out[to + i] = data[at + 1 + i] + guess & 255;
-      }
-    }
-    return out;
-  }
-
   // ---- memory ----
   // `save` and `restore` are kept as far as the graphics state: what a program defined in
   // between stays defined, which one file run once does not notice.
@@ -1581,8 +2016,8 @@ function machine(page, notes) {
   const partOf = (colors, i) => colors.items[colors.start + i];
   function parts(colors) {
     switch (kindOf(colors)) {
-      case 'DeviceGray': case 'CIEBasedA': case 'Indexed': case 'Separation': return 1;
-      case 'DeviceRGB': case 'CIEBasedABC': case 'CIEBasedDEF': return 3;
+      case 'DeviceGray': case 'CIEBasedA': case 'CalGray': case 'Indexed': case 'Separation': return 1;
+      case 'DeviceRGB': case 'CIEBasedABC': case 'CIEBasedDEF': case 'CalRGB': case 'Lab': return 3;
       case 'DeviceCMYK': case 'CIEBasedDEFG': return 4;
       case 'ICCBased': { const stream = partOf(colors, 1), n = stream instanceof Dict ? stream.map.get('N') : 3; return n === 1 || n === 4 ? n : 3; }
       case 'DeviceN': { const inks = partOf(colors, 1); if (!(inks instanceof Arr)) throw new PSError('typecheck'); return inks.length; }
@@ -1593,9 +2028,11 @@ function machine(page, notes) {
   const spaceOf = (v) => { if (v instanceof Name) return space(v.text); if (v instanceof Arr && v.length) return v; throw new PSError('typecheck'); };
   // The colour a tint of a named ink stands for, by the procedure the file gives for it.
   function tinted(colors, values) {
+    const how = partOf(colors, 3), other = spaceOf(partOf(colors, 2));
+    // By a function, which is how a PDF gives it, or by a procedure of the program's.
+    if (how instanceof Dict) return rgbOf(other, applied(how, values));
     values.forEach(push);
-    invoke(partOf(colors, 3));
-    const other = spaceOf(partOf(colors, 2));
+    invoke(how);
     return rgbOf(other, numbers(parts(other)));
   }
   // The red, green and blue of a colour, or null for one that paints nothing.
@@ -1603,6 +2040,8 @@ function machine(page, notes) {
     switch (kindOf(colors)) {
       case 'DeviceGray': case 'CIEBasedA': return [values[0], values[0], values[0]];
       case 'DeviceRGB': case 'CIEBasedABC': case 'CIEBasedDEF': return values.slice(0, 3);
+      case 'CalGray': case 'CalRGB': return lit3(partOf(colors, 1), values);
+      case 'Lab': return lab(partOf(colors, 1), values);
       case 'DeviceCMYK': case 'CIEBasedDEFG': return cmyk(unit(values[0]), unit(values[1]), unit(values[2]), unit(values[3]));
       case 'ICCBased': return values.length === 1 ? [values[0], values[0], values[0]] : values.length === 4 ? cmyk(unit(values[0]), unit(values[1]), unit(values[2]), unit(values[3])) : values.slice(0, 3);
       case 'Separation': {
@@ -1624,6 +2063,47 @@ function machine(page, notes) {
       }
       default: return [0, 0, 0];
     }
+  }
+  // A colour given by its lightness and two differences of colour (Lab, which a PDF has):
+  // made the three stimuli it stands for, each as a share of the space's white, and those
+  // the red, green and blue of a screen, whose own white is taken for that one.
+  function lab(about, values) {
+    const range = about instanceof Dict ? field(about, 'Range', null) : null;
+    const within = (v, i) => (Array.isArray(range) && range.length === 4 ? Math.max(range[i], Math.min(range[i + 1], v)) : Math.max(-100, Math.min(100, v)));
+    const m = (Math.max(0, Math.min(100, values[0])) + 16) / 116, l = m + within(values[1], 0) / 500, n = m - within(values[2], 2) / 200;
+    const back = (t) => (t >= 6 / 29 ? t * t * t : 108 / 841 * (t - 4 / 29));
+    const x = back(l) * 0.9505, y = back(m), z = back(n) * 1.089;
+    const shown = (v) => { const u = Math.max(0, Math.min(1, v)); return u <= 0.0031308 ? 12.92 * u : 1.055 * Math.pow(u, 1 / 2.4) - 0.055; };
+    return [shown(3.2406 * x - 1.5372 * y - 0.4986 * z), shown(-0.9689 * x + 1.8758 * y + 0.0415 * z), shown(0.0557 * x - 0.204 * y + 1.057 * z)];
+  }
+  // A colour by the lights it is made of (CalRGB, and CalGray, of one light, which a PDF
+  // has): each part made the share of its light that it stands for, by a power or by a
+  // curve the reader gives in the power's place (`curves`), the three stimuli of those
+  // lights together by the space's matrix, and those the red, green and blue of a screen,
+  // with the space's white taken to the screen's as the eye would take it (Bradford's
+  // way). What the space does not say is as a screen's own, and the parts are the colour.
+  function lit3(about, values) {
+    const gray = values.length < 3;
+    if (!(about instanceof Dict)) return gray ? [values[0], values[0], values[0]] : values.slice(0, 3);
+    if (about.screen === undefined) {
+      about.screen = null;
+      const white = field(about, 'WhitePoint', null), power = field(about, 'Gamma', gray ? 1 : [1, 1, 1]), m = field(about, 'Matrix', [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+      const powers = gray ? [power] : power, fine = (list, n) => Array.isArray(list) && list.length === n && list.every((v) => typeof v === 'number' && Number.isFinite(v));
+      if (fine(white, 3) && white[0] > 0 && white[1] > 0 && white[2] > 0 && fine(powers, gray ? 1 : 3) && powers.every((v) => v > 0) && (gray || fine(m, 9))) {
+        const curves = Array.isArray(about.curves) ? about.curves : powers.map((g) => (v) => Math.pow(v, g));
+        const by = (a, b) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]));
+        const cone = (v) => [0, 1, 2].map((i) => BRADFORD[i * 3] * v[0] + BRADFORD[i * 3 + 1] * v[1] + BRADFORD[i * 3 + 2] * v[2]);
+        const from = cone(white), to = cone(D65), scale = [to[0] / from[0], 0, 0, 0, to[1] / from[1], 0, 0, 0, to[2] / from[2]];
+        // A grey is its white, so much of it; a colour, its three lights, laid across.
+        const lights = gray ? [white[0], 0, 0, white[1], 0, 0, white[2], 0, 0] : [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+        about.screen = { curves, matrix: by(SCREEN, by(BRADFORD_BACK, by(scale, by(BRADFORD, lights)))) };
+      }
+    }
+    const screen = about.screen;
+    if (!screen) return gray ? [values[0], values[0], values[0]] : values.slice(0, 3);
+    const shares = gray ? [screen.curves[0](unit(values[0])), 0, 0] : [0, 1, 2].map((i) => screen.curves[i](unit(values[i]))), t = screen.matrix;
+    const shown = (v) => { const u = Math.max(0, Math.min(1, v)); return u <= 0.0031308 ? 12.92 * u : 1.055 * Math.pow(u, 1 / 2.4) - 0.055; };
+    return [0, 1, 2].map((i) => shown(t[i * 3] * shares[0] + t[i * 3 + 1] * shares[1] + t[i * 3 + 2] * shares[2]));
   }
   function setSpace(colors) {
     const n = parts(colors), name = kindOf(colors);
@@ -1708,8 +2188,16 @@ function machine(page, notes) {
   function fillPath(rule) {
     charge(g.path.length >> 4);
     if (kindOf(g.space) === 'Pattern' && g.pattern instanceof Dict && g.pattern.map.get('PatternType') === 1) { if (!tiled(rule)) notes.add('patterns'); newPath(); return; }
+    // A shape filled with a blend that is drawn as a picture is the picture, clipped to it.
+    const blend = kindOf(g.space) === 'Pattern' && g.pattern instanceof Dict && g.pattern.map.get('PatternType') === 2 ? g.pattern.map.get('Shading') : null;
+    if (blend instanceof Dict && PICTURED.includes(blend.map.get('ShadingType')) && g.pattern.matrix) {
+      const clip = g.clip;
+      if (g.path.length && clip.length < CLIPS) { g.clip = clip.concat({ path: g.path.slice(), rule }); try { if (!mesh(blend, g.pattern.matrix)) notes.add('gradients'); } finally { g.clip = clip; } }
+      newPath();
+      return;
+    }
     const color = paint();
-    if (color && g.path.length) page.fill(g.path, color, rule, g.clip);
+    if (color && g.path.length) page.fill(g.path, color, rule, g.clip, g.look);
     newPath();
   }
   // A line's width on the page: the program's, by how much the matrix in force enlarges. One
@@ -1718,7 +2206,7 @@ function machine(page, notes) {
   function strokePath() {
     charge(g.path.length >> 4);
     const color = paint(), by = enlarged();
-    if (color && g.path.length) page.stroke(g.path, color, { width: g.width * by, cap: g.cap, join: g.join, miter: g.miter, dash: g.dash.map((v) => v * by), phase: g.phase * by }, g.clip);
+    if (color && g.path.length) page.stroke(g.path, color, { width: g.width * by, cap: g.cap, join: g.join, miter: g.miter, dash: g.dash.map((v) => v * by), phase: g.phase * by }, g.clip, g.look);
     newPath();
   }
   op('fill', () => fillPath('nonzero'));
@@ -1768,8 +2256,57 @@ function machine(page, notes) {
         for (let c = 0; c < outs; c++) { const v = size < 2 ? sample(0, c) : sample(i, c) + part * (sample(i + 1, c) - sample(i, c)); out.push(decode[2 * c] + v * (decode[2 * c + 1] - decode[2 * c]) / top); }
         return out;
       }
+      // A function written as a procedure of the language, as a PDF may have one: run as it is.
+      case 4: return applied(fn, [x]);
       default: throw new PSError('undefined', 'function type');
     }
+  }
+  // A function of any number of inputs: one of the three kinds above, of one; samples laid
+  // out along as many ways as it has inputs, taken between the nearest of them each way; or
+  // a procedure, which is given the inputs and leaves the outputs. What it gives is held to
+  // the range it names.
+  function applied(fn, inputs) {
+    if (!(fn instanceof Dict)) throw new PSError('typecheck');
+    const type = fn.map.get('FunctionType'), range = field(fn, 'Range', null), domain = field(fn, 'Domain', []);
+    const held = (out) => (Array.isArray(range) ? out.map((v, i) => (i * 2 + 1 < range.length ? Math.max(range[2 * i], Math.min(range[2 * i + 1], v)) : v)) : out);
+    if (type === 4) {
+      if (!(fn.procedure instanceof Arr) || !Array.isArray(range) || range.length > 64) throw new PSError('typecheck');
+      const base = sp;
+      try {
+        inputs.forEach((v, i) => push(i * 2 + 1 < domain.length ? Math.max(domain[2 * i], Math.min(domain[2 * i + 1], v)) : v));
+        // A function is arithmetic and nothing else: one that leaves its procedure, as a
+        // program may leave a loop or itself, is one that fails.
+        try { invoke(fn.procedure); } catch (e) { if (e instanceof PSError) throw e; throw new PSError('undefinedresult'); }
+        return held(numbers(range.length / 2));
+      } finally {
+        sp = Math.min(sp, base);
+      }
+    }
+    if (type !== 0 || inputs.length === 1) return held(valueAt(fn, inputs[0]));
+    const sizes = field(fn, 'Size', []), bits = field(fn, 'BitsPerSample', 8), encode = field(fn, 'Encode', null), decode = field(fn, 'Decode', range), from = fn.map.get('DataSource'), n = inputs.length;
+    if (n > 8 || sizes.length !== n || sizes.some((size) => !Number.isInteger(size) || size < 1) || ![1, 2, 4, 8, 12, 16, 24, 32].includes(bits) || !Array.isArray(range) || !Array.isArray(decode) || range.length > 64) throw new PSError('rangecheck');
+    const data = from instanceof Str ? from.slice() : from instanceof Source ? from.buffer.subarray(from.at, from.end) : EMPTY, outs = range.length / 2, top = 2 ** bits - 1;
+    const sample = (index, c) => { let v = 0; for (let b = (index * outs + c) * bits, end = b + bits; b < end; b++) v = v * 2 + ((data[b >> 3] || 0) >> 7 - (b & 7) & 1); return v; };
+    // Where each input falls among its samples: the one below, and how far on towards the next.
+    const below = [], part = [];
+    for (let i = 0; i < n; i++) {
+      const low = domain[2 * i], high = domain[2 * i + 1], x = Math.max(low, Math.min(high, inputs[i])), e0 = encode ? encode[2 * i] : 0, e1 = encode ? encode[2 * i + 1] : sizes[i] - 1;
+      const at = Math.max(0, Math.min(sizes[i] - 1, high === low ? e0 : e0 + (x - low) * (e1 - e0) / (high - low))), floor = Math.min(Math.max(0, sizes[i] - 2), Math.floor(at));
+      below.push(floor); part.push(sizes[i] < 2 ? 0 : at - floor);
+    }
+    charge(outs << n);
+    const out = new Array(outs).fill(0);
+    for (let corner = 0; corner < 1 << n; corner++) {
+      let weight = 1, index = 0, stride = 1;
+      for (let i = 0; i < n; i++) {
+        const up = corner >> i & 1;
+        weight *= up ? part[i] : 1 - part[i];
+        index += Math.min(sizes[i] - 1, below[i] + up) * stride;
+        stride *= sizes[i];
+      }
+      if (weight) for (let c = 0; c < outs; c++) out[c] += weight * sample(index, c);
+    }
+    return held(out.map((v, c) => decode[2 * c] + v * (decode[2 * c + 1] - decode[2 * c]) / top));
   }
   function gradient(shading, by) {
     const type = shading.map.get('ShadingType'), coords = field(shading, 'Coords', null), fn = shading.map.get('Function');
@@ -1788,17 +2325,107 @@ function machine(page, notes) {
     }
     return { type, coords, stops: stops.filter((one, i) => !i || one.at !== stops[i - 1].at || one.color !== stops[i - 1].color), matrix: by };
   }
-  // A shading fills all that the clip lets through, which is commonly one shape, clipped to
-  // for the purpose: that shape is painted, with the gradient, under the clips before it.
-  // A shading given as triangles, each corner with a colour of its own, which is how a blend
-  // that follows no line or circle is written (Illustrator's freeform gradient). SVG has
-  // nothing of the kind, so it is drawn here, as a picture, at twice the page's own fineness.
-  function mesh(shading) {
+  // A shading that follows no line or circle. Triangles, each corner with a colour of its
+  // own, which is how Illustrator's freeform gradient is written; patches, each with four
+  // curved sides and a colour a corner, which is its gradient mesh; or a function of the
+  // place itself. SVG has nothing of the kind, so it is drawn here, as a picture, at twice
+  // the page's own fineness: a patch, and the ground a function is given for, as a grid of
+  // small triangles laid over it. `by` is the matrix the shading lies by.
+  // The corners of a patch as its data has them, going round it and then the four inside,
+  // each by its place in the patch's net of four by four: along one side, and along the next.
+  const NET = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 3], [2, 3], [3, 3], [3, 2], [3, 1], [3, 0], [2, 0], [1, 0], [1, 1], [1, 2], [2, 2], [2, 1]];
+  function mesh(shading, by) {
     const type = shading.map.get('ShadingType'), from = shading.map.get('DataSource'), colors = spaceOf(shading.map.get('ColorSpace'));
-    const fn = shading.map.get('Function'), each = fn ? 1 : parts(colors), decode = field(shading, 'Decode', []), points = [];
-    const tint = (values) => { const rgb = rgbOf(colors, fn ? valueAt(fn, values[0]) : values) || [1, 1, 1]; return rgb.map((v) => unit(v) * 255); };
-    const corner = (x, y, values) => { const p = placed(x, y); return { x: p[0], y: p[1], c: tint(values) }; };
-    if (from instanceof Arr) {
+    const fn = shading.map.get('Function'), each = fn && type !== 1 ? 1 : parts(colors), decode = field(shading, 'Decode', []), points = [];
+    const tint = (values) => { const rgb = rgbOf(colors, fn && type !== 1 ? valueAt(fn, values[0]) : values) || [1, 1, 1]; return rgb.map((v) => unit(v) * 255); };
+    const set = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    const corner = (x, y, values) => { const p = set(by, x, y); return { x: p[0], y: p[1], c: tint(values) }; };
+    const triangles = [];
+    // A grid of so many squares each way, as triangles: `spot` gives the corner at each place.
+    const grid = (n, spot) => {
+      if (points.length + (n + 1) * (n + 1) > PATH) throw new PSError('limitcheck');
+      tick();
+      const first = points.length;
+      for (let a = 0; a <= n; a++) for (let b = 0; b <= n; b++) points.push(spot(a / n, b / n));
+      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+        const at = first + a * (n + 1) + b;
+        triangles.push([points[at], points[at + 1], points[at + n + 1]], [points[at + 1], points[at + n + 1], points[at + n + 2]]);
+      }
+    };
+    // How many squares a grid over these places wants, each some `size` units of the page.
+    const squares = (places, size, most) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of places) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } const long = Math.max(x1 - x0, y1 - y0); return Number.isFinite(long) ? Math.max(2, Math.min(most, Math.ceil(long / size))) : 2; };
+    if (type === 1) {
+      // A colour for every place: the function is asked at the corners of a grid over the
+      // ground it is given for, which lies by a matrix of the shading's own.
+      const domain = field(shading, 'Domain', [0, 1, 0, 1]), own = field(shading, 'Matrix', IDENTITY);
+      if (!fn || !Array.isArray(domain) || domain.length < 4 || !Array.isArray(own) || own.length < 6) return false;
+      const lies = times(own, by), [u0, u1, v0, v1] = domain;
+      const value = (x, y) => (fn instanceof Arr ? fn.list().flatMap((one) => applied(one, [x, y])) : applied(fn, [x, y]));
+      grid(squares([set(lies, u0, v0), set(lies, u1, v0), set(lies, u1, v1), set(lies, u0, v1)], 4, 128), (a, b) => { const x = u0 + (u1 - u0) * a, y = v0 + (v1 - v0) * b, p = set(lies, x, y); return { x: p[0], y: p[1], c: tint(value(x, y)) }; });
+    } else if (type === 6 || type === 7) {
+      // Patches. One is given whole, twelve places round its sides (or sixteen, with the
+      // four inside) and a colour for each corner, or as joined to a side of the one before,
+      // whose four places and two colours along that side it then has.
+      const full = type === 6 ? 12 : 16;
+      let next;
+      if (from instanceof Arr) {
+        const list = from.list();
+        let at = 0;
+        next = () => {
+          if (at >= list.length) return null;
+          const flag = list[at++] & 3, fresh = flag ? full - 4 : full, inks = flag ? 2 : 4, places = [], shades = [];
+          if (at + fresh * 2 + inks * each > list.length) return null;
+          for (let i = 0; i < fresh; i++, at += 2) places.push([list[at], list[at + 1]]);
+          for (let i = 0; i < inks; i++, at += each) shades.push(list.slice(at, at + each));
+          return { flag, places, shades };
+        };
+      } else {
+        const data = from instanceof Str ? from.slice() : from instanceof Source ? from.rest() : EMPTY, flagBits = shading.map.get('BitsPerFlag'), xy = shading.map.get('BitsPerCoordinate'), ink = shading.map.get('BitsPerComponent');
+        if (![xy, ink].every((bits) => Number.isInteger(bits) && bits >= 1 && bits <= 32) || ![2, 4, 8].includes(flagBits) || decode.length < 4 + 2 * each) throw new PSError('rangecheck');
+        let bit = 0;
+        const take = (bits) => { let v = 0; for (let i = 0; i < bits; i++, bit++) v = v * 2 + (data[bit >> 3] >> 7 - (bit & 7) & 1); return v; };
+        const scaled = (bits, i) => decode[i] + take(bits) * (decode[i + 1] - decode[i]) / (Math.pow(2, bits) - 1);
+        next = () => {
+          if (bit + flagBits > data.length * 8) return null;
+          const flag = take(flagBits) & 3, fresh = flag ? full - 4 : full, inks = flag ? 2 : 4, places = [], shades = [];
+          if (bit + fresh * 2 * xy + inks * each * ink > data.length * 8) return null;
+          for (let i = 0; i < fresh; i++) places.push([scaled(xy, 0), scaled(xy, 2)]);
+          for (let i = 0; i < inks; i++) { const values = []; for (let c = 0; c < each; c++) values.push(scaled(ink, 4 + 2 * c)); shades.push(values); }
+          bit = bit + 7 & ~7;
+          return { flag, places, shades };
+        };
+      }
+      let last = null;
+      for (let one; (one = next());) {
+        let places = one.places, shades = one.shades;
+        if (one.flag) {
+          if (!last) continue;
+          const side = one.flag === 1 ? [3, 4, 5, 6] : one.flag === 2 ? [6, 7, 8, 9] : [9, 10, 11, 0];
+          places = side.map((i) => last.places[i]).concat(places);
+          shades = [last.shades[one.flag], last.shades[(one.flag + 1) % 4]].concat(shades);
+        }
+        last = { places, shades };
+        const net = [[], [], [], []];
+        places.forEach(([x, y], k) => { net[NET[k][0]][NET[k][1]] = set(by, x, y); });
+        // The four inside, where they are not given, are where the sides put them.
+        if (full === 12) {
+          const inside = (a, b, c, d, e, f, h, i) => [0, 1].map((k) => (-4 * a[k] + 6 * (b[k] + c[k]) - 2 * (d[k] + e[k]) + 3 * (f[k] + h[k]) - i[k]) / 9);
+          const n = net;
+          n[1][1] = inside(n[0][0], n[0][1], n[1][0], n[0][3], n[3][0], n[3][1], n[1][3], n[3][3]);
+          n[1][2] = inside(n[0][3], n[0][2], n[1][3], n[0][0], n[3][3], n[3][2], n[1][0], n[3][0]);
+          n[2][1] = inside(n[3][0], n[3][1], n[2][0], n[3][3], n[0][0], n[0][1], n[2][3], n[0][3]);
+          n[2][2] = inside(n[3][3], n[3][2], n[2][3], n[3][0], n[0][3], n[0][2], n[2][0], n[0][0]);
+        }
+        const weights = (t) => [(1 - t) * (1 - t) * (1 - t), 3 * t * (1 - t) * (1 - t), 3 * t * t * (1 - t), t * t * t];
+        grid(squares(net.flat(), 12, 16), (u, v) => {
+          const wu = weights(u), wv = weights(v);
+          let x = 0, y = 0;
+          for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x += wu[i] * wv[j] * net[i][j][0]; y += wu[i] * wv[j] * net[i][j][1]; }
+          // A colour between the four corners' own, by how near each is.
+          return { x, y, c: tint(shades[0].map((_, k) => (1 - u) * (1 - v) * shades[0][k] + (1 - u) * v * shades[1][k] + u * v * shades[2][k] + u * (1 - v) * shades[3][k])) };
+        });
+      }
+    } else if (from instanceof Arr) {
       const list = from.list(), step = (type === 4 ? 3 : 2) + each;
       for (let i = 0; i + step <= list.length; i += step) { const at = type === 4 ? i + 1 : i; points.push(Object.assign(corner(list[at], list[at + 1], list.slice(at + 2, at + 2 + each)), { flag: type === 4 ? list[i] : 0 })); }
     } else {
@@ -1815,7 +2442,6 @@ function machine(page, notes) {
         bit = bit + 7 & ~7;
       }
     }
-    const triangles = [];
     if (type === 4) {
       for (let i = 0, a = null, b = null, c = null; i < points.length; i++) {
         if (points[i].flag === 0) { if (i + 2 >= points.length) break; a = points[i]; b = points[i + 1]; c = points[i + 2]; i += 2; }
@@ -1824,7 +2450,7 @@ function machine(page, notes) {
         else { b = c; c = points[i]; }
         triangles.push([a, b, c]);
       }
-    } else {
+    } else if (type === 5) {
       const wide = shading.map.get('VerticesPerRow');
       if (!Number.isInteger(wide) || wide < 2) throw new PSError('rangecheck');
       for (let i = 0; i + wide + 1 < points.length; i++) if ((i + 1) % wide) triangles.push([points[i], points[i + 1], points[i + wide]], [points[i + 1], points[i + wide], points[i + wide + 1]]);
@@ -1833,7 +2459,7 @@ function machine(page, notes) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of points) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
     if (![x0, y0, x1, y1].every(Number.isFinite)) throw new PSError('rangecheck');
-    const fine = Math.min(2, 1024 / Math.max(1, x1 - x0, y1 - y0)), wide = Math.max(1, Math.ceil((x1 - x0) * fine)), high = Math.max(1, Math.ceil((y1 - y0) * fine)), pixels = Buffer.alloc(spend(wide * high * 4));
+    const was = mark(), fine = Math.min(2, 1024 / Math.max(1, x1 - x0, y1 - y0)), wide = Math.max(1, Math.ceil((x1 - x0) * fine)), high = Math.max(1, Math.ceil((y1 - y0) * fine)), pixels = Buffer.alloc(spend(wide * high * 4));
     let covered = 0;
     for (const [a, b, c] of triangles) {
       if (covered > PIXELS) throw new PSError('limitcheck', 'a blend too large');
@@ -1847,21 +2473,25 @@ function machine(page, notes) {
         const wa = ((b.x - x) * (c.y - y) - (c.x - x) * (b.y - y)) / area, wb = ((c.x - x) * (a.y - y) - (a.x - x) * (c.y - y)) / area, wc = 1 - wa - wb;
         if (wa < -0.01 || wb < -0.01 || wc < -0.01) continue;
         const to = (py * wide + px) * 4;
-        for (let i = 0; i < 3; i++) pixels[to + i] = Math.round(wa * a.c[i] + wb * b.c[i] + wc * c.c[i]);
+        // A pixel just past a side has a colour a little beyond the corners' own: held to what a colour can be.
+        for (let i = 0; i < 3; i++) pixels[to + i] = Math.max(0, Math.min(255, Math.round(wa * a.c[i] + wb * b.c[i] + wc * c.c[i])));
         pixels[to + 3] = 255;
       }
     }
-    page.image({ type: 'png', pixels, alpha: true, wide, high, matrix: [1 / fine, 0, 0, -1 / fine, x0, y1] }, g.clip);
+    page.image({ type: 'png', pixels, alpha: true, wide, high, matrix: [1 / fine, 0, 0, -1 / fine, x0, y1] }, g.clip, g.look);
+    settle(was);
     return true;
   }
+  // A shading fills all that the clip lets through, which is commonly one shape, clipped to
+  // for the purpose: that shape is painted, with the gradient, under the clips before it.
   op('shfill', () => {
     const shading = dictionary(), kindOfShading = shading.map.get('ShadingType');
-    if (kindOfShading === 4 || kindOfShading === 5) { if (!mesh(shading)) notes.add('gradients'); return; }
+    if (PICTURED.includes(kindOfShading)) { if (!mesh(shading, g.ctm.slice())) notes.add('gradients'); return; }
     const blend = gradient(shading, g.ctm.slice());
     if (!blend) { notes.add('gradients'); return; }
     const last = g.clip[g.clip.length - 1];
-    if (last) page.fill(last.path, blend, last.rule, g.clip.slice(0, -1));
-    else page.fill(page.frame(), blend, 'nonzero', []);
+    if (last) page.fill(last.path, blend, last.rule, g.clip.slice(0, -1), g.look);
+    else page.fill(page.frame(), blend, 'nonzero', [], g.look);
   });
   op('makepattern', () => { const by = matrixOf(pop()), from = dictionary(), made = new Dict(); for (const [key, value] of from.map) made.map.set(key, value); made.matrix = times(by, g.ctm); push(made); });
   op('setpattern', () => { const pattern = pop(); if (kindOf(g.space) !== 'Pattern') g.space = space('Pattern'); g.color = numbers(parts(g.space)); g.pattern = pattern; });
@@ -1906,17 +2536,32 @@ function machine(page, notes) {
     }
     for (let i = 0; i < wide * each; i++) { const bit = i * bits; out[i * step + offset] = plane[at + (bit >> 3)] >> 8 - bits - (bit & 7) & (1 << bits) - 1; }
   }
+  // What an image is made from is let go once it is drawn, whatever became of it.
   function drawImage(info) {
-    const { wide, high, bits, each, sources, decode, colors, mask, by, shown, without } = info;
+    const was = mark();
+    try { imaged(info); } finally { settle(was); }
+  }
+  function imaged(info) {
+    const { wide, high, bits, each, sources, decode, colors, mask, by, shown, without, soft } = info;
     if (![wide, high, bits, each].every(Number.isInteger) || ![1, 2, 4, 8, 12, 16].includes(bits) || each < 1 || each > 32) throw new PSError('rangecheck');
-    if (!(wide > 0 && high > 0) || wide * high > PIXELS) { if (wide * high > PIXELS) throw new PSError('limitcheck', 'an image too large'); return; }
+    if (!(wide > 0 && high > 0) || wide * high > PIXELS || wide > ACROSS) { if (wide * high > PIXELS || wide > ACROSS) throw new PSError('limitcheck', 'an image too large'); return; }
     const single = sources.length === 1;
     // A source for the whole image, or one for each of its colours, and nothing between.
     if (!single && sources.length !== each) throw new PSError('rangecheck');
     if (single && sources[0] instanceof Source && sources[0].jpeg) {
       const jpeg = sources[0].rest();
       if (sources[0].channels === 4 || mask || shown) { notes.add('images'); return; }
-      page.image({ type: 'jpeg', data: jpeg, wide, high, matrix: times(inverse(by), g.ctm) }, g.clip);
+      const lies = times(inverse(by), g.ctm);
+      // With a mask of shades it is still handed on as it is, under the mask as a picture
+      // of its own in greys, which is how SVG masks one thing by another.
+      let veiled = null;
+      if (soft) {
+        if (![soft.wide, soft.high].every((v) => Number.isInteger(v) && v > 0) || soft.wide * soft.high > PIXELS || soft.wide > ACROSS || ![1, 2, 4, 8, 16].includes(soft.bits)) throw new PSError('rangecheck');
+        const across = Math.ceil(soft.wide * soft.bits / 8), plane = gathered([soft.from], across * soft.high)[0], shades = new Array(soft.wide), most = (1 << soft.bits) - 1, greys = Buffer.alloc(spend(soft.wide * soft.high * 3));
+        for (let y = 0; y < soft.high; y++) { row(plane, y * across, soft.wide, 1, soft.bits, shades, 1, 0); for (let x = 0; x < soft.wide; x++) greys.fill(Math.round((soft.flip ? most - shades[x] : shades[x]) * 255 / most), (y * soft.wide + x) * 3, (y * soft.wide + x) * 3 + 3); }
+        veiled = { type: 'png', pixels: greys, alpha: false, wide: soft.wide, high: soft.high, matrix: times([wide / soft.wide, 0, 0, high / soft.high, 0, 0], lies) };
+      }
+      page.image({ type: 'jpeg', data: jpeg, wide, high, matrix: lies, veil: veiled }, g.clip, g.look);
       return;
     }
     // A mask that an image has of its own (ImageType 3) says where the image shows, a bit to
@@ -1946,8 +2591,15 @@ function machine(page, notes) {
     }
     // Where the image shows, a byte to a sample: by its mask, or, for an image that leaves
     // a colour out of itself (ImageType 4), by whether a pixel's samples are that colour.
-    const veil = shown || (without ? { wide, high } : null), cover = veil ? Buffer.alloc(spend(veil.wide * veil.high)) : null, shows = shown && shown.flip ? 1 : 0;
-    if (maskPlane) for (let y = 0; y < veil.high; y++) for (let x = 0, at = maskAt(y); x < veil.wide; x++) cover[y * veil.wide + x] = (maskPlane[at + (x >> 3)] >> 7 - (x & 7) & 1) === shows ? 1 : 0;
+    // Or by a mask of shades (which a PDF's image may have, and PostScript's none): how much
+    // of the image shows at each of the mask's samples, from none of it to all.
+    if (soft && (shown || without || mask || ![soft.wide, soft.high].every((v) => Number.isInteger(v) && v > 0) || soft.wide * soft.high > PIXELS || soft.wide > ACROSS || ![1, 2, 4, 8, 16].includes(soft.bits))) throw new PSError('rangecheck');
+    const veil = shown || soft || (without ? { wide, high } : null), cover = veil ? Buffer.alloc(spend(veil.wide * veil.high)) : null, shows = shown && shown.flip ? 1 : 0;
+    if (maskPlane) for (let y = 0; y < veil.high; y++) for (let x = 0, at = maskAt(y); x < veil.wide; x++) cover[y * veil.wide + x] = (maskPlane[at + (x >> 3)] >> 7 - (x & 7) & 1) === shows ? 255 : 0;
+    if (soft) {
+      const across = Math.ceil(soft.wide * soft.bits / 8), plane = gathered([soft.from], across * soft.high)[0], shades = new Array(soft.wide), most = (1 << soft.bits) - 1;
+      for (let y = 0; y < soft.high; y++) { row(plane, y * across, soft.wide, 1, soft.bits, shades, 1, 0); for (let x = 0; x < soft.wide; x++) cover[y * soft.wide + x] = Math.round((soft.flip ? most - shades[x] : shades[x]) * 255 / most); }
+    }
     const top = (1 << bits) - 1, values = new Array(wide * (each + lead)), pixels = Buffer.alloc(spend(wide * high * (mask ? 4 : 3)));
     const kindOfSpace = mask ? null : kindOf(colors), seen = new Map();
     const inkNow = mask ? paint() : null, ink = typeof inkNow === 'string' ? inkNow.slice(1) : null;
@@ -1958,6 +2610,7 @@ function machine(page, notes) {
     // make an exact one, and otherwise as their text.
     const exact = each * bits <= 52;
     for (let y = 0; y < high; y++) {
+      charge(wide >> 4);
       if (single) row(planes[0], rowAt(y), wide, each + lead, bits, values, 1, 0);
       else for (let c = 0; c < each; c++) row(planes[c], rowAt(y), wide, 1, bits, values, each, c);
       for (let x = 0; x < wide; x++) {
@@ -1970,8 +2623,8 @@ function machine(page, notes) {
         // A mask's sample among the image's own is nothing or all ones, and anything else is
         // taken for all ones. A colour is left out where every sample of a pixel is within
         // what is given for it, as the samples came, before they are made a colour.
-        if (lead) cover[y * wide + x] = (values[at - 1] ? 1 : 0) === shows ? 1 : 0;
-        else if (without) { let within = true; for (let c = 0; c < each && within; c++) within = values[at + c] >= without[2 * c] && values[at + c] <= without[2 * c + 1]; cover[y * wide + x] = within ? 0 : 1; }
+        if (lead) cover[y * wide + x] = (values[at - 1] ? 1 : 0) === shows ? 255 : 0;
+        else if (without) { let within = true; for (let c = 0; c < each && within; c++) within = values[at + c] >= without[2 * c] && values[at + c] <= without[2 * c + 1]; cover[y * wide + x] = within ? 0 : 255; }
         const to = (y * wide + x) * 3;
         if (bits === 8 && !spans.flip && kindOfSpace === 'DeviceRGB') { pixels[to] = values[at]; pixels[to + 1] = values[at + 1]; pixels[to + 2] = values[at + 2]; continue; }
         if (bits === 8 && !spans.flip && kindOfSpace === 'DeviceGray') { pixels[to] = pixels[to + 1] = pixels[to + 2] = values[at]; continue; }
@@ -1988,7 +2641,7 @@ function machine(page, notes) {
         pixels[to] = rgb[0]; pixels[to + 1] = rgb[1]; pixels[to + 2] = rgb[2];
       }
     }
-    if (!veil) { page.image({ type: 'png', pixels, alpha: !!mask, wide, high, matrix: times(inverse(by), g.ctm) }, g.clip); return; }
+    if (!veil) { page.image({ type: 'png', pixels, alpha: !!mask, wide, high, matrix: times(inverse(by), g.ctm) }, g.clip, g.look); return; }
     // The image and what says where it shows, as one picture, as fine each way as the finer
     // of the two: each of its pixels has its colour from the image and whether it shows
     // from the mask, by where its middle falls in each. A mask covers the place its image
@@ -2001,10 +2654,10 @@ function machine(page, notes) {
       for (let x = 0; x < across; x++) {
         const from = (imageRow + Math.floor((x + 0.5) * wide / across)) * 3, to = (y * across + x) * 4;
         whole[to] = pixels[from]; whole[to + 1] = pixels[from + 1]; whole[to + 2] = pixels[from + 2];
-        whole[to + 3] = cover[maskRow + Math.floor((x + 0.5) * veil.wide / across)] ? 255 : 0;
+        whole[to + 3] = cover[maskRow + Math.floor((x + 0.5) * veil.wide / across)];
       }
     }
-    page.image({ type: 'png', pixels: whole, alpha: true, wide: across, high: down, matrix: times(inverse(times(by, [across / wide, 0, 0, down / high, 0, 0])), g.ctm) }, g.clip);
+    page.image({ type: 'png', pixels: whole, alpha: true, wide: across, high: down, matrix: times(inverse(times(by, [across / wide, 0, 0, down / high, 0, 0])), g.ctm) }, g.clip, g.look);
   }
   // The spans a sample's range is laid over, with whether they are the plain ones, which
   // most are and which need no arithmetic.
@@ -2044,7 +2697,7 @@ function machine(page, notes) {
       if (list !== undefined && !(list instanceof Arr)) throw new PSError('typecheck');
       const each = how === 'mask' ? 1 : list ? list.length / 2 : parts(g.space);
       return drawImage({ wide: d.map.get('Width'), high: d.map.get('Height'), bits, each, sources: many ? from.list() : [from], decode: spansOf(list && list.list(), each, how === 'mask' ? null : g.space, bits),
-        colors: g.space, mask: how === 'mask', polarity: !!list && list.items[list.start] === 1, by: matrixOf(d.map.get('ImageMatrix')) });
+        colors: g.space, mask: how === 'mask', polarity: !!list && list.items[list.start] === 1, by: matrixOf(d.map.get('ImageMatrix')), soft: d.soft });
     }
     let each = 1, many = false;
     if (how === 'color') { each = number(); many = boolean(); }
@@ -2074,7 +2727,8 @@ function machine(page, notes) {
     return font;
   }
   op('findfont', () => push(fontNamed(keyOf(pop()))));
-  op('definefont', () => { const font = dictionary(), key = pop(); font.font = true; fonts.map.set(keyOf(key), font); push(font); });
+  let defined = null;
+  op('definefont', () => { const font = dictionary(), key = pop(); font.font = true; fonts.map.set(keyOf(key), font); defined = font; push(font); });
   op('undefinefont', () => { fonts.map.delete(keyOf(pop())); });
   const sized = (by) => { const font = dictionary(), made = new Dict(); for (const [key, value] of font.map) made.map.set(key, value); made.font = true; const was = font.map.get('FontMatrix'); made.map.set('FontMatrix', listed(times(was instanceof Arr ? matrixOf(was) : IDENTITY, by))); return made; };
   op('scalefont', () => { const size = number(); push(sized([size, 0, 0, size, 0, 0])); });
@@ -2206,7 +2860,7 @@ function machine(page, notes) {
       at += 10;
       if (count >= 0) {
         const ends = [];
-        for (let i = 0; i < count; i++, at += 2) ends.push(data.readUInt16BE(at));
+        for (let i = 0; i < count; i++, at += 2) { ends.push(data.readUInt16BE(at)); if (i && ends[i] <= ends[i - 1]) throw new PSError('invalidfont'); }
         at += 2 + data.readUInt16BE(at);
         const total = count ? ends[count - 1] + 1 : 0, flags = [];
         while (flags.length < total) { const f = data[at++]; flags.push(f); if (f & 8) for (let r = data[at++]; r > 0; r--) flags.push(f); }
@@ -2254,13 +2908,16 @@ function machine(page, notes) {
     if (!known) glyphs.set(font, known = new Map());
     if (known.has(name)) return known.get(name);
     const strings = font.map.get('CharStrings'), type = font.map.get('FontType');
-    let code = strings instanceof Dict ? strings.map.get(name) : undefined, made = null;
+    // By its name, or by its place in the font: a number, for a font read out of a PDF,
+    // which says for itself which letter a code is.
+    let code = typeof name === 'number' ? name : strings instanceof Dict ? strings.map.get(name) : undefined, made = null;
     if (code === undefined && strings instanceof Dict) code = strings.map.get('.notdef');
     // A font whose own data is not sound has its letters left out, as one of a form not
     // read has: what is wrong with it is found as a letter is read, past the data's end.
     try {
       if (type === 1 && code instanceof Str) made = type1(font, code, depth || 0);
       else if (type === 42 && typeof code === 'number') made = type42(font, code, depth || 0);
+      else if (type === 2 && font.compact) made = compactLetter(font.compact, typeof name === 'number' ? name : font.compact.byName.has(name) ? font.compact.byName.get(name) : -1);
     } catch (e) {
       if (e instanceof PSError) throw e;
     }
@@ -2364,6 +3021,51 @@ function machine(page, notes) {
   return {
     // A program that stops itself, or quits, has ended: what it painted stands.
     run(bytes, start, end) { try { run(new Source(bytes, start, end)); } catch (e) { if (e !== STOP) throw e; } },
+    // The rest is for a reader of another kind of file whose pages are drawn by this
+    // machine (figmod-pdf.js): a PDF's page is painted by PostScript's operators under
+    // other names, and its colour spaces, functions, shadings and images are PostScript's.
+    //
+    // An operator run by its name, on operands handed over. One that fails leaves the
+    // stack as it found it.
+    operate(name, ...operands) {
+      const base = sp;
+      try {
+        for (const operand of operands) push(operand);
+        call(systemdict.map.get(name));
+      } catch (e) {
+        sp = base;
+        throw e;
+      }
+    },
+    // What an operator left on the stack, or what the machine handed a procedure of the
+    // reader's (an Op it was given in a pattern's place or a font's).
+    take: pop,
+    // The graphics state in force, by which the reader sets what PostScript has no operator
+    // for: it is another object after every gsave and grestore, so it is asked for.
+    get state() { return g; },
+    charge,
+    // The first object in some bytes of the language: a procedure, for a function that is one.
+    scanned(bytes) { return scan(new Source(bytes), find); },
+    // A letter's outline, in its font's own units, by its name or its place in the font.
+    outline,
+    // What would be painted with now: a colour as SVG writes one, a blend, or nothing.
+    inked: paint,
+    // What a function of the file's gives for some numbers.
+    valued: applied,
+    // The red, green and blue of a colour in a space, each from 0 to 1.
+    shade: rgbOf,
+    // The font a Type 1 font's own program defines, which is a program of the language
+    // and is run as one: whatever else it leaves behind is cleared away.
+    fontFrom(bytes) {
+      const base = sp, depth = dicts.length;
+      defined = null;
+      try { run(new Source(bytes)); } catch (e) { if (e instanceof PSError && ['timeout', 'VMerror'].includes(e.kind)) throw e; }
+      sp = Math.min(sp, base); dicts.length = Math.max(3, Math.min(dicts.length, depth));
+      return defined;
+    },
+    // How many numbers a colour has in a colour space, and the colour a space begins with.
+    parts,
+    begun(colors) { const space = g.space, color = g.color, pattern = g.pattern; try { setSpace(colors); return g.color; } finally { g.space = space; g.color = color; g.pattern = pattern; } },
   };
 }
 
@@ -2374,7 +3076,10 @@ function machine(page, notes) {
 
 // A number as SVG has it. One that is no number, which a program can come to, is written as
 // nothing, so that what is written is always SVG.
-const figure = (v, fine) => (Number.isFinite(v) ? String(Math.round(v * (fine || 1000)) / (fine || 1000)) : '0');
+// A number as it is written: to so many places, nothing for what is no number, and no
+// further off than anything on a page can be.
+const FAR = 1e9;
+const figure = (v, fine) => (Number.isFinite(v) ? String(Math.round(Math.max(-FAR, Math.min(FAR, v)) * (fine || 1000)) / (fine || 1000)) : '0');
 const alike = (a, b) => a.length === b.length && a.every((part, i) => part.length === b[i].length && part.every((v, j) => v === b[i][j] || Math.abs(v - b[i][j]) < 1e-6));
 const SHEET = [0, 0, 612, 792];
 const CAPS = ['butt', 'round', 'square'];
@@ -2408,6 +3113,7 @@ function pictured(picture) {
 // can be given a place and a size and no matrix; which way up it lies does not hang on where
 // the page begins, so this can be settled before that is known.
 function madePicture(picture) {
+  if (picture.veil) picture.veil = madePicture(picture.veil);
   if (picture.type !== 'png') return picture;
   let { pixels, matrix } = picture;
   const { wide, high } = picture, each = picture.alpha ? 4 : 3, square = Math.abs(matrix[1]) < 1e-9 && Math.abs(matrix[2]) < 1e-9;
@@ -2424,7 +3130,7 @@ function madePicture(picture) {
     matrix = times([-1, 0, 0, 1, wide, 0], matrix);
   }
   const data = png(pixels, wide, high, picture.alpha);
-  spend(data.length);
+  lasting += spend(data.length);
   return { type: 'png', data, wide, high, matrix };
 }
 
@@ -2438,7 +3144,9 @@ function placed(picture, frame) {
 }
 
 function writer(box) {
-  const shapes = [];
+  // The page's shapes, or while a mask is drawn the mask's, and how many there are in all.
+  let shapes = [], count = 0;
+  const room = () => { if (count >= SHAPES) throw new PSError('limitcheck', 'too many shapes'); count++; };
 
   // Whether a clip is no clip: a rectangle that the whole page is inside, which a file from
   // Illustrator begins with, and which would only wrap everything in one more group.
@@ -2457,21 +3165,37 @@ function writer(box) {
     // The page as a path, for a program that asks what it is clipped to before it has clipped.
     // A file that names no size is told the sheet a printer would have had in it.
     frame() { const [x0, y0, x1, y1] = box || SHEET; return [['M', x0, y0], ['L', x1, y0], ['L', x1, y1], ['L', x0, y1], ['Z']]; },
-    fill(path, color, rule, clip) { if (shapes.length >= SHAPES) throw new PSError('limitcheck', 'too many shapes'); shapes.push({ path: path.slice(), fill: color, rule, clip }); },
-    image(picture, clip) { if (shapes.length >= SHAPES) throw new PSError('limitcheck', 'too many shapes'); shapes.push({ picture: madePicture(picture), clip }); },
+    // `look` is how what is painted lies on what is under it, which a PDF can say and
+    // PostScript cannot: how much of a fill and of an outline shows, and how they blend.
+    // And the groups it is in (`look.groups`, the outermost first), each painted as a
+    // whole: one that shows in part (`opacity`) or blends in a way of its own (`blend`),
+    // or one under a mask, which is the mask itself or, with a way of blending, `of` it.
+    // A mask is the shapes of a drawing of its own, of which how much is there (`alpha`),
+    // or how light it is, is how much of what is under the mask shows; `ground` is a
+    // colour the whole of it is drawn on, `black` has its shapes drawn in black, whatever
+    // their colours, and `solid` has them drawn whole, however much of them was to show.
+    fill(path, color, rule, clip, look) { room(); shapes.push({ path: path.slice(), fill: color, rule, clip, look }); },
+    image(picture, clip, look) { room(); shapes.push({ picture: madePicture(picture), clip, look }); },
+    // Text kept as text, for a reader that is asked for text that can be edited: its
+    // characters, the font's name and size, its colour, and where its line begins and
+    // which way it runs, as a matrix that takes the line's own start to the page.
+    text(run, clip, look) { room(); shapes.push({ text: run, clip, look }); },
+    // What is painted while `draw` runs, kept apart from the page and given back: the
+    // shapes of a mask.
+    apart(draw) { const page = shapes; shapes = []; try { draw(); return shapes; } finally { shapes = page; } },
     // A shape that is filled and then outlined is painted twice by a program and is one
     // shape in SVG, so an outline of the path just filled, under the same clip, joins it.
-    stroke(path, color, style, clip) {
+    stroke(path, color, style, clip, look) {
       const last = shapes[shapes.length - 1];
-      if (last && last.fill && !last.stroke && last.clip.length === clip.length && last.clip.every((one, i) => one === clip[i]) && alike(last.path, path)) { last.stroke = color; last.style = style; return; }
-      if (shapes.length >= SHAPES) throw new PSError('limitcheck', 'too many shapes');
-      shapes.push({ path: path.slice(), stroke: color, style, clip });
+      if (last && last.fill && !last.stroke && last.look === look && last.clip.length === clip.length && last.clip.every((one, i) => one === clip[i]) && alike(last.path, path)) { last.stroke = color; last.style = style; return; }
+      room();
+      shapes.push({ path: path.slice(), stroke: color, style, clip, look });
     },
     finish() {
       let frame = box;
       if (!frame) {
         frame = [Infinity, Infinity, -Infinity, -Infinity];
-        for (const shape of shapes) for (const part of shape.path || pictured(shape.picture)) for (let i = 1; i < part.length; i += 2) {
+        for (const shape of shapes) for (const part of shape.path || (shape.picture ? pictured(shape.picture) : [['M', shape.text.matrix[4], shape.text.matrix[5]]])) for (let i = 1; i < part.length; i += 2) {
           frame[0] = Math.min(frame[0], part[i]); frame[1] = Math.min(frame[1], part[i + 1]); frame[2] = Math.max(frame[2], part[i]); frame[3] = Math.max(frame[3], part[i + 1]);
         }
         if (frame[0] > frame[2]) frame = [0, 0, 0, 0];
@@ -2482,7 +3206,7 @@ function writer(box) {
         for (let i = 1; i < part.length; i += 2) text += (i > 1 ? ' ' : '') + figure(part[i] - frame[0]) + ' ' + figure(frame[3] - part[i + 1]);
         return text;
       }).join('');
-      const defs = [], body = [], open = [];
+      const defs = [], body = [];
       let linked = false, size = 0;
       // What is written is counted as it is, so that a file of a few lines, which can paint
       // a long path over and over, comes to no more SVG than is fit to hand on.
@@ -2516,30 +3240,78 @@ function writer(box) {
         }
         return 'url(#' + ink.id + ')';
       };
-      const indent = () => '  '.repeat(Math.min(open.length, 16) + 1);
-      for (const shape of shapes) {
-        const clip = shape.clip.filter((one) => !idle(one));
-        let kept = 0;
-        while (kept < open.length && kept < clip.length && open[kept] === clip[kept]) kept++;
-        while (open.length > kept) { open.pop(); put(body, indent() + '</g>'); }
-        for (let i = kept; i < clip.length; i++) { put(body, indent() + '<g clip-path="url(#' + named(clip[i]) + ')">'); open.push(clip[i]); }
-        if (shape.picture) {
-          if (size + shape.picture.data.length * 4 / 3 > WRITTEN) throw large();
-          put(body, indent() + placed(shape.picture, frame)); linked = true; continue;
+      // A mask as the name it is defined under: its shapes, written as a page's are, over
+      // its ground where it has one. It is as large as the page, and lies as the page does.
+      const veiled = (mask, depth) => {
+        if (!mask.id) {
+          const at = defs.length, lines = [], w = figure(frame[2] - frame[0]), h = figure(frame[3] - frame[1]);
+          mask.id = 'mask' + (at + 1);
+          // Its place among the definitions is kept while what it holds defines its own.
+          put(defs, '');
+          const head = '<mask id="' + mask.id + '" maskUnits="userSpaceOnUse" x="0" y="0" width="' + w + '" height="' + h + '"' + (mask.alpha ? ' mask-type="alpha"' : '') + '>';
+          if (mask.ground) put(lines, '      <path d="M0 0L' + w + ' 0L' + w + ' ' + h + 'L0 ' + h + 'Z" fill="' + mask.ground + '"/>');
+          drawn(mask.shapes, lines, depth + 1, mask.black, mask.solid);
+          if ((size += head.length + 12) > WRITTEN) throw large();
+          defs[at] = head + '\n' + lines.map((line) => line + '\n').join('') + '    </mask>';
         }
-        let text = '<path d="' + data(shape.path) + '" fill="' + inked(shape.fill) + '"';
-        if (shape.fill && shape.rule === 'evenodd') text += ' fill-rule="evenodd"';
-        if (shape.stroke) {
-          const style = shape.style;
-          text += ' stroke="' + inked(shape.stroke) + '" stroke-width="' + figure(style.width || 0.25) + '"';
-          if (CAPS[style.cap] && style.cap) text += ' stroke-linecap="' + CAPS[style.cap] + '"';
-          if (JOINS[style.join] && style.join) text += ' stroke-linejoin="' + JOINS[style.join] + '"';
-          else if (style.miter !== 4) text += ' stroke-miterlimit="' + figure(style.miter) + '"';
-          if (style.dash.length) text += ' stroke-dasharray="' + style.dash.map((v) => figure(v)).join(' ') + '"' + (style.phase ? ' stroke-dashoffset="' + figure(style.phase) + '"' : '');
+        return mask.id;
+      };
+      // Shapes written out, each inside the clips and the groups it is under: `depth` is
+      // how many masks they are themselves inside, `black` whether they are drawn in black
+      // and `solid` whether whole.
+      const drawn = (list, body, depth, black, solid) => {
+        const open = [];
+        const indent = () => '  '.repeat(Math.min(open.length, 16) + 1 + 2 * depth);
+        const ink = (v) => (black && v ? '#000000' : inked(v));
+        for (const shape of list) {
+          const look = solid ? null : shape.look, clip = shape.clip.filter((one) => !idle(one));
+          if (shape.look && shape.look.groups && depth < MASKS) for (const one of shape.look.groups) clip.push(one);
+          let kept = 0;
+          while (kept < open.length && kept < clip.length && open[kept] === clip[kept]) kept++;
+          while (open.length > kept) { open.pop(); put(body, indent() + '</g>'); }
+          for (let i = kept; i < clip.length; i++) {
+            const one = clip[i], mask = one.shapes ? one : one.of, blends = one.blend && !solid ? ' style="mix-blend-mode:' + one.blend + '"' : '';
+            if (one.path) put(body, indent() + '<g clip-path="url(#' + named(one) + ')">');
+            else if (mask) put(body, indent() + '<g mask="url(#' + veiled(mask, depth) + ')"' + blends + '>');
+            else put(body, indent() + '<g' + (one.opacity < 1 && !solid ? ' opacity="' + figure(one.opacity) + '"' : '') + blends + '>');
+            open.push(one);
+          }
+          const blent = look && look.blend ? ' style="mix-blend-mode:' + look.blend + '"' : '';
+          if (shape.text) {
+            // The line's start on the page, and its own up as the page's down: where the
+            // line lies level it is given a place, and otherwise the matrix it lies by.
+            const run = shape.text, m = times([1, 0, 0, -1, 0, 0], times(run.matrix, [1, 0, 0, -1, -frame[0], frame[3]]));
+            const level = Math.abs(m[1]) < 1e-4 && Math.abs(m[2]) < 1e-4 && Math.abs(m[0] - 1) < 1e-3 && Math.abs(m[3] - 1) < 1e-3;
+            const marked = (text) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufffe\uffff]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            put(body, indent() + '<text ' + (level ? 'x="' + figure(m[4]) + '" y="' + figure(m[5]) + '"' : 'transform="matrix(' + m.map((v) => figure(v, 1e6)).join(' ') + ')"') +
+              ' font-family="' + marked(run.family) + '" font-size="' + figure(run.size) + '"' + (run.weight ? ' font-weight="' + run.weight + '"' : '') + (run.slanted ? ' font-style="italic"' : '') +
+              ' fill="' + (black ? '#000000' : run.color) + '"' + (look && look.fill < 1 ? ' fill-opacity="' + figure(look.fill) + '"' : '') + blent + ' xml:space="preserve">' + marked(run.string) + '</text>');
+            continue;
+          }
+          if (shape.picture) {
+            const veil = shape.picture.veil;
+            if (size + (shape.picture.data.length + (veil ? veil.data.length : 0)) * 4 / 3 > WRITTEN) throw large();
+            let masked = '';
+            if (veil) { const id = 'mask' + (defs.length + 1); put(defs, '<mask id="' + id + '" style="mask-type:luminance">' + placed(veil, frame) + '</mask>'); masked = ' mask="url(#' + id + ')"'; }
+            put(body, indent() + placed(shape.picture, frame).replace(/\/>$/, masked + (look && look.fill < 1 ? ' opacity="' + figure(look.fill) + '"' : '') + blent + '/>')); linked = true; continue;
+          }
+          let text = '<path d="' + data(shape.path) + '" fill="' + ink(shape.fill) + '"';
+          if (shape.fill && shape.rule === 'evenodd') text += ' fill-rule="evenodd"';
+          if (shape.fill && look && look.fill < 1) text += ' fill-opacity="' + figure(look.fill) + '"';
+          if (shape.stroke && look && look.stroke < 1) text += ' stroke-opacity="' + figure(look.stroke) + '"';
+          if (shape.stroke) {
+            const style = shape.style;
+            text += ' stroke="' + ink(shape.stroke) + '" stroke-width="' + figure(style.width || 0.25) + '"';
+            if (CAPS[style.cap] && style.cap) text += ' stroke-linecap="' + CAPS[style.cap] + '"';
+            if (JOINS[style.join] && style.join) text += ' stroke-linejoin="' + JOINS[style.join] + '"';
+            else if (style.miter !== 4) text += ' stroke-miterlimit="' + figure(style.miter) + '"';
+            if (style.dash.length) text += ' stroke-dasharray="' + style.dash.map((v) => figure(v)).join(' ') + '"' + (style.phase ? ' stroke-dashoffset="' + figure(style.phase) + '"' : '');
+          }
+          put(body, indent() + text + blent + '/>');
         }
-        put(body, indent() + text + '/>');
-      }
-      while (open.length) { open.pop(); put(body, indent() + '</g>'); }
+        while (open.length) { open.pop(); put(body, indent() + '</g>'); }
+      };
+      drawn(shapes, body, 0, false, false);
       const wide = figure(frame[2] - frame[0]), high = figure(frame[3] - frame[1]);
       return '<svg xmlns="http://www.w3.org/2000/svg"' + (linked ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : '') + ' width="' + wide + '" height="' + high + '" viewBox="0 0 ' + wide + ' ' + high + '">\n' +
         (defs.length ? '  <defs>\n' + defs.map((def) => '    ' + def + '\n').join('') + '  </defs>\n' : '') +
@@ -2591,31 +3363,46 @@ function convert(bytes) {
     if (e === EXIT) throw new PSError('invalidexit');
     // A program that calls itself without end runs this interpreter out of room first. And
     // whatever else a file brings about that was not foreseen is a file that cannot be read.
-    throw new PSError(e instanceof RangeError && /call stack/i.test(e.message) ? 'limitcheck' : 'unregistered', e instanceof RangeError && /call stack/i.test(e.message) ? 'nested too deep' : 'could not be read');
+    throw new PSError(e instanceof RangeError && TOO_DEEP.test(e.message) ? 'limitcheck' : 'unregistered', e instanceof RangeError && TOO_DEEP.test(e.message) ? 'nested too deep' : 'could not be read');
   }
 }
 
-// Run by itself, which is how the proxy runs it: one file's bytes in on standard input, and
-// on standard output its SVG with what was left out, or what was wrong with it, as JSON.
+// A reader run by itself, which is how the proxy runs one: a file's bytes in on standard
+// input, and on standard output what `read` made of them, or what was wrong with the file,
+// as JSON.
 //
 // The proxy ends this process at its limit of time. But the proxy goes when Figma does, and
 // a file still being read then would be read for good, with nothing left to end it: so the
 // process also ends itself, a little after the proxy would have. By a thread of its own,
 // since a timer here never comes due while a program runs.
 const LIFE = 25000;
-if (require.main === module) {
+function served(read) {
+  // What the proxy asks of the reading, as words after the script's name.
+  const asked = process.argv.slice(2);
   new Worker('setTimeout(() => process.kill(process.pid, "SIGKILL"), ' + LIFE + ')', { eval: true }).unref();
   const parts = [];
   process.stdin.on('data', (part) => parts.push(part));
   process.stdin.on('end', () => {
     let answer;
     try {
-      answer = convert(Buffer.concat(parts));
+      answer = read(Buffer.concat(parts), asked);
     } catch (e) {
       answer = { error: e instanceof PSError ? e.message : 'could not be read' };
     }
     process.stdout.write(JSON.stringify(answer));
   });
 }
+if (require.main === module) served(convert);
 
-module.exports = { convert, PSError };
+// `convert` is the reader of EPS. The rest is what the reader of PDF stands on
+// (figmod-pdf.js): the machine and the page it paints on, the objects and files of the
+// language, and the count of what one file may use, begun again for each file.
+module.exports = {
+  convert, PSError, served, machine, writer,
+  Name, Str, Arr, Dict, Op, Source, lit, exe, FILTERS, predicted, quoted, WHITE, SPECIAL, HEX, IDENTITY, times, inverse, spend, watch,
+  compactFont, STANDARD_ENCODING, jpegSamples,
+  begin() { spent = lasting = 0; },
+  // The time by the clock that a file is to be done by, for the machines made after.
+  until(time) { deadline = time; },
+  mark, settle,
+};

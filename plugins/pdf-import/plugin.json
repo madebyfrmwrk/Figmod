@@ -1,0 +1,37 @@
+{
+  "name": "Import PDF",
+  "description": "Drop or paste a PDF on the canvas and its pages come in as vectors and editable text, where Figma says PDF import is not supported.",
+  "authors": [
+    {
+      "name": "Frmwrk",
+      "github": "madebyfrmwrk"
+    }
+  ],
+  "since": "0.1.18",
+  "options": [
+    {
+      "id": "text",
+      "type": "select",
+      "title": "Text",
+      "description": "As editable text it becomes text layers, in the PDF’s fonts where your Mac has them. As outlines it looks exactly as it does in the PDF, and cannot be edited.",
+      "default": "editable",
+      "choices": [
+        {
+          "value": "editable",
+          "title": "Editable text"
+        },
+        {
+          "value": "outlines",
+          "title": "Outlines"
+        }
+      ]
+    },
+    {
+      "id": "paper",
+      "type": "boolean",
+      "title": "White page",
+      "description": "Each page comes in on a white rectangle, as a PDF viewer shows it on paper.",
+      "default": true
+    }
+  ]
+}

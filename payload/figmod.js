@@ -1640,33 +1640,49 @@
   }
 
   // ---- import ----
-  // Figma reads no EPS: one dropped on the canvas, or pasted, ends in “Files failed to
-  // import”. A plugin can have EPS files read (importEPS): each is handed to the proxy, which
-  // runs the program an EPS is and gives back what it drew as SVG (proxy/figmod-eps.js), and
-  // Figma is given the SVG in the EPS's place, to import as it imports any SVG.
+  // Figma reads no EPS and no PDF: one dropped on the canvas, or pasted, ends in “Files
+  // failed to import”, or in word that PDF import is not supported. A plugin can have EPS
+  // files read (importEPS), or PDF files (importPDF): each is handed to the proxy, which
+  // runs the program an EPS is, or draws a PDF's pages by the same machine, and gives back
+  // what was drawn as SVG (proxy/figmod-eps.js, proxy/figmod-pdf.js). Figma is given the SVG
+  // in the file's place, one for an EPS and one for each page of a PDF, to import as it
+  // imports any SVG: several come in side by side, as several files dropped at once do.
   //
   // Dropped or pasted, files reach Figma's engine by one function of the page's, seen live:
   // `window._fullscreen_.fileArrayToString(files)`, which names each file to the engine. A
   // drop is `HTMLWindow.dropEvent(…, fileArrayToString(files))` and a paste has the engine
-  // ask for the clipboard's files, which come by the same function. So that one function is
-  // stood in for, and where it goes, how it is undone and what is said of a file Figma
-  // cannot read are all Figma's. It answers at once, and so must this: the proxy is asked
-  // and waited for, for the time the file takes, which is the one place the page waits on
-  // the proxy. A file the proxy cannot read is handed on as it came, and Figma says of it
-  // what it says today.
+  // ask for the clipboard's files, which come by the same function. So that function is
+  // stood in for, and where a file goes, how it is undone and what is said of a file Figma
+  // cannot read are all Figma's.
+  //
+  // A drop is not handed on until its files are read. Figma's own drop is already a thing
+  // of two parts, the files named and then the engine told (Figma itself reads a dropped
+  // folder between the two), so the telling is stood in for too: the files' names are held,
+  // the proxy asked for each in turn with the page free meanwhile and Figma's own message
+  // with a spinner showing, and then Figma's own function is called as it would have been,
+  // with the same place and keys, and the SVG in the files' places. The message stays up
+  // until what was dropped is on the page. A paste cannot wait:
+  // the engine asks for the clipboard's files in the middle of pasting and has them at
+  // once, so there the proxy is asked and waited for, for the time the file takes, which
+  // is the one place the page waits on the proxy. A file the proxy cannot read is handed
+  // on as it came, and Figma says of it what it says today.
   var importing = null;
 
-  function isEPS(file) {
-    return !!file && typeof file.name === 'string' && /\.eps$/i.test(file.name);
+  // Whether some running plugin has files of a kind read.
+  function reads(kind) {
+    return Object.keys(plugins).some(function (id) { return plugins[id].running && plugins[id].imports === kind; });
   }
 
-  // What the proxy made of an EPS: { svg, notes }, or { error }.
-  function readEPS(file) {
+  // What the proxy made of a file: for an EPS { svg, notes }, for a PDF { pages, notes,
+  // left, of }, or of either { error }. `asked` is what is asked of the reading, as the
+  // proxy takes it in the request's address. Waited for (`readFile`), or to come
+  // (`readFileLater`).
+  function readFile(kind, file, asked) {
     try {
       // More than the proxy takes: not sent, to be turned down after the wait of sending it.
       if (file.size > 268435456) return { error: 'too large' };
       var ask = new XMLHttpRequest();
-      ask.open('POST', base + '/__figmod/eps', false);
+      ask.open('POST', base + '/__figmod/' + kind + (asked || ''), false);
       // As bytes of no type, which the browser sends without first asking the proxy's leave.
       ask.send(new Blob([file]));
       var read = JSON.parse(ask.responseText);
@@ -1675,38 +1691,200 @@
       return { error: 'could not be read' };
     }
   }
+  function readFileLater(kind, file, asked) {
+    var failed = function () { return { error: 'could not be read' }; };
+    if (file.size > 268435456) return Promise.resolve({ error: 'too large' });
+    return fetch(base + '/__figmod/' + kind + (asked || ''), { method: 'POST', body: new Blob([file]) }).then(function (answer) { return answer.json(); }).then(function (read) { return read && typeof read === 'object' ? read : failed(); }, failed);
+  }
 
-  // The files with an SVG in the place of each EPS that could be read.
-  // Whatever goes wrong here, Figma is given the files as they came: this runs inside
-  // Figma's own handling of a drop, which is not to be stopped by it.
-  function withEPSRead(files) {
+  // The parts of a file that were not drawn, as the reader names them: a word each.
+  function leftOut(read) {
+    return Array.isArray(read.notes) ? read.notes.filter(function (note) { return /^[a-z]{1,12}$/.test(note); }) : [];
+  }
+
+  // What Figma is given in an EPS's place, from what the proxy made of it: the files, or
+  // none for one that could not be read, and what is to be said of it, if anything.
+  function fromEPS(read, file, name) {
+    if (typeof read.svg !== 'string') return { files: null, said: name + ' could not be read as EPS' };
+    var left = leftOut(read);
+    return { files: [new File([read.svg], file.name.replace(/\.eps$/i, '.svg'), { type: 'image/svg+xml' })], said: left.length ? name + ' came in without its ' + left.join(' and ') : null };
+  }
+
+  // And in a PDF's: a file a page, named by the page's number where there is more than one.
+  function fromPDF(read, file, name) {
+    var pages = Array.isArray(read.pages) ? read.pages.filter(function (one) { return one && typeof one.svg === 'string' && one.page > 0; }) : [];
+    if (!pages.length) return { files: null, said: name + (/needs a password/.test(read.error) ? ' needs a password to open' : ' could not be read as PDF') };
+    var left = leftOut(read), lost = left.length ? ['its ' + left.join(' and ')] : [];
+    if (read.left > 0) lost.push(read.left + ' of its ' + (read.of > 0 ? read.of + ' ' : '') + 'pages');
+    var stem = file.name.replace(/\.pdf$/i, ''), many = read.of > 1 || pages.length > 1;
+    return {
+      files: pages.map(function (one) { return new File([one.svg], stem + (many ? ' ' + one.page : '') + '.svg', { type: 'image/svg+xml' }); }),
+      said: lost.length ? name + ' came in without ' + lost.join(', and ') : null
+    };
+  }
+
+  // A page of a PDF comes on white paper unless the plugin that has PDFs read asks for
+  // none, and its text as the outlines of its letters unless it asks for text.
+  function askedOfPDF() {
+    var how = function (name) { return Object.keys(plugins).some(function (id) { return plugins[id].running && plugins[id].imports === 'pdf' && plugins[id][name]; }); };
+    var asked = [];
+    if (how('importsBare')) asked.push('paper=0');
+    if (how('importsText')) asked.push('text=editable');
+    return asked.length ? '?' + asked.join('&') : '';
+  }
+
+  var IMPORTS = [
+    { kind: 'eps', is: /\.eps$/i, asked: function () { return ''; }, from: fromEPS },
+    { kind: 'pdf', is: /\.pdf$/i, asked: askedOfPDF, from: fromPDF }
+  ];
+  // How a file is to be read, if it is one some running plugin has read.
+  function readBy(file) {
+    if (!file || typeof file.name !== 'string') return null;
+    for (var i = 0; i < IMPORTS.length; i++) if (IMPORTS[i].is.test(file.name) && reads(IMPORTS[i].kind)) return IMPORTS[i];
+    return null;
+  }
+  var shortName = function (file) { return file.name.length > 40 ? file.name.slice(0, 39) + '…' : file.name; };
+
+  // The files with SVG in the place of each EPS and each PDF that is to be read and could
+  // be, the proxy waited for. Whatever goes wrong here, Figma is given the files as they
+  // came: this runs inside Figma's own handling of a paste, which is not to be stopped by it.
+  function withFilesRead(files) {
     try {
-      if (!files || !Array.prototype.some.call(files, isEPS)) return files;
-      return Array.prototype.map.call(files, function (file) {
-        if (!isEPS(file)) return file;
-        var read = readEPS(file), name = file.name.length > 40 ? file.name.slice(0, 39) + '…' : file.name;
-        if (typeof read.svg !== 'string') { say(name + ' could not be read as EPS'); return file; }
-        var left = Array.isArray(read.notes) ? read.notes.filter(function (note) { return /^[a-z]{1,12}$/.test(note); }) : [];
-        if (left.length) say(name + ' came in without its ' + left.join(' and '));
-        return new File([read.svg], file.name.replace(/\.eps$/i, '.svg'), { type: 'image/svg+xml' });
+      if (!files || !Array.prototype.some.call(files, readBy)) return files;
+      var out = [];
+      Array.prototype.forEach.call(files, function (file) {
+        var by = readBy(file), made = by ? by.from(readFile(by.kind, file, by.asked()), file, shortName(file)) : null;
+        if (made && made.said) say(made.said);
+        if (made && made.files) Array.prototype.push.apply(out, made.files); else out.push(file);
       });
+      return out;
     } catch (e) {
       return files;
     }
   }
 
+  // Figma's own message with a spinner, which it shows while a dropped picture is added
+  // ("Adding image…"), for as long as files are read and until what came of them is on
+  // the page. Figma keeps that message by one object, which counts the pictures being
+  // added and has two functions of its own to put the message up, with any words, and to
+  // take it down: those two are called, and the count is left alone. The object is in the
+  // module that names both, and is told by having them. So where Figma goes on to add the
+  // files' own pictures, its message takes this one's place and its ending ends both.
+  var loading = null, loadingSought = 0;
+
+  function figmaLoading() {
+    if (loading || Date.now() - loadingSought < 5000) return loading;
+    loadingSought = Date.now();
+    try {
+      var load = figmaModules(), ids = load ? Object.keys(load.m) : [];
+      for (var i = 0; i < ids.length && !loading; i++) {
+        var text = String(load.m[ids[i]]);
+        if (text.indexOf('startLoadingImage') < 0 || text.indexOf('pendingImageCount') < 0) continue;
+        var made = load(ids[i]);
+        Object.getOwnPropertyNames(made || {}).forEach(function (name) {
+          var one = made[name];
+          if (one && typeof one.queueBell === 'function' && typeof one.dequeueBell === 'function') loading = one;
+        });
+      }
+    } catch (e) {}
+    return loading;
+  }
+  function reading(text) {
+    try { var bell = figmaLoading(); if (bell) bell.queueBell(text, 300); } catch (e) {}
+  }
+  function readingOver() {
+    try { var bell = figmaLoading(); if (bell) bell.dequeueBell(); } catch (e) {}
+  }
+
+  // What is on the page and what is selected, as a word to tell one moment from another
+  // by: Figma selects what it has just brought in.
+  function pageNow() {
+    try {
+      var get = figmaScene(), graph = get && get(), page = graph && graph.getCurrentPage();
+      if (!page) return null;
+      return page.childrenNodes.length + ' ' + graph.getDirectlySelectedNodes().map(function (node) { return node.id; }).join(',');
+    } catch (e) { return null; }
+  }
+
+  // A drop whose files are being read: each in turn, and then Figma's own telling of the
+  // engine, as it would have been. The message stays until what was dropped shows, which
+  // the engine takes a while over for a long file, or for half a minute at the most.
+  // Whatever goes wrong, the engine is told of the files as they came.
+  function dropLater(self, tell, args, held) {
+    var files = held.files, out = [], said = null, at = 0, read = 0;
+    var toRead = files.filter(readBy);
+    reading(toRead.length === 1 ? 'Importing ' + shortName(toRead[0]) : 'Importing ' + toRead.length + ' files');
+    var over = function () { readingOver(); if (said) say(said); };
+    var finish = function (given) {
+      var before = pageNow(), began = Date.now();
+      try { tell.call(self, args[0], args[1], args[2], args[3], held.name.call(held.app, given)); } catch (e) {}
+      if (!read || before === null) return over();
+      var wait = setInterval(function () {
+        if (pageNow() === before && Date.now() - began < 30000) return;
+        clearInterval(wait);
+        over();
+      }, 200);
+      return undefined;
+    };
+    var next = function () {
+      try {
+        if (at >= files.length) return finish(out);
+        var file = files[at++], by = readBy(file);
+        if (!by) { out.push(file); return next(); }
+        return readFileLater(by.kind, file, by.asked()).then(function (answer) {
+          var made = by.from(answer, file, shortName(file));
+          if (made.said) said = made.said;
+          if (made.files) { read++; Array.prototype.push.apply(out, made.files); } else out.push(file);
+          next();
+        }, function () { out.push(file); next(); });
+      } catch (e) {
+        return finish(files);
+      }
+    };
+    next();
+  }
+
+  // Three of Figma's functions are stood in for while a plugin has files read: the one that
+  // names files to the engine, and the engine's own for a drop and for the clipboard, which
+  // are how it is known what the names are wanted for.
   function syncImport() {
     var wanted = Object.keys(plugins).some(function (id) { return plugins[id].running && plugins[id].imports; });
-    var app = window._fullscreen_;
-    if (!app || typeof app.fileArrayToString !== 'function') return;
-    if (wanted && !(importing && app.fileArrayToString === importing.ours)) {
-      var real = app.fileArrayToString;
-      importing = { real: real, ours: function (files) { return real.call(this, withEPSRead(files)); } };
-      app.fileArrayToString = importing.ours;
+    var app = window._fullscreen_, engine = bindings && bindings.HTMLWindow;
+    if (!app || typeof app.fileArrayToString !== 'function' || !engine || typeof engine.dropEvent !== 'function' || typeof engine.clipboardEvent !== 'function') return;
+    if (wanted && !(importing && app.fileArrayToString === importing.ours.name && engine.dropEvent === importing.ours.drop && engine.clipboardEvent === importing.ours.paste)) {
+      if (importing) letGoOfImport(app, engine);
+      var real = { name: app.fileArrayToString, drop: engine.dropEvent, paste: engine.clipboardEvent }, state = { pasting: 0, held: null };
+      var ours = {
+        // In a paste the files are read at once. Otherwise they are named as they came and
+        // kept, for a drop that follows in the same turn to have read.
+        name: function (files) {
+          if (state.pasting) return real.name.call(this, withFilesRead(files));
+          var named = real.name.call(this, files);
+          try { state.held = files && Array.prototype.some.call(files, readBy) ? { files: Array.prototype.slice.call(files), named: named, name: real.name, app: this } : null; } catch (e) { state.held = null; }
+          return named;
+        },
+        drop: function (view, x, y, modifiers, named) {
+          var held = state.held;
+          state.held = null;
+          if (!held || held.named !== named) return real.drop.apply(this, arguments);
+          return dropLater(this, real.drop, [view, x, y, modifiers], held);
+        },
+        paste: function () {
+          state.pasting++;
+          try { return real.paste.apply(this, arguments); } finally { state.pasting--; }
+        }
+      };
+      importing = { real: real, ours: ours };
+      app.fileArrayToString = ours.name; engine.dropEvent = ours.drop; engine.clipboardEvent = ours.paste;
     } else if (!wanted && importing) {
-      if (app.fileArrayToString === importing.ours) app.fileArrayToString = importing.real;
-      importing = null;
+      letGoOfImport(app, engine);
     }
+  }
+  function letGoOfImport(app, engine) {
+    if (app.fileArrayToString === importing.ours.name) app.fileArrayToString = importing.real.name;
+    if (engine.dropEvent === importing.ours.drop) engine.dropEvent = importing.real.drop;
+    if (engine.clipboardEvent === importing.ours.paste) engine.clipboardEvent = importing.real.paste;
+    importing = null;
   }
 
   // ---- size limits ----
@@ -3507,7 +3685,13 @@
         syncLimits();
       },
       importEPS: function () {
-        plugin.imports = plugin.running;
+        plugin.imports = plugin.running ? 'eps' : null;
+        syncImport();
+      },
+      importPDF: function (how) {
+        plugin.imports = plugin.running ? 'pdf' : null;
+        plugin.importsBare = !!how && how.paper === false;
+        plugin.importsText = !!how && how.text === 'editable';
         syncImport();
       },
       observe: function (fn) {
@@ -3537,7 +3721,7 @@
       if (plugin.names) { plugin.names = null; syncNames(); }
       if (plugin.comments) { plugin.comments = null; syncComments(); }
       if (plugin.limits) { plugin.limits = null; syncLimits(); }
-      if (plugin.imports) { plugin.imports = false; syncImport(); }
+      if (plugin.imports) { plugin.imports = null; syncImport(); }
       if (plugin.layerMenu) { plugin.layerMenu = null; syncLayerMenu(); }
     }
     plugin.started = wanted;
@@ -3560,7 +3744,7 @@
       if (plugin.names) { plugin.names = null; syncNames(); }
       if (plugin.comments) { plugin.comments = null; syncComments(); }
       if (plugin.limits) { plugin.limits = null; syncLimits(); }
-      if (plugin.imports) { plugin.imports = false; syncImport(); }
+      if (plugin.imports) { plugin.imports = null; syncImport(); }
       if (plugin.layerMenu) { plugin.layerMenu = null; syncLayerMenu(); }
     }
   }
